@@ -157,3 +157,10 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **GitHub engeli:** Yerel commit kimliği GitHub noreply biçiminde `Killua0-0`; ancak GitHub web hesabı doğrulanmadı. In-app browser logged-out, Zen erişimi yok. Hesap sahibi doğrulanmadan repo oluşturma/push yok.
 - **Stage kanıtı:** `55/55` dosya staged; cached secret `NONE`, `>1 MiB` blob `0`. Full diff-check yalnız eski Markdown hard-break iki boşluklarını bildirdi; tarihsel içerik değiştirilmedi, güncel dosyalar ayrı kontrol edilir.
 - **Sonraki kapı:** Güncel dosya diff-check + initial commit. Ardından GitHub hesabına erişim ve computer-use eylem-anı onayı; sonra empty private repo, Actions disabled doğrulaması ve push. DEV-01 başlamaz.
+
+## DEV-00C yerel commit / remote engeli — 2026-10-31 16:55 (+03:00)
+
+- **Yerel initial commit:** `c63b5012a5ce2360af214e3f588c223f71bdc2f4`, `main`, 55 güvenlik-denetimli dosya. Commit sonrası çalışma ağacı temiz; remote/push yok.
+- **Kimlik:** `Killua0-0 <76758434+Killua0-0@users.noreply.github.com>` yerel commit kimliği; GitHub web hesap sahibi henüz doğrulanamadı.
+- **Engel:** In-app GitHub oturumu logged-out; Zen Browser computer-use erişimi yok. Kullanıcı oturum erişimi sağlamadan veya hesabı doğrulamadan private `picadoosh` repo oluşturulamaz. Private/Actions disabled/push `NOT RUN`.
+- **Sonraki kapı:** Kullanıcı GitHub oturumunu erişilebilir tarayıcıda açar veya Zen erişimini onaylar. Hesap sahibi doğrulandıktan sonra repo formu hazırlanır; create düğmesinden hemen önce eylem-anı onayı alınır. DEV-01 yok.

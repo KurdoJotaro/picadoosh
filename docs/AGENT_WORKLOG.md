@@ -195,3 +195,13 @@ Research/planning only: source-verified Android media common DCIM directory, mod
 - **GitHub erişim durumu:** GitHub CLI yok. Codex in-app browser GitHub oturumu logged-out; mevcut Zen Browser erişimi computer-use tarafından onaylanmadı. Hesap sahibi doğrulanmadan repo oluşturulmayacak ve push yapılmayacak.
 - **Durum/test:** `.gitignore` hassas örnekleri `22/22 PASS`; Kotlin/source/sentetik fixture trackable örnekleri `8/8 PASS`. `55` adayın tamamı metin, toplam yaklaşık `0.47 MiB`, en büyük `163052` byte; yasak medya/model/backup/key dosya türü, yüksek güvenli secret, credential assignment veya makine yolu `NONE / PASS`. Tek e-posta GitHub noreply commit kimliğidir. Stage `55/55 PASS`; cached secret `NONE`, blob `55`, `>1 MiB = 0`. Tam import `git diff --cached --check` yalnız tarihsel Markdown hard-break sonlarındaki iki boşluğu raporladı; güvenlik bulgusu değildir ve tarihsel içerik korunmuştur. Güncel değişen dosyalar ayrıca kontrol edilecek. Initial commit sıradaki yerel kapıdır; GitHub repo/Private/Actions/push `NOT RUN`.
 - **Sonraki adım:** Yerel güvenlik kapıları ve ilk commit; sonra kullanıcı GitHub oturum erişimini sağlarsa hesap sahibi doğrulaması. Repo oluşturma final eylemi computer-use gereği ayrıca eylem-anı onayı ister. DEV-01 yok.
+
+### Kayıt DEV-00C-LOCAL-COMMIT — 2026-10-31 16:55 (+03:00, Europe/Istanbul)
+
+- **worker_id / durum:** `codex-root-dev00c-20261031` / `REMOTE_BLOCKED — GITHUB ACCOUNT NOT VERIFIED`.
+- **İlk yerel commit:** `c63b5012a5ce2360af214e3f588c223f71bdc2f4` — `chore: establish Picadoosh governance baseline`; author/committer `Killua0-0 <76758434+Killua0-0@users.noreply.github.com>`; `55` dosya, `4123` insertions.
+- **Commit öncesi kanıt:** Ignore `22/22 PASS`, source/synthetic trackable `8/8 PASS`, cached secret `NONE`, staged blob `55`, `>1 MiB = 0`, güncel değişen dosyalar `git diff --cached --check PASS`. Tam tarihsel importta yalnız mevcut Markdown hard-break trailing-space bildirimleri vardı; içerik yeniden yazılmadı.
+- **Git durumu:** Commit sonrası çalışma ağacı temiz; branch `main`; remote yok; push yok.
+- **GitHub engeli:** GitHub in-app tarayıcı oturumu logged-out. Mevcut Zen Browser penceresine computer-use erişimi onaylanmadı. Bu nedenle kişisel hesap sahibi ile commit kimliği eşleştirilemedi; `picadoosh` repo oluşturma, Private/Actions doğrulama ve push `NOT RUN`.
+- **Güvenlik kararı:** Hesap sahibi tahmin edilmeyecek; kullanıcı GitHub oturumuna erişim sağlayıp devam talimatı vermeden remote işlem yok. Repo oluşturma eylemi öncesinde ayrıca computer-use eylem-anı onayı istenecek.
+- **DEV-01:** `NOT RUN`; ayrıca kullanıcı onayı bekler.
