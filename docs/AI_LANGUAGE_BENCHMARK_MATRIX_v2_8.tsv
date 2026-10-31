@@ -1,0 +1,8 @@
+test_id	query_locale	text_path	image_path	metric_or_acceptance	status
+M0-AI-LANG-01	TR	direct multilingual text	paired image CLIP	precision@5;recall@10;nDCG@10	NOT RUN
+M0-AI-LANG-01	TR	offline TR-EN translator then EN text	same paired image CLIP	precision@5;recall@10;nDCG@10	NOT RUN
+M0-AI-LANG-01	EN meaning-equivalent control	EN CLIP text	same paired image CLIP	precision@5;recall@10;nDCG@10	NOT RUN
+M0-AI-LANG-02	TR	A/B preinstalled offline	same paired image CLIP	airplane mode no network; model USB option	NOT RUN
+M0-AI-LANG-03	TR	A/B	same paired image CLIP	p50/p95 latency; peak PSS; disk; heat; battery	NOT RUN
+M0-AI-LANG-04	TR	translator/model removed	existing index if compatible	noncrash explain missing model no network fallback	NOT RUN
+M0-AI-LANG-05	TR	model version change	new separate index	user categories/tags/face corrections not lost	NOT RUN

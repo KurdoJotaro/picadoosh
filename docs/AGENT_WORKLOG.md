@@ -1,0 +1,197 @@
+# AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
+
+> Her mantıksal değişiklik/görev için kayıt ekleyin. Eski kayıtları yeniden yazmayın; yanlış girişe yeni düzeltme kaydı ekleyin. Bu dosya Git ile sürümlenecek. Kayıtların **karar özeti** ham özel akıl yürütme zinciri değildir.
+
+## Kayıt 0001 — 2026-10-31 — DOC-GOV-001
+
+- **worker_id / rol / execution_mode (model bilgisi isteğe bağlı): OpenAI ChatGPT / ChatGPT / GPT-6 (belge hazırlama)
+- **Rol:** Proje planlama ve yönetişim tasarımı
+- **Durum:** Dokümantasyon şablonu hazır; canlı Git deposuna entegre değil
+- **Değişenler:** Ana plan v1.9; `AGENTS.md`; `docs/AGENT_HANDOFF.md`; `docs/AGENT_WORKLOG.md`; `docs/AGENT_TASK_TEMPLATE.md`; `docs/adr/ADR_TEMPLATE.md`; `CLAUDE.md`; `GEMINI.md`; `.github/copilot-instructions.md`
+- **Karar gerekçesi:** Kullanıcının başlangıçtan itibaren Clean Code ve ajanlar arası ortak talimat + atıflı devir teslim talebi.
+- **Etkilenen gereksinim:** D-05 (modül mimarisi), D-07 (test otomasyonu), P0 ilkeleri. Onaylı F/T/D kararları değiştirilmedi.
+- **Test / doğrulama:** Belge ve ZIP yapısal/bütünlük kontrolü `PASS`; Android/Gradle `NOT RUN`.
+- **Git branch/commit/PR:** Yok; dosyalar şablon olarak üretildi.
+- **Risk:** Her ajanın otomatik yönerge okuduğu varsayılamaz; ilk oturumda doğrulanmalı.
+- **Sonraki adım:** Dosyaları gerçek repo köküne al, Git geçmişini başlat ve ilk ajana okuma kontrolü yaptır.
+
+---
+
+
+
+## Kayıt 0002 — 2026-10-31 — DOC-GOV-002
+
+- **worker_id / rol:** `worker-doc-002` / belge ve yönetişim güncelleme
+- **Kimlik bilgisi:** model veya araç kimliği protokolün şartı değil; gerekirse meta veri olarak saklanır.
+- **Durum:** Taslak paket hazır; gerçek Git deposu yok.
+- **Değişenler:** `AGENTS.md`, `docs/PROJECT_PLAN.md` (v2.0), `docs/WORKER_PROTOCOL.md`, `docs/WORKER_REGISTRY.md`, `docs/AGENT_HANDOFF.md`, `docs/AGENT_WORKLOG.md`, görev şablonu, README. Markalı adapter dosyaları yeni paketten çıkarıldı.
+- **Gerekçe:** Kullanıcı tüm worker'ların aynı sağlayıcıdan bağımsız protokole uymasını istedi. İnsan onaylı 36 F/T/D kararı değiştirilmedi.
+- **Testler:** Dosya yapısı, ana referanslar ve ZIP bütünlük doğrulaması `PASS`; Android/Gradle testleri `NOT RUN`.
+- **Git/PR:** Yok.
+- **Sonraki iş:** G1 derleme araç zinciri sürümlerini resmî uyumluluk kaynaklarıyla doğrula ve temel örnek derlemeyi gerçekleştir.
+
+## Yeni kayıt şablonu — kopyalayıp doldurun
+
+### Kayıt NNNN — YYYY-MM-DD HH:MM (TZ) — TASK-ID
+
+- **worker_id / rol / execution_mode (model bilgisi isteğe bağlı):
+- **Rol / oturum:**
+- **Durum:** araştırma | öneri | uygulandı | test edildi | onay bekliyor
+- **Değişen dosyalar:**
+- **Neden / karar özeti:**
+- **İlgili F/T/D ve ADR:**
+- **Test komutları ve sonuç:** PASS | FAIL | NOT RUN (gerçek kanıtla)
+- **Branch / commit / PR:**
+- **Açık riskler / bekleyen karar:**
+- **Sonraki adım:**
+
+
+### 2026-10-31 / worker_id: planning-research-assistant / role: research-reviewer
+- Değişiklik: yeni R-06..R-13 kanıt tablosu, kaynak repo ve model ağırlığı lisans ayrıştırması, M0 risk/deney matrisi eklendi.
+- Gerekçe: Codex implementasyonu öncesi model lisansı ve MediaStore güvenlik risklerini netleştirmek.
+- Değişenler: docs/PROJECT_PLAN.md, docs/RESEARCH_DECISION_NOTES.md, docs/OPEN_SOURCE_AI_AUDIT_v2_2.md, docs/AGENT_HANDOFF.md, docs/AGENT_WORKLOG.md.
+- Test: belge bütünlüğü/zip kontrol; uygulama testi YAPILMADI.
+- Git commit: yok. İnsan onayı: bekleniyor.
+
+
+## 2026-10-31 v2.3 | worker_id=planning-research-assistant | commit=none
+Research/planning only: source-verified Android media common DCIM directory, modeled AI model pairing, provisional toolchain, UI state machine, backup/restore and Codex backlog. No automated tests executed; no device/media written. User choice pending for physical Silinecekler target.
+
+
+### Kayıt v2.4 — 2026-10-31 — ST-01 / PL-03
+- **worker_id:** `planning-architecture` (model/sağlayıcı kimliği normatif değil)
+- **rol:** planlama, teknik güvenlik ve test stratejisi
+- **insan kararı:** ST-01=C; A/B fiziksel Silinecekler hedefleri karşılaştırılacak; varsayılan **AÇIK**.
+- **değişen dosyalar:** `docs/PROJECT_PLAN.md`, `docs/SILINECEKLER_M0_TEST_PROTOKOLU_v2_4.md`, `docs/adr/ADR-0001-SILINECEKLER-TEST-STRATEGY.md`, `docs/AGENT_HANDOFF.md`, `docs/AGENT_WORKLOG.md`, `README.md`.
+- **gerekçe:** T-01 hedef yolu Android medya sınırlarına ve kullanıcı tercihine bağlı; otomatik varsayılan seçmek hatalı olur.
+- **kanıt:** Android resmî API ve medya izin dokümanları; test matrisi tasarımı; gerçek cihaz sonucu **YOK**.
+- **test:** belge/ZIP integrity `PASS` (üretim sonrası); Kotlin/Android/telefon `NOT RUN`.
+- **commit/PR:** yok.
+- **sonraki görev:** açık kaynak dağıtım stratejisi ve lisans kararı; sonra PL-03 son güvenlik UX kabul koşulları.
+
+
+### Kayıt v2.5 — 2026-10-31 — DIST-01/PL-LICENSE-01
+- **worker_id:** `planning-licensing-worker`; **role:** planning/license/security; **commit:** none.
+- **insan kararı:** DIST-01=A **ONAYLI**; başlangıçta yalnız özel kullanım, public release/mağaza yok. Repo private geçici güvenlik varsayımı; kendi lisansı UNDECIDED.
+- **değişiklik:** docs/PROJECT_PLAN.md v2.5; lisans/bağımlılık politikası, bağımlılık kayıt şablonu, ADR-0002, UX/kapanış matrisleri, AGENTS/README/HANDOFF.
+- **gerekçe:** Kişisel kullanım ile kamuya dağıtımın hukuki koşullarını ayır; bilinmeyen model ve kod lisansını otomatik izin sayma; future release seçeneğini kapatma.
+- **kaynak:** GNU GPL FAQ, Apache Foundation FAQ, choosealicense, Gradle dependency docs, GitHub repo visibility docs.
+- **testler:** Belgeler ve ZIP yapısı kontrolü yalnız bu paket üretiminde; Android, Gradle, gerçek Xiaomi, CI `NOT RUN`.
+- **sonraki iş:** Model/weights/tokenizer revizyonları bazında lisans registry; UX/ADR boşluklarının son planlama incelemesi.
+
+### Kayıt v2.6 — 2026-10-31 — UX-NAV-01 / PL-UX-01
+- **worker_id/rol:** `planning-ux-architecture` / planlama, navigasyon ve güvenlik sözleşmeleri.
+- **İnsan kararı:** A = başlangıç galeri, AI/kategori/kişi ayrı erişilebilir. **ONAYLI**; 4 tab/tema/etiket yalnız `DRAFT`.
+- **Değişenler:** `AGENTS.md`, `README.md`, `docs/PROJECT_PLAN.md`, `docs/UX_NAVIGATION_SPEC_v2_6.md`, `docs/UX_ACCEPTANCE_MATRIX_v2_6.md`, `docs/ARCHITECTURE_UX_BOUNDARIES_v2_6.md`, `docs/PLAN_COMPLETION_GATES_v2_6.md`, `docs/CODEX_TASK_DAG_v2_6.md`, `docs/adr/ADR-0003-GALLERY-FIRST-START.md`, `docs/AGENT_HANDOFF.md`, `docs/AGENT_WORKLOG.md`.
+- **Gerekçe:** Galeri-first cold start ile güvenli AI/öneri/taşıma iş akışlarını, eksik model/izin durumlarını ve Back/state restore sınırlarını netleştirmek.
+- **Kaynaklar:** Android NavigationBar/gesture/save state resmî dokümanları; kaynak URL'leri UX şartnamesinde.
+- **Test:** İçerik/ZIP yapısal denetimi (paket üretimi sonunda); Kotlin/Android/emülatör/telefon/AI/CI `NOT RUN`.
+- **Commit/PR:** Yok; **açık konular:** model/tokenizer revizyon lisansı, G1 toolchain, nihai fiziksel hedef M0 sonrası, tema ve alt nav yalnız öneri.
+- **Sonraki iş:** PL-MODEL-01, PL-ARCH-01, PL-G1-01; kullanıcı 'kod yaz' demeden geliştirmeye geçme.
+
+### Ek kayıt v2.6 — PL-ARCH-01/M0-PLAN
+- **worker_id:** planning-ux-architecture; ADR-0004/0005/0006 ve M0 kalite kapıları belge taslağı olarak eklendi.
+- **Gerekçe:** Model değişiminde kullanıcı verisinin korunması, şifreli yedeğin uninstall sonrası kurtarılması ve MediaStore kimlik belirsizliğinin P0 olarak tanımlanması.
+- **Test:** Doküman/ZIP bütünlüğü doğrulanabilir; Android/cihaz/ML `NOT RUN`; commit yok.
+
+### Ek kayıt v2.6 — PL-MODEL-01 (yalnız aday manifest ön doldurma)
+- **worker_id:** planning-ux-architecture; 7 CODE/MODEL/PLATFORM aday satırı `docs/DEPENDENCY_REGISTER.tsv` içerisine `REVIEW_PENDING` statüsünde işlendi.
+- **Kanıt sınırı:** Upstream revision SHA, artefact hash, yerel cihaz testi, lisans transitive ve model weights kullanım hakkı tamamlanmadı; **hiçbir bağımlılık ALLOWED statüsüne yükseltilmedi.**
+- **Kod, Gradle, Android, cihaz ve ML testleri:** `NOT RUN`; commit yok.
+
+### Kayıt v2.7 — 2026-10-31 — PL-MODEL-01/PL-ARCH-01/PRIVACY-01
+- **worker_id / rol:** `planning-model-security` / araştırma ve güvenlik planlaması.
+- **Değişiklikler:** `docs/PROJECT_PLAN.md`, `docs/MODEL_ARCHITECTURE_AND_SECURITY_AUDIT_v2_7.md`, `docs/MODEL_BUNDLE_CONTRACT_v2_7.md`, `docs/SECURITY_ACCEPTANCE_MATRIX_v2_7.md`, `docs/PLAN_COMPLETION_GATES_v2_7.md`, `docs/DEPENDENCY_REGISTER.tsv`, `docs/adr/ADR-0007*`, `docs/adr/ADR-0008*`, AGENTS, README, HANDOFF ve DAG.
+- **Gerekçe:** TR encoder eşleşmesi, weights lisansı, yüz kimlik grubuna model ihtiyacı, Android Auto Backup riskleri, AGP9/Kotlin ve WorkManager portability.
+- **Kaynak:** `MODEL_ARCHITECTURE_AND_SECURITY_AUDIT_v2_7.md` bölüm 2.
+- **Testler:** paket zip/belge bütünlük doğrulaması yapılacak; Android/Gradle/AI/Xiaomi/backup/CI **NOT RUN**.
+- **Commit/PR:** yok. Yeni insan kararı: yok (39 korunur).
+- **Sonraki görev:** planlama kapanış + gerçek Codex DEV-00 smoke build, model ve privacy M0 gate; yazılım geliştirmeye ancak insan 'başla' derse geç.
+
+
+### 2026-10-31 — AI-LANG-01 / PL-AI-LANG-01 — v2.8
+- `worker_id=planning-language-architecture`; rol: araştırma, ürün kararı kaydı ve benchmark planlama; `commit=none`; kaynak: kullanıcı AI-LANG-01 için deneyle optimumu seçme talimatı (v2.9 düzeltmesi; A/B/C onayı yok).
+- Önceki 39 karar korunarak 40. karar kaydedildi. Türkçe UI ≠ AI model dili; hybrid benchmark A/B/C, isteğe bağlı D, model/translator mismatch ve offline risk kontrolleri eklendi.
+- Değişen dosyalar: AGENTS.md, README.md, docs/PROJECT_PLAN.md, docs/AI_LANGUAGE_AND_BENCHMARK_v2_8.md, docs/AI_LANGUAGE_BENCHMARK_MATRIX_v2_8.tsv, docs/adr/ADR-0009-LANGUAGE-INDEPENDENT-SEARCH.md, docs/PLAN_COMPLETION_GATES_v2_8.md, docs/DEPENDENCY_REGISTER.tsv, docs/AGENT_WORKLOG.md, docs/AGENT_HANDOFF.md. Dışarıda konsolide v2.8 ve benchmark/kapanış dosyaları.
+- Kaynaklar: Sentence-Transformers model kartları, Helsinki-NLP OPUS-MT model kartı ve Google ML Kit on-device translation docs; bağlantılar benchmark belgesinde.
+- Test: plan/dosya/ZIP tutarlılık denetimi bu paket üretiminde; **Android/Gradle/model inference/cihaz/ML Kit offline/telefon/CI NOT RUN**. Commit/PR yok.
+- Sonraki: Codex'e geçmeden model lisans ve manifest revizyon kanıtı; gerçek build/benchmark M0; no silent SDK/model imports/downloads.
+
+
+## 2026-10-31 — PL-AUDIT-01 (v2.9 karar ve devir tutarlılığı)
+
+- `worker_id=planning-consistency-audit`; `role=planning/review`; `git_commit=none`; kaynak: kullanıcının son net AI-LANG-01 yönlendirmesi (teknik seçenek belirsiz).
+- Değişiklik: `AI-LANG-01=A` yanlış kayıtları düzeltilerek 39 onaylı seçenek kararı ve ayrı yöntem talimatı ayrıştırıldı; plan, ADR, handoff, README, AGENTS, benchmark belgeleri tutarlı hâle getirildi. Yeni CURRENT_DECISIONS / CONFLICT_AUDIT / CODEX_FIRST_SESSION_RUNBOOK / PLAN_COMPLETION_GATES eklendi.
+- Testler: paket üzerinde statik içerik, tutarlı sayı ve ZIP CRC+hash doğrulaması `PASS`; Android/CI/AI/telefon/Gradle `NOT RUN`.
+- Sonraki iş: yalnız kullanıcı geliştirme yetkisi verdikten sonra DEV-00.
+
+### 2026-10-31 / PL-AUDIT-02 / planning-final-handoff-audit
+- İş: Orijinal v2.9 teslim paketinin uçtan uca statik kontrolü; 44 ZIP dosyası, 43 manifest hash'i, 39 karar kimliği, dış belge kopya eşitlikleri, DEV-00 görev/yetki uyumu.
+- Belgeler: README, CODEX_TASK_DAG_v2_6, CODEX_FIRST_SESSION_RUNBOOK_v2_9, AGENT_HANDOFF, AGENT_WORKLOG; yeni HANDOFF_END_TO_END_AUDIT_v2_9_1, CODEX_DEV00_FIRST_PROMPT ve yeni teslim manifesti.
+- Gerekçe: Eski DAG'ın DEV-00 yetki çelişkisini gidermek; ilk promptu ZIP içinde tek pakette toplamak; manifestin değişmez ilk anlık görüntü olduğunu açıklamak.
+- Statik denetim: PASS (yerel ZIP ve dosyalar); Android/Gradle/Xiaomi/AI/backup/CI: NOT RUN. Commit/PR: none. Sonraki görev: DEV-00 / READ-FIRST (yalnız açık yetkiyle).
+
+### ERRATA / RECONCILIATION — 2026-10-31, worker_id=independent-audit-triage, task_id=AUDIT-TRIAGE-v2.9.3
+Önceki tarihsel kayıtta yer alan “40. karar kaydedildi” ifadesi hatalıydı. Yürürlükte **39 onaylı seçenek kararı** bulunmaktadır. `AI-LANG-01` çözüm rotası A/B/C seçilmemiş; yöntem/benchmark ilkesi onaylanmış, teknik seçim AÇIK'tır. Önceki satır, audit traceability için değiştirilmedi; bu errata güncel yorumdur. Kaynak: bağımsız red-team raporu; test `NOT RUN`.
+
+### Kayıt DEV-00 — 2026-10-31 15:31 (+03:00, Europe/Istanbul) — DEV-00 / READ-FIRST
+
+- **worker_id / rol / execution_mode:** `codex-root-dev00-20261031` / READ-FIRST denetim worker'ı / Codex Desktop, PowerShell, Windows.
+- **Görev sözleşmesi:** Salt-okunur paket, karar, manifest ve geliştirme ortamı incelemesi. Yazma yetkisi yalnız `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md`. Branch/worktree: `none`; proje Git deposu değil. Durum: `READY_FOR_REVIEW`; ürün/teknoloji önerileri insan tarafından onaylanmış sayılmaz.
+- **Okunan kanonik kaynaklar:** `AGENTS.md`, `README.md`, `START_HERE_v2_9_3.md`, `CODEX_DEV00_FIRST_PROMPT.txt`, `docs/CURRENT_DECISIONS_v2_9.md`, `docs/PROJECT_PLAN.md`, `docs/WORKER_PROTOCOL.md`, önceki HANDOFF/WORKLOG, runbook, conflict audit, task DAG, v2.9.3 audit/düzeltme kayıtları, zorunlu model/gizlilik/bağımlılık kayıtları ve `ADR-0001..0009`.
+- **Karar doğrulaması:** 15 F + 14 T + 7 D + ST-01=C + DIST-01=A + UX-NAV-01=A = **39** onaylı seçenek kararı `PASS`. `AI-LANG-01` A/B/C seçimi değildir; ölçüme dayalı yöntem onaylı, teknik rota açık. Galeri-first, no delete/trash/copy-delete, ayrı açık kullanıcı+OS onayı, offline/gizlilik, yedek/kurtarma ve bütün P0 kapıları korundu.
+- **Paket/manifest kanıtı:** `docs/PACKAGE_MANIFEST_v2_9_3.md` içindeki 53 dosyanın teslim-anı byte uzunluğu ve SHA-256 değeri, izinli kayıt değişikliklerinden önce PowerShell `Get-FileHash -Algorithm SHA256` ile karşılaştırıldı: `53/53 PASS`, `0 FAIL`. Manifest dahil gerçek paket `54` dosya; manifest dışı veya eksik dosya `0`; dizinler yalnız `docs/` ve `docs/adr/`. v2.9.1/v2.9.2 manifestleri tarihsel olduğu için güncel doğrulama ölçütü yapılmadı.
+- **Salt-okunur ortam sonucu:** Windows 11 Home `10.0.26300` / build `26300`, 64-bit; Intel Core i7-12700H, 14 fiziksel çekirdek/20 mantıksal işlemci; RAM `15.63 GiB`; C: `952.89 GiB`, boş `140.97 GiB` (`14.8%`). Git `2.50.1.windows.1` `PASS`; Git metadata/repo `ABSENT`. ADB `1.0.41`, platform-tools `36.0.2-14143358` `PASS` (yalnız `adb version`; cihaz sorgusu/bağlantısı yok). Android Studio, JDK/Javac, Android SDK, sdkmanager, emulator, Gradle ve Kotlin bulunamadı: DEV-01 hazırlığı `FAIL / MISSING PREREQUISITE`, kurulum bu görevde `NOT RUN`.
+- **Araç matrisi önerisi:** Yerel belgelerdeki Rabbit 2 `2026.2.2` + AGP `9.3.x` (aday `9.3.1`) + Gradle `9.5.x` (aday `9.5.0`) + JDK 17, AGP 9 built-in Kotlin yaklaşımı ve Compose/Kotlin uyumu yalnız `CANDIDATE / NOT VERIFIED`. `minSdk=35` onaylı; `compileSdk`/`targetSdk`, Kotlin ve Compose BOM kilidi açık. Ayrı Kotlin Android plugin'i otomatik eklenmez. Resmî çevrimiçi matris ve clean build bu DEV-00'da yapılmadı.
+- **Test/komut durumu:** Belge okuma ve dosya envanteri `PASS`; v2.9.3 manifest `PASS`; OS/CPU/RAM/disk/Git/araç envanteri `PASS`; araç zinciri kullanılabilirliği Android Studio/JDK/SDK için `FAIL` (bulunamadı). Android/Gradle/build/CI/emülatör/telefon/model/AI/backup/MediaStore/medya testleri `NOT RUN`. Haricî güncel sürüm araştırması `NOT VERIFIED`; ağ erişimi yapılmadı.
+- **Değişen dosyalar:** Yalnız `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md`; DEV-00 kanıtı ve devir özeti. Uygulama/Gradle/Git/manifest/ADR değişikliği yok.
+- **Git / commit / PR:** Git deposu yok; commit/PR yok ve uydurulmadı.
+- **Gizlilik/güvenlik:** Özel kullanıcı dosyaları, fotoğraflar, belgeler, hesaplar ve sırlar taranmadı. Ağ, bulut, telefon, emülatör veya medya etkileşimi yapılmadı. ADB yalnız yerel sürüm bilgisini yazdırdı.
+- **Riskler / bekleyen onay:** Eksik Studio/JDK/SDK/Gradle ortamı; 16 GiB sınıfı RAM ile Studio+emülatör eşzamanlı kaynak baskısı; C: boş alan oranı `%14.8`; bağımsız ADB'nin tam SDK/toolchain yerine geçmemesi; kesin sürüm matrisi ve AGP/Kotlin/Compose uyumu henüz derlenmedi. Model/runtime/translator/face weights, Auto Backup/D2D, ST-01 hedefi ve tüm cihaz kanıtları açık.
+- **Sonraki adım:** DEV-00 sonucu insan incelemesi. Yalnız ayrı onayla `DEV-00B`: resmî sürüm matrisi doğrulaması, disk/RAM bütçesi, Android Studio/JDK/SDK kurulumu ve yerel private Git hazırlığı. DEV-00B geçmeden ve ayrıca `DEV-01` kod/derleme onayı verilmeden uygulama iskeleti veya build başlatılmaz.
+
+### Kayıt DEV-00B — 2026-10-31 16:18 (+03:00, Europe/Istanbul) — Geliştirme Ortamı ve Yerel Git Hazırlığı
+
+- **worker_id / rol / execution_mode:** `codex-root-dev00b-20261031` / geliştirme ortamı ve yerel Git hazırlık worker'ı / Codex Desktop, PowerShell, Windows.
+- **Görev sözleşmesi ve durum:** Kullanıcının açık DEV-00B onayıyla resmî araç zinciri araştırması, Android Studio + minimal SDK kurulumu, yerel Git deposu ve `.gitignore` hazırlığı yapıldı. Durum `COMPLETED / WAITING_FOR_DEV-01_APPROVAL`. Uygulama/Gradle projesi, Kotlin/Compose kaynak kodu, emulator, telefon, model ve uzak repo kapsam dışı tutuldu.
+- **Yeniden okunan yönetişim:** `AGENTS.md`, `START_HERE_v2_9_3.md`, `docs/CURRENT_DECISIONS_v2_9.md`, `docs/AGENT_HANDOFF.md`. 39 onaylı seçenek kararı korundu; `AI-LANG-01` benchmark yöntemi onaylı fakat A/B/C teknik seçimi açık. Galeri-first, fiziksel taşıma için ayrı açık kullanıcı+OS onayı, no delete/trash/copy-delete, offline/gizlilik/recovery ve bütün P0 kapıları değişmedi.
+- **Resmî sürüm doğrulaması:** Android Studio stable `Rabbit 2 | 2026.2.2` ve Windows dağıtımı `2026.2.2.8`; Google Maven metadata'da son kararlı AGP `9.5.0`; AGP 9.5 gereksinimi Gradle `9.6.0`, Build Tools `36.0.0`, en az JDK 17. AGP 9 built-in Kotlin etkin; `org.jetbrains.kotlin.android` uygulanmamalı. AGP 9.5.0 resmî POM'u built-in Kotlin/KGP `2.2.10` gösteriyor. Compose compiler plugin adayı bu sürümle eşleşen `2.2.10` olmalı. API 35 için son doğrulanmış Compose BOM adayı `2026.06.01` (Compose `1.11.4`, AAR metadata `minCompileSdk=35`); `2026.08.00`/Compose 1.12.0 ve sonrası `compileSdk 37` ister ve kurulu minimal SDK ile uyumlu değildir.
+- **Kurulan araçlar:** `C:\Program Files\Android\Android Studio` altında Android Studio `2026.2.2.8`, build `AI-262.10968.63.2622.16730706`; bundled JBR OpenJDK `25.0.4` (`25.0.4+-16339643-b508.27`). Ayrı JDK kurulmadı. `C:\Android\Sdk` altında command-line tools `22.0`, `platforms;android-35` revizyon 2 ve `build-tools;36.0.0` kuruldu. `platform-tools`, emulator, NDK ve system image kurulmadı.
+- **İndirme bütünlüğü:** Resmî Studio EXE SHA-256 `260AF2D6220F1B7239EEF0BCE4970F9E444C881D42ED994C4FC0C68B07EF85F8` `PASS`; command-line tools ZIP SHA-256 `90AE805D20434428BFFCB699C290860F19BB5F66A67E6B330067E3DE801FB04A` `PASS`. Doğrulanan geçici indirmeler ve Codex AppData sanallaştırması nedeniyle başarısız olan ilk SDK kopyası temizlendi; kalıcı `C:\Android\Sdk` tekrar doğrulandı.
+- **Kurulum anomalileri:** Studio silent installer süreci `1223` döndürdü (`FAIL` süreç sonucu), fakat registry kaydı, ürün metadata'sı, `studio64.exe` ve JBR bağımsız olarak bulundu (`PASS`, kurulum mevcut). İlk AppData SDK platform denemesi `EXIT=1` (`FAIL`) ve kalıcı kurulum sayılmadı; kullanıcı onayıyla sanallaştırılmayan `C:\Android\Sdk` yoluna tekrar kurulum `EXIT=0` (`PASS`). `sdkmanager` deprecation ve JBR native-access uyarıları risk kaydıdır, paket kurulum hatası değildir.
+- **Mevcut ADB:** Kullanıcının bağımsız `[LOCAL_PATH_REDACTED]\platform-tools\adb.exe` kurulumu değişmedi; ADB `1.0.41`, platform-tools `36.0.2-14143358` `PASS`. Cihaz sorgusu/bağlantısı yapılmadı. SDK içine yeni `platform-tools` kurulmadı. Yerel makine yolu DEV-00C güvenlik ön kontrolünde, ilk commit öncesinde maskelendi.
+- **Yerel Git:** Proje kökünde `git init -b main` `PASS`; branch `main`, commit yok, remote yok. Android/Gradle/IDE çıktıları, imza/sır dosyaları ve gerçek medya/yedek/model/embedding alanlarını dışlayan `.gitignore` oluşturuldu; örnek ignore kontrolü `PASS`. `git add`, commit, uzak repo ve push yapılmadı.
+- **Disk/RAM:** Başlangıç C: boş alanı yaklaşık `140.97 GiB` (`14.8%`); geçici dosya temizliği sonrası `135.79 GiB` (`14.3%`). Kalıcı Studio yaklaşık `3.32 GiB`, SDK yaklaşık `0.40 GiB`; net boş alan değişimi yaklaşık `-5.18 GiB`. RAM `15.63 GiB`, son ölçümde boş yaklaşık `4.67 GiB`; Studio/emulator birlikte çalıştırılmadı.
+- **Değişen dosyalar / sistem:** Yeni `.gitignore`; güncellenen `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md`; yeni yerel `.git/`; kurulan Studio ve minimal SDK. Başka proje belgesi/karar/ADR/manifest değiştirilmedi.
+- **Test ve doğrulamalar:** Resmî sürüm/matris araştırması `PASS`; EXE/ZIP hashleri `PASS`; Studio ürün/JBR dosyaları `PASS`; SDK kurulu paket listesi `PASS`; yasak paket yokluğu `PASS`; mevcut ADB korunumu `PASS`; Git init/ignore/remote-yok kontrolü `PASS`. v2.9.3 teslim manifestiyle son karşılaştırmada beklenen kayıt değişiklikleri dışındaki `51/51` dosya `PASS`; yalnız izinli `AGENT_WORKLOG.md` ve `AGENT_HANDOFF.md` teslim-anı hashinden farklı. Gradle wrapper, sync, clean build, Kotlin/Compose derlemesi, Android/CI/emulator/telefon/MediaStore/medya/AI/model/backup testleri `NOT RUN`. DEV-01 araç kombinasyonu gerçek build ile henüz doğrulanmadığı için smoke-build sonucu `NOT VERIFIED`.
+- **Branch / commit / PR:** Yerel `main`; commit/PR yok. GitHub/uzak repo yok.
+- **Açık riskler / bekleyen karar:** C: boş oranı yalnız `%14.3`; 16 GiB sınıfı RAM; JBR 25 Gradle 9.6 tarafından desteklense de AGP'nin belgelenen minimum/default JDK'sı 17 olduğundan ilk smoke build zorunlu; Compose BOM `2026.06.01` bilinçli API 35 pini ve güncel BOM değildir; SDK manager CLI deprecation uyarısı; `compileSdk=35`/`targetSdk=35` önerisi henüz kullanıcı onaylı teknik karar değildir. Yeni SDK yolu DEV-01'de `local.properties` ile açıkça bağlanmalıdır.
+- **Sonraki adım:** Dur. Kullanıcı ayrıca DEV-01 onayı verirse Gradle wrapper `9.6.0`, AGP `9.5.0`, built-in Kotlin `2.2.10`, Compose compiler plugin `2.2.10`, Compose BOM `2026.06.01`, `compileSdk/targetSdk/minSdk=35`, Build Tools `36.0.0`, Gradle runtime olarak bundled JBR 25 ve JVM bytecode target 17 ile yalnız temel dört modüllü iskelet/smoke build hazırlanır. DEV-01 onayı olmadan proje veya kod oluşturulmaz.
+
+### Kayıt DEV-00C — 2026-10-31 16:26 (+03:00, Europe/Istanbul) — Private GitHub Deposu Ön Kontrolü
+
+- **worker_id / rol / execution_mode:** `codex-root-dev00c-20261031` / yerel Git ve güvenli private-remote hazırlık denetimi / Codex Desktop, PowerShell, Windows.
+- **Görev sözleşmesi ve durum:** Yalnız yerel repo, gönderim adayları, `.gitignore`, gizli bilgi/boyut ve GitHub güvenlik ayarı araştırması; yazma yalnız WORKLOG/HANDOFF güvenlik kaydı. Durum `READY_FOR_REVIEW / WAITING_FOR_REMOTE_CREATE_AND_INITIAL_PUSH_APPROVAL`. Stage, commit, remote, GitHub depo, kimlik doğrulama, push, CI ve DEV-01 yapılmadı.
+- **Yönetişim/kararlar:** `AGENTS.md`, `docs/CURRENT_DECISIONS_v2_9.md`, `docs/WORKER_PROTOCOL.md`, güncel HANDOFF/WORKLOG yeniden okundu. 39 onaylı seçenek kararı ve açık `AI-LANG-01` korundu; bütün P0, privacy/offline, no-delete/no-copy-delete ve açık kullanıcı+OS onay kapıları değişmedi.
+- **Yerel Git durumu:** Repo `main`; `HEAD`/commit yok; remote `0`; stage edilmiş dosya yok. Git kimliği name/e-mail olarak yapılandırılmış, değerler rapora alınmadı; commit signing kapalı. GitHub CLI kurulu değil ve kurulmadı.
+- **Gönderim kümesi:** `git ls-files --others --exclude-standard` ile `55` untracked, ignore edilmeyen metin dosyası; yaklaşık `0.47 MiB`. Türler: `51 .md`, `2 .tsv`, `1 .txt`, `1 .gitignore`. En büyük dosya `docs/PROJECT_PLAN.md` `163052` byte; büyük/binary/model/medya/yedek artefaktı yok.
+- **Gizlilik taraması:** GitHub/AWS/Google/OpenAI/Slack biçimli yüksek güvenli token, private-key header, credential assignment, credential URL, e-posta ve hassas dosya adı taramaları `PASS / NONE`. Bir makineye özgü ADB yolu `docs/AGENT_WORKLOG.md` içinde bulundu; ilk commit öncesinde `[LOCAL_PATH_REDACTED]` ile maskelendi. Tekrar taraması `PASS / NONE`. Kullanıcı dizinlerinin geri kalanı taranmadı.
+- **`.gitignore` denetimi:** Gradle/build, Android local config, IDE `.idea`, signing/env, log ve mevcut root-private dizin/model uzantıları temel olarak `PASS`. Ancak güvenli ilk push için `FAIL / HARDENING REQUIRED`: `google-services.json`, service-account/credential JSON, dışarı kopyalanmış APK/AAB, GGUF/CKPT/PB/PTE/model/tokenizer, heap dump, DB/SQLite/backup, `.DS_Store`, VS Code/Fleet örnekleri korunmuyor. Ayrıca `media/` ve `models/` gibi köke sabitlenmemiş kurallar gelecekte `app/src/.../media` veya `.../models` kaynak paketlerini yanlışlıkla ignore ediyor. İlk commit öncesi kurallar köke sabitlenecek ve eksik türler eklenecek; bu görevde `.gitignore` değiştirilmedi.
+- **Private depo önerisi:** Ad `yerel-akilli-galeri`; empty private repository, GitHub tarafında README/`.gitignore`/license ekleme yok; ilk anda tek owner, collaborator yok, Actions tamamen disabled, Pages/Discussions/Wiki/Projects kapalı, varsayılan branch push sonrası `main`. Uygun plan varsa ruleset ile force-push ve branch deletion engeli + linear history; CI/status-check/PR approval zorunluluğu şimdilik yok. Secret Protection yalnız hesap/plan elverirse; yerel tarama her durumda zorunlu.
+- **Önerilen ilk aktarım akışı:** Önce `.gitignore` hardening ve tekrar tarama; gözden geçirilmiş 55 dosyayı stage et; cached name/stat/diff/secret/size denetimi; `chore: establish project governance baseline` yerel commit; GitHub'da boş private repo oluştur; Actions kapalı ve visibility private doğrula; credential içermeyen HTTPS/SSH remote ekle; remote URL/visibility kontrolü; yalnız açık kullanıcı onayıyla `git push -u origin main`. Token URL'ye veya dosyaya yazılmaz.
+- **Sürekli senkronizasyon önerisi:** Her görev için `task/<TASK-ID>-<slug>` branch/worktree; başlangıçta status/ff-only sync; izinli dosyalar; test+WORKLOG+HANDOFF aynı mantıksal commit; staged diff/secret/size kontrolü; `READY_FOR_REVIEW`; insan onayı sonrası push/manuel PR; force-push yok. CI/Actions ayrıca onaylanana kadar kapalı.
+- **Test/kanıt:** Repo/branch/HEAD/remote/stage kontrolü `PASS`; aday liste/tür/boyut ve NUL/binary kontrolü `PASS`; yüksek güvenli secret/e-posta/credential URL taraması `PASS`; makine yolu taraması ilkinde `FAIL`, izinli redaksiyon sonrası tekrar `PASS / NONE`; `.gitignore` temel kapsama `PASS`, hardening kapısı `FAIL`; GitHub visibility/settings yalnız resmî dokümanla `VERIFIED AS RECOMMENDATION`, gerçek repo ayarı `NOT RUN`. Commit/push/remote/Actions/build/Android/emulator/telefon/medya/model/CI `NOT RUN`.
+- **Değişen dosyalar:** Yalnız `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md`; bu kayıt ve yerel yol redaksiyonu. `.gitignore` dahil başka dosya değiştirilmedi.
+- **Branch / commit / PR:** `main`; commit/PR/remote yok.
+- **Sonraki adım / onay:** Ön kontrol raporunu kullanıcı inceler. Açık onay olmadan `.gitignore` hardening, stage, commit, GitHub repo oluşturma, ayar değiştirme veya push yapılmaz; DEV-01'e geçilmez.
+
+### Kayıt DEV-00C-APPLY — 2026-10-31 16:26 (+03:00, Europe/Istanbul) — PICADOOSH kimliği ve ilk commit hazırlığı
+
+- **worker_id / rol:** `codex-root-dev00c-20261031` / private GitHub başlangıç uygulaması ve güvenlik denetimi.
+- **İnsan kararı:** Kesin proje/uygulama adı `Picadoosh`, GitHub depo adı `picadoosh`, visibility `Private`; yerel çalışma dizini taşınmayacak; Android `applicationId` DEV-01 öncesinde ayrıca belirlenecek. Bu kimlik kaydı 39 seçenek kararını değiştirmez.
+- **Uygulanan yerel değişiklikler:** Güncel README ve `AGENTS.md` başlığı Picadoosh kimliğine geçirildi; `docs/CURRENT_DECISIONS_v2_9.md` içine kimlik bölümü eklendi. Mutlak workspace yolu P0 kişisel-yol yasağı nedeniyle Git metnine alınmadı. Tarihsel plan/ADR sürümleri topluca yeniden yazılmadı.
+- **`.gitignore` hardening:** Private root dizinleri köke sabitlendi; Android/Gradle/IDE çıktıları, credential/signing dosyaları, dış APK/AAB, model/tokenizer artefaktları, root DB/backup, dump ve OS izleri eklendi. İncelenmiş sentetik fixture yolları açık negation kurallarıyla yeniden dahil edildi; source package/test kaynaklarının yanlış ignore edilmemesi test edilecek.
+- **Commit kimliği:** Yerel Git kimliği `Killua0-0 <76758434+Killua0-0@users.noreply.github.com>`; GitHub noreply biçiminde. GitHub hesap sahibi web oturumu üzerinden henüz doğrulanmadığı için remote oluşturma/push kapısı açık değildir.
+- **GitHub erişim durumu:** GitHub CLI yok. Codex in-app browser GitHub oturumu logged-out; mevcut Zen Browser erişimi computer-use tarafından onaylanmadı. Hesap sahibi doğrulanmadan repo oluşturulmayacak ve push yapılmayacak.
+- **Durum/test:** `.gitignore` hassas örnekleri `22/22 PASS`; Kotlin/source/sentetik fixture trackable örnekleri `8/8 PASS`. `55` adayın tamamı metin, toplam yaklaşık `0.47 MiB`, en büyük `163052` byte; yasak medya/model/backup/key dosya türü, yüksek güvenli secret, credential assignment veya makine yolu `NONE / PASS`. Tek e-posta GitHub noreply commit kimliğidir. Stage `55/55 PASS`; cached secret `NONE`, blob `55`, `>1 MiB = 0`. Tam import `git diff --cached --check` yalnız tarihsel Markdown hard-break sonlarındaki iki boşluğu raporladı; güvenlik bulgusu değildir ve tarihsel içerik korunmuştur. Güncel değişen dosyalar ayrıca kontrol edilecek. Initial commit sıradaki yerel kapıdır; GitHub repo/Private/Actions/push `NOT RUN`.
+- **Sonraki adım:** Yerel güvenlik kapıları ve ilk commit; sonra kullanıcı GitHub oturum erişimini sağlarsa hesap sahibi doğrulaması. Repo oluşturma final eylemi computer-use gereği ayrıca eylem-anı onayı ister. DEV-01 yok.

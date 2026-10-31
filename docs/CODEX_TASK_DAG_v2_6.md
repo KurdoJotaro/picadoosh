@@ -1,0 +1,58 @@
+# CODEX / AGENT-WORKER BACKLOG v2.6
+
+**Geliştirme öncesi plan; hiçbir görev icra edilmedi.** Tüm worker'ların görev kapsamı `AGENTS.md`, `WORKER_PROTOCOL.md`, son `HANDOFF` tarafından belirlenir. Sahip worker kendini kaydeder; gerçek test çalıştırılmadığında `NOT RUN`.
+
+| Sıra | ID | Görev | Bağımlılık | Çıktı/gate |
+|---|---|---|---|---|
+| PL | PL-UX-01 | UX-NAV-01=A, S01–S12, global arama, öneri state, izin ve recovery | Karar A | UX spec + 40 kabul vakası, BELGELENDİ |
+| PL | PL-ARCH-01 | App/contracts/storage/ai sınırları, approval gate/Room state | T-01/T-13/D-05 | ADR/port sözleşmeleri, İNCELEME BEKLİYOR |
+| PL | PL-MODEL-01 | Runtime, model, tokenizer, lisans/provenance finalistlerini kayıtla | P-01 | Dependency register revizyonları, REVIEW_PENDING |
+| DEV | DEV-00 | READ-FIRST: belge ve salt-okunur Windows ortam incelemesi; yalnız WORKLOG/HANDOFF yazılabilir | PL docs + açık DEV-00 yetkisi | Dosya/hash/ortam kontrolü raporu; Git/SDK/Gradle/telefon/model işlemi yok |
+| DEV | DEV-00B | Ayrı insan onayından sonra yerel özel Git depo hazırlığı, araç zinciri kurulumu/sürüm matrisi | DEV-00 + açık kurulum/depo yetkisi | Yerel repo, toolchain kanıtı; otomatik push ve gerçek medya erişimi yok |
+| DEV | DEV-01 | 4 modül + read-only UI açılış iskeleti | DEV-00B | clean build/test; model indirme yok |
+| M0 | M0-01 | MediaStore izin/katalog; sentetik medya | DEV-01 | izin ve ID/volume doğrulama |
+| M0 | M0-02 | ST-01 A/B yalnız sentetik taşıma, crash/undo | M0-01, ADR-0001 | dosya hash, journal, permission, insan kararı |
+| M0 | M0-03 | Şifreli metadata restore/snapshot | DEV-01 | uninstall/password-only recover, 3/7/4 |
+| M0 | M0-04 | Model import/runtime benchmark ve Türkçe arama | PL-MODEL-01, DEV-01 | lisans+boyut+TR relevance+RAM/pil/ısı raporu |
+| M0 | M0-05 | Yüz model detection/embedding/küme | M0-04 | yüz düzeltme/mahremiyet/yanlış eşleme |
+| DEV | DEV-02 | Galeri-first Nav/Viewer/Search + Akıllı/Kategoriler/Kişiler routes | DEV-01, PL-UX-01 | UX-01..40 gerekli sentetik test |
+| DEV | DEV-03 | Öneri grid/kategori/kişiler AI özellikleri | M0-04/05, DEV-02 | F-02/03/04/05/12/13 doğrulama |
+| DEV | DEV-04 | Taşıma (onay kapılı), yedek, tanı, widget | M0-02/03, DEV-02 | T-01..T-14 P0 testleri |
+| QA | QA-01 | Gerçek Xiaomi 14T aşamalı kabul | önce sentetik | T-14, P0, 12k read-only ve heat tests |
+
+## Bağımlılık ve ekrana özel güvenlik
+- `:app` yalnız UI + onay göstergeleri; `:feature:ai` yalnız embedding/öneri; `:core:storage` move journal/izin/backup; `:core:contracts` dar portlar.
+- S01/S02/S03/S04/S06/S07/S08/S09/S10 temel okuma/metadata; S11 move/undo yalnız human approval gate; T-01'in tek uygulanabilir mutasyon yolu.
+- Akıllı sekmesi AI'nin galeri açılışını veya medya yazımını bloke etmesine izin vermez.
+- Kullanıcının mevcut F/T/D kararını değiştirmek için worker yalnız ADR önerir, otomatik uygulamaz.
+
+## Handoff kontrolü
+1. Worker kimliği, task ID, izin verilen dosyalar.
+2. Başlangıç repo durumu + son worklog/handoff.
+3. Kod belgesel taslak / uygulandı / test edildi ayrımı.
+4. Test komutu/kanıt/çıktı, `NOT RUN` dürüstlüğü.
+5. P0 güvenlik kapısı ve bekleyen insan onayı.
+6. Değiştirilen dosyalar ve sonraki worker'ın ilk adımı.
+
+## v2.7 ek bağımlılıklar / kapılar (önceki görevler korunur)
+
+- `PL-MODEL-02`: model, tokenizer, preprocess, image/text pairing ve hash+license manifestini tamamla; `BLOCKED` ağırlıkları projeye alma. `DEV-03` bundan önce release-eligible değil.
+- `PL-CRYPTO-01`: Keystore+password wrapping ve bağımsız uninstall/reinstall restore işini ADR-0008 ile güvenli tasarla, security review.
+- `M0-PRIVACY-01`: Android Auto Backup + data extraction/Google Drive/D2D davranışı Xiaomi'de test; `SEC-13` olmadan yerel gizlilik doğrulanmış sayılamaz.
+- `M0-FACE-01`: iki yüz embedding adayının köken/lisans/kullanım izni, kaynak RAM/kalite, yanlış eşleme ve düzeltme UX; lisanslı model yoksa kullanıcı karar kapısı.
+- `M0-PORT-01`: Android 16+ WorkManager kotası ve yeni platform taşıma testleri; minSdk 35 kararını değiştirmez.
+
+**Fark:** F-07 video AI ertelenmiş; video envanteri ve temel klasör/taşıma destek kapsamı korunuyor.
+
+
+### v2.8 ek bağımlılık — AI-LANG-01 (teknik seçenek AÇIK; v2.9 düzeltmesi)
+- `PL-AI-LANG-01`: ADR-0009 ve model/tokenizer/license manifest; **belge düzeyinde**, kod yazımı yok.
+- `DEV-01` clean build ve güvenlik tabanı tamamlandıktan sonra, `M0-AI-LANG-01` A/B/C kalite; `M0-AI-LANG-02` ağ kapalı/USB modeli; `M0-AI-LANG-03` RAM/ısı/latency; `M0-AI-LANG-04` model yok/fallback; `M0-AI-LANG-05` manuel etiketleri koruyan yeniden indeksleme.
+- `AI-SEARCH-IMPLEMENT` somut model+translator+runtime kararından **sonra**; Android ve AI gerçek testleri henüz yapılmadı.
+
+### v2.9.1 DEV-00 yetki uyumu (denetim düzeltmesi)
+
+Bu belgedeki `DEV-00` satırı v2.9.1'de **salt-okunur ortam/plan devri** olarak daraltılmıştır. Git kurulumu ve araç zincirini kilitleme **DEV-00B** adlı ayrı, insan onaylı göreve taşınmıştır. `DEV-01` için gereken repo ve derleme altyapısı DEV-00B çıktısıdır. Eski DEV-00 tanımlarını geniş izin olarak yorumlamayın. Bu düzeltme ürünün 39 insan kararını veya M0 güvenlik kapılarını değiştirmez.
+
+## v2.9.3 kanonik görev adı açıklaması
+Eski iş planındaki `DEV-00` adı altında geçen Git init / Gradle clean build / CI veya iskelet oluşturma eylemleri **tarihsel taslaktır; yürürlükte değildir**. Güncel sıralama: `DEV-00 = READ-FIRST` (belge ve salt-okunur ortam inceleme; yalnız handoff/worklog yazabilir) → `DEV-00B = ayrı insan onayıyla araç/depo hazırlığı` → `DEV-01 = ilk kod ve temiz derleme`. Herhangi bir tarihsel satır bu kuralla çelişirse yürürlükteki `AGENTS.md` / `CODEX_DEV00_FIRST_PROMPT.txt` ve güncel karar dosyası önceliklidir.

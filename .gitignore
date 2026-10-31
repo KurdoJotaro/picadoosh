@@ -1,0 +1,106 @@
+# Gradle and Kotlin generated state
+.gradle/
+.kotlin/
+build/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local Android SDK and machine-specific configuration
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+google-services.json
+service-account*.json
+credentials*.json
+signing.properties
+
+# Android Studio and IntelliJ local state
+.idea/
+.vscode/
+.fleet/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Signing material, credentials, and local environment files
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+*.pfx
+keystore.properties
+secrets.properties
+.env
+.env.*
+!.env.example
+
+# Logs and local diagnostics
+*.log
+*.hprof
+*.profraw
+*.trace
+hs_err_pid*
+replay_pid*
+
+# Project-private root data: never commit real media, backups, models, or embeddings
+/local-data/
+/private/
+/media/
+/backups/
+/models/
+/diagnostics/
+/embeddings/
+/indexes/
+/user-media/
+/DCIM/
+/Pictures/
+/Movies/
+
+# Model weights and tokenizer artefacts
+*.onnx
+*.ort
+*.tflite
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.ckpt
+*.pb
+*.pte
+*.mnn
+*.ncnn
+*.param
+*.model
+*.mlmodel
+*.task
+*model*.bin
+tokenizer*.json
+tokenizer*.bin
+vocab*.txt
+merges.txt
+
+# Local database and backup artefacts outside the protected root directories
+/*.db
+/*.sqlite
+/*.sqlite3
+/*.bak
+/*.backup
+
+# Explicitly permit reviewed synthetic fixtures inside test source sets.
+# Pre-commit secret/size checks remain mandatory for these files.
+!**/src/test/resources/synthetic/**
+!**/src/androidTest/resources/synthetic/**
+!**/src/testFixtures/resources/synthetic/**
+
+# Operating-system local metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/

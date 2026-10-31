@@ -1,0 +1,27 @@
+Yerel Akıllı Galeri projesinde DEV-00 / READ-FIRST görevini yürüt.
+
+Çalışma klasörün, bu mesajı gönderdiğim Codex projesinin köküdür. Bu çalışma için yalnız DEV-00 kapsamında yetki veriyorum. Henüz Android uygulaması geliştirme, Gradle projesi oluşturma, SDK/araç indirme veya kurma, Git deposu oluşturma, GitHub'a push, bulut ortamında dosya paylaşma, model indirme, emülatör çalıştırma ya da telefona bağlanma yetkisi VERMİYORUM.
+
+Önce gerçekten şu dosyaları oku:
+- AGENTS.md ve README.md
+- docs/CURRENT_DECISIONS_v2_9.md
+- docs/PROJECT_PLAN.md
+- docs/WORKER_PROTOCOL.md
+- docs/AGENT_HANDOFF.md
+- docs/AGENT_WORKLOG.md
+- docs/CODEX_FIRST_SESSION_RUNBOOK_v2_9.md
+- docs/CONFLICT_AUDIT_v2_9.md
+- docs/CODEX_TASK_DAG_v2_6.md
+- İlgili docs/adr/ kararları
+
+Kullanıcı onaylı 39 kararı ve teknik çözümü açık AI-LANG-01'i koru. Hatalı eski AI-LANG-01=A kaydını kesinleşmiş kabul etme. Galeri açılışı, güvenli fiziksel taşıma, veri kaybını önleme, offline çalışma, gizlilik ve bütün P0 sınırlarını aynen koru. Bilinmeyenleri varsayma.
+
+Görevlerin:
+1. Paketin gerçek klasör yapısını ve hangi dosyaların kanonik olduğunu doğrula. docs/PACKAGE_MANIFEST_v2_9_3.md içindeki GÜNCEL hash değerlerini yalnız read-only olarak doğrulayabilirsen kanıt sun; `docs/PACKAGE_MANIFEST_v2_9_1.md` ve `docs/PACKAGE_MANIFEST_v2_9_2.md` önceki ZIP anlık görüntülerine aittir, yeni sürümde değişmiş dosyalara karşı PASS bekleme; doğrulayamazsan NOT VERIFIED yaz.
+2. Mevcut sistemde yalnız geliştirmeyle ilgili genel bilgileri ve kurulu araç sürümlerini (işletim sistemi, işlemci, RAM, disk alanı, Git, Android Studio, JDK, Android SDK, ADB) SALT-OKUNUR komutlarla tespit et. Özel kullanıcı dosyalarını, fotoğrafları, belgeleri, hesabı veya şifreleri tarama; hiçbir şey yükleme.
+3. DEV-01 başlamadan önce gereken araç ve sürüm matrisi, olası uyumsuzluklar, eksik izinler ve riskler için kısa bir öneri hazırla. Hiçbir paketi kurma ve kod yazma.
+4. Bu oturumun worker_id ve task_id=DEV-00 kaydını yap. Yalnız docs/AGENT_WORKLOG.md ve docs/AGENT_HANDOFF.md üzerinde ihtiyaç duyulan DEV-00 kayıt değişikliklerine izin veriyorum. Diğer dosyaları değiştirme.
+5. Yaptığın her kontrolü PASS / FAIL / NOT RUN / NOT VERIFIED olarak dürüstçe raporla. Önceden çalıştırılmış gibi test, Git commit'i veya cihaz deneyi uydurma.
+6. Bitince: okunan dosyalar, doğrulanan 39 karar ve açık AI-LANG-01, gerçek ortam tablosu, yapılan değişiklikler, riskler, DEV-01 için önerilen adımlar ve ayrı kullanıcı onayı gerektiren eylemleri özetle. DEV-01'e otomatik geçme.
+
+Çalışma sırasında belirsizlik veya güvenlik sınırıyla karşılaşırsan dur, neyin eksik olduğunu ve en küçük güvenli sonraki adımı sor. Repo talimatları ile bu mesaj arasında çelişki görürsen hiçbir P0 kuralını gevşetme; çelişkiyi bildir.
