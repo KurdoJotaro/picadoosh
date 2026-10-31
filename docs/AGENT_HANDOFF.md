@@ -164,3 +164,14 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Kimlik:** `Killua0-0 <76758434+Killua0-0@users.noreply.github.com>` yerel commit kimliği; GitHub web hesap sahibi henüz doğrulanamadı.
 - **Engel:** In-app GitHub oturumu logged-out; Zen Browser computer-use erişimi yok. Kullanıcı oturum erişimi sağlamadan veya hesabı doğrulamadan private `picadoosh` repo oluşturulamaz. Private/Actions disabled/push `NOT RUN`.
 - **Sonraki kapı:** Kullanıcı GitHub oturumunu erişilebilir tarayıcıda açar veya Zen erişimini onaylar. Hesap sahibi doğrulandıktan sonra repo formu hazırlanır; create düğmesinden hemen önce eylem-anı onayı alınır. DEV-01 yok.
+
+## DEV-00C tamamlanma devri — 2026-10-31 17:05 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-dev00c-20261031` / `DEV-00C` / `COMPLETED — STOPPED BEFORE DEV-01`.
+- **Repo ve kimlik:** Güncel proje `Picadoosh`; private GitHub deposu `https://github.com/KurdoJotaro/picadoosh`. `KurdoJotaro` ve eski `Killua0-0` kimlikleri aynı kullanıcı ID'sine (`76758434`) aittir; kullanıcı eski commit kimliğinin kendisine ait olduğunu doğruladı. Eski commitler değiştirilmedi; yeni repo-yerel commit kimliği güncel noreply adresidir.
+- **Bulut güvenliği:** GitHub General ayarında depo `currently private`: `PASS`. Actions `Disable actions` olarak kaydedildi ve yeniden yükleme sonrasında kalıcı: `PASS`. GitHub-generated README/license/ignore, workflow, CI veya Pages eklenmedi.
+- **Yerel güvenlik:** İlk son kontrolde `secrets/token.txt` ignore testi `FAIL` verdi ve push yapılmadan duruldu. Kullanıcı onayıyla kök `/secrets/` kuralı eklendi; tekrar sonuçları hassas yollar `22/22 PASS`, kaynak/sentetik fixture `8/8 PASS`, `55` metin dosyasında secret/credential/makine yolu/yasak tür/binary/büyük dosya `NONE / PASS`.
+- **Commit/push:** İlk temel commit `c63b5012a5ce2360af214e3f588c223f71bdc2f4`; ara remote-kapı kaydı `4d7af58050239cae4f9a16c5e9d4dc70f7642e10`; ignore düzeltmesi ve ilk push HEAD'i `aae267cf1b5b8794a138ca641c711519cf209743`. İlk push sonrası yerel ve uzak hash eşleşmesi `PASS`. Force-push/geçmiş yeniden yazımı yok.
+- **Kalan işlem:** Bu WORKLOG/HANDOFF tamamlanma kaydı ayrı commit ile `main` dalına push edilir ve son yerel/uzak hash tekrar karşılaştırılır. Kayıt commit'inin kesin hash'i Git geçmişi ve nihai kullanıcı raporunda yer alır; dosyanın kendi içine uydurma/self-reference hash yazılmaz.
+- **Ürün durumu:** 39 onaylı seçenek kararı ve P0 sınırları korunur; `AI-LANG-01` teknik seçimi açık. Android/Gradle/build/telefon/medya/model/CI testleri `NOT RUN`.
+- **Sonraki kapı:** Dur. DEV-01 veya uygulama kodlaması yalnız kullanıcının ayrı açık onayıyla başlar; mevcut DEV-00C yetkisi otomatik geçiş sağlamaz.
