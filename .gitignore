@@ -52,6 +52,7 @@ replay_pid*
 # Project-private root data: never commit real media, backups, models, or embeddings
 /local-data/
 /private/
+/secrets/
 /media/
 /backups/
 /models/
