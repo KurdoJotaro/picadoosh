@@ -372,3 +372,11 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Gerçek API 35 kanıtı:** Pixel 8 AVD `emulator-5554`, Android 15/API 35. Picadoosh yeniden kurulmadı; mevcut verisi ve READ_MEDIA izinleri korundu. Test-only helper `-t` ile ayrı paket olarak kuruldu. Picadoosh `io.github.kurdojotaro.picadoosh / UID 10216`; helper `io.github.kurdojotaro.picadoosh.fixtureowner / UID 10209`; farklı UID `PASS`. Helper yasak medya/ağ/geniş depolama izni `0`.
 - **Bütünlük/sınır:** Kaynak ve helper APK içindeki 230 B JPEG ile 948 B MP4, kilitli SHA-256 değerleriyle birebir `PASS`. Helper/instrumentation çalıştırılmadı; fixture ve MediaStore mutasyonu yok. `OWNER_PACKAGE_NAME`, insert/finalize, move, undo ve write-request `NOT RUN`.
 - **Sonraki kapı:** Yalnız ayrı kullanıcı onayıyla tek sentetik JPEG helper insert+finalize denenebilir. Başarıdan sonra exact URI/owner/hash salt-okunur doğrulanır; taşıma için ayrıca onay gerekir. Kod değişmedi; push/PR/merge yok.
+
+## M0-02D ilk sentetik JPEG fixture devri — 2026-11-01 21:36 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-02d-jpeg-fixture-20261101` / `M0-02D-JPEG-FIXTURE` / `PASS — MOVE/UNDO APPROVAL PENDING`.
+- **Gerçek API 35 sonucu:** Exact ad+path ön sorgusunda kayıt yoktu. Helper'ın kapalı mutasyon kapısı yalnız `IMAGE` için açılarak tek test metodu bir kez çalıştırıldı; insert+`IS_PENDING` finalize `1/1 PASS`. Otomatik retry veya ikinci fixture yok.
+- **Fixture kimliği:** `content://media/external_primary/images/media/1000000024`; volume `external_primary`; `Pictures/PicadooshM0FixtureSource/PICADOOSH_M0_02D1_FIXTURE_IMAGE.jpg`; MIME `image/jpeg`; owner `io.github.kurdojotaro.picadoosh.fixtureowner`; `230 B`; SHA-256 `0893A95C6D8FF3ABCAB02C54E6334D556112C79EECCA27A38086E32CA8D3F837`; `is_pending=0`. Exact URI üzerinden metadata ve byte hash `PASS`.
+- **Kimlik/sınır:** Picadoosh UID `10216`, helper UID `10209`, ayrılık korundu. Video, genel medya taraması, taşıma/`RELATIVE_PATH` update, write request, undo, silme/trash/cleanup ve GUI `NOT RUN`. Kod/yapılandırma değişmedi; yalnız WORKLOG/HANDOFF kaydı var; push/PR/merge yok.
+- **Sonraki kapı:** Sentetik fixture'ın A→B taşınması ve geri alınması için yeni, açık kullanıcı onayı gerekir. Bu devir fiziksel taşıma yetkisi vermez.
