@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Picadoosh</string>
+    <string name="gallery_title">Galeri</string>
+    <string name="gallery_empty_message">Galeriniz şu anda boş.</string>
+    <string name="gallery_permission_note">Henüz fotoğraf veya video erişimi istenmedi.</string>
+</resources>

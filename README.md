@@ -1,8 +1,23 @@
 # Picadoosh — Yerel Akıllı Galeri
 
-**Kesin proje kimliği:** Uygulama adı `Picadoosh`, private GitHub depo adı `picadoosh`. Yerel çalışma dizini değişmez. Android `applicationId` henüz seçilmedi ve DEV-01 öncesinde ayrıca kararlaştırılacak. Bu isim kararı mevcut 39 ürün/teknik seçenek kararının sayısını veya içeriğini değiştirmez.
+**Kesin proje kimliği:** Uygulama adı `Picadoosh`, private GitHub depo adı `picadoosh`. Yerel çalışma dizini değişmez. DEV-01 yerel geliştirme kimliği olarak namespace ve Android `applicationId` değeri `io.github.kurdojotaro.picadoosh` seçilmiştir. Bu isim kararı mevcut 39 ürün/teknik seçenek kararının sayısını veya içeriğini değiştirmez.
 
-**Sağlayıcıdan bağımsızdır.** AI, insan veya otomasyon worker aynı kurallarla çalışır. Herhangi bir model/IDE/marka için zorunlu özel dosya yoktur. Yerel Git deposu hazırlanmıştır; henüz Android uygulama iskeleti, çalışır orchestrator, CI veya APK yoktur.
+**Sağlayıcıdan bağımsızdır.** AI, insan veya otomasyon worker aynı kurallarla çalışır. Herhangi bir model/IDE/marka için zorunlu özel dosya yoktur. Yerel Git deposu ve dört modüllü Android iskeleti hazırlanmıştır; çalışır orchestrator veya CI yoktur.
+
+## Android iskeleti
+
+- Modüller: `:app`, `:core:contracts`, `:core:storage`, `:feature:ai`.
+- Araç zinciri: AGP `9.5.0`, Gradle `9.6.0`, AGP built-in Kotlin/Compose compiler `2.2.10`, Compose BOM `2026.06.01`.
+- Android: `minSdk=35`, `compileSdk=35`, `targetSdk=35`; Java/Kotlin bytecode hedefi 17.
+- `:app` üç modülü birleştirir; `:core:storage` ve `:feature:ai` yalnız `:core:contracts` yönüne bağımlıdır.
+- Uygulama manifestinde `INTERNET` veya medya izni yoktur. Sistem yedeği ve D2D için başlangıçta tüm uygulama verisi dışlanır; OEM/cihaz davranışı yalnız gerçek cihaz testiyle kesinleşebilir.
+
+Yerel SDK yolu `local.properties` dosyasında tutulur ve Git'e eklenmez. Temel doğrulama komutları:
+
+```powershell
+.\gradlew.bat projects
+.\gradlew.bat :core:contracts:testDebugUnitTest :app:assembleDebug
+```
 
 ## Doğru kaynak sırası
 
@@ -23,7 +38,7 @@
 
 ## Sıradaki somut görev
 
-`G1`: Android Studio, JDK, AGP, Gradle, Kotlin, Jetpack Compose, SDK sürümlerinin uyumluluk matrisini oluşturup örnek projede doğrulamak. `minSdk=35` onaylı, `targetSdk/compileSdk` henüz doğrulanmadı.
+`DEV-01`: Dört modüllü Android/Compose iskeletinin yerel derleme ve test kanıtını tamamlayıp insan incelemesine sunmak. Sonraki geliştirme aşamaları ayrıca onay gerektirir.
 
 
 **v2.3:** Also read `docs/PLANLAMA_CODEX_HAZIRLIK_v2_3.md`; proposed components are NOT approved implementation choices.

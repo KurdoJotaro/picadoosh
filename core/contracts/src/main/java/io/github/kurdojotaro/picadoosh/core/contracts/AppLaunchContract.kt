@@ -1,0 +1,9 @@
+package io.github.kurdojotaro.picadoosh.core.contracts
+
+enum class AppDestination {
+    GALLERY,
+}
+
+object AppLaunchContract {
+    val initialDestination: AppDestination = AppDestination.GALLERY
+}

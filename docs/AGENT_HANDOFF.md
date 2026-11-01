@@ -4,35 +4,35 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-10-31 (Europe/Istanbul)
-- **Aşama:** Geliştirme öncesi dokümantasyon; henüz canlı Git deposu, Android projesi, CI veya APK yok.
-- **En güncel ana plan:** `docs/PROJECT_PLAN.md` v2.0.
-- **Karar durumu:** F-01–F-15, T-01–T-14, D-01–D-07 toplam 36 onaylı karar ve statü kaydı; değiştirilmedi.
-- **Bu teslimin niteliği:** Sağlayıcıdan bağımsız worker yönergesi ve ortak sözleşme hazırlandı. Üretim kaynak kodu değişmedi.
+- **Tarih:** 2026-11-01 (Europe/Istanbul)
+- **Aşama:** `DEV-01` yerel olarak tamamlandı; dört modüllü Android/Compose iskeleti derlendi ve insan incelemesini bekliyor. Push/PR/merge yok.
+- **En güncel ana plan/karar:** `docs/PROJECT_PLAN.md`, `docs/CURRENT_DECISIONS_v2_9.md` ve v2.9.3 normatif düzeltmeleri.
+- **Karar durumu:** 39 onaylı seçenek kararı değişmedi; `AI-LANG-01` teknik rota seçimi açık.
+- **Bu teslimin niteliği:** `task/DEV-01-project-skeleton` dalında minimum Galeri-first iskelet, wrapper, yerel build/unit test/lint ve gizlilik güvenli manifest tabanı.
 
 ## Tamamlanan iş
 
-- Clean Code ve sağlayıcıdan bağımsız `AGENTS.md` ile `WORKER_PROTOCOL.md` taslağı oluşturuldu.
-- Bir ortak çalışma geçmişi `docs/AGENT_WORKLOG.md` ve bu devir teslim dosyası hazırlandı.
-- Görev, kimlik kaydı ve mimari karar şablonları hazırlandı; marka/model-özel zorunlu yönlendiriciler yeni paketten çıkarıldı.
+- `:app`, `:core:contracts`, `:core:storage`, `:feature:ai` Gradle tarafından tanındı ve başarıyla derlendi.
+- Türkçe minimum Compose Galeri boş durumu ve Galeri cold-start sözleşmesi eklendi; sözleşme birim testi geçti.
+- Debug APK üretildi; manifestte INTERNET/medya izni bulunmadığı ve build/yerel SDK çıktılarının Git dışında kaldığı doğrulandı.
 
 ## Açık riskler / engeller
 
-- Proje deposu oluşturulmadı; bu dosyalar repo içine henüz aktarılmadı.
-- Araç zinciri sürümleri (Android Studio/JDK/AGP/Gradle/Kotlin/Compose/targetSdk/compileSdk) seçilip derlenmedi.
-- Xiaomi 14T üzerinde MediaStore/AI/performans testi yapılmadı.
-- Her worker için belgeleri gerçekten okuma doğrulaması yapılmalı; hiçbir araçta otomatik okuma varsayılmamalı.
+- Lint `PASS` olmakla birlikte transitive lifecycle lint registry iki kontrolü atlıyor; dependency güncelleme/retest gerektirir.
+- Android Studio GUI sync, emulator/telefon/açılış/instrumentation, SEC-13 backup/D2D ve Xiaomi testleri `NOT RUN`.
+- Doğrudan bağımlılıklar yerel DEV-01 için kayıtlı; tam transitive/hash/release incelemesi ve dağıtım onayı bekliyor.
+- SDK 35 pinleri bilinçlidir; daha yeni SDK/Compose/Activity sürümlerine geçiş ayrı uyumluluk görevidir.
 
 ## Sonraki somut görev
 
-1. G0 genel Worker Protocol ile repo kurulumu önkoşullarını doğrula.
-2. **Sıradaki iş G1:** güncel Android Studio/JDK/AGP/Gradle/Kotlin/Compose/SDK uyumluluk sürüm matrisi; kanıtlı örnek derleme.
-3. Daha sonra G2 Git/4 Gradle modülü ve G3 CI/sentetik test altyapısını kur. Gerçek kullanıcı medyasıyla çalışılmayacak.
+1. Kullanıcı DEV-01 yerel commit ve test raporunu inceler.
+2. Açık onay verilirse görev dalının private GitHub deposuna push/PR akışı ayrıca yürütülür.
+3. DEV-02, cihaz/emülatör, gerçek medya, M0 veya AI çalışmasına kendiliğinden geçilmez.
 
 ## Son devreden aktaran
 
-- **Worker:** worker-doc-002 (genel dokümantasyon rolü)
-- **Görev:** DOC-GOV-002
+- **Worker:** `codex-root-dev01-20261101` (Android iskelet/ilk build rolü)
+- **Görev:** `DEV-01`
 - **Değişiklik durumu:** Doküman şablonları üretildi; depoya commit edilmedi.
 - **Testler:** Belge/ZIP yapısı denetimi `PASS` (paket üretiminde); Android/Gradle testi `NOT RUN`.
 - **Commit/PR:** Yok.
@@ -175,3 +175,18 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Kalan işlem:** Bu WORKLOG/HANDOFF tamamlanma kaydı ayrı commit ile `main` dalına push edilir ve son yerel/uzak hash tekrar karşılaştırılır. Kayıt commit'inin kesin hash'i Git geçmişi ve nihai kullanıcı raporunda yer alır; dosyanın kendi içine uydurma/self-reference hash yazılmaz.
 - **Ürün durumu:** 39 onaylı seçenek kararı ve P0 sınırları korunur; `AI-LANG-01` teknik seçimi açık. Android/Gradle/build/telefon/medya/model/CI testleri `NOT RUN`.
 - **Sonraki kapı:** Dur. DEV-01 veya uygulama kodlaması yalnız kullanıcının ayrı açık onayıyla başlar; mevcut DEV-00C yetkisi otomatik geçiş sağlamaz.
+
+## DEV-01 son devri — 2026-11-01 03:27 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-dev01-20261101` / `DEV-01` / `COMPLETED_LOCAL — READY_FOR_REVIEW — NO_PUSH`.
+- **Kararlar/P0:** 39 onaylı karar değişmedi; `AI-LANG-01` teknik rota açık. Galeri-first, offline/gizlilik, no-delete/no-trash/no-copy-delete, ayrı kullanıcı+OS taşıma onayı, recovery ve bütün P0 sınırları korundu.
+- **Branch/başlangıç:** `task/DEV-01-project-skeleton`; taban `3c9a8fcbaabeeaee2fafac8ef7149d75df38c137`, başlangıçta `origin/main` ile eşit ve temiz. Uzak push/PR/merge yapılmadı.
+- **İskelet:** `:app`, `:core:contracts`, `:core:storage`, `:feature:ai`. `app → contracts/storage/ai`; `storage → contracts`; `ai → contracts`. Namespace/applicationId `io.github.kurdojotaro.picadoosh`. AI modülünde Context/ContentResolver/MediaStore/mutasyon kodu yok.
+- **UI:** Türkçe, sahte davranış içermeyen minimum Compose ekranı; görünür `Picadoosh`, `Galeri`, boş durum ve henüz medya erişimi istenmediği açıklaması. İlk hedef Galeri sözleşmesi birim testlidir.
+- **Doğrulanan matris:** Gradle `9.6.0` (resmî SHA-256 PASS), AGP `9.5.0`, AGP built-in Kotlin `2.2.10`, Compose compiler `2.2.10`, BOM `2026.06.01` → UI/Foundation `1.11.4`, Material3 `1.4.0`, Activity Compose `1.10.1`; SDK/min/target/compile 35; Build Tools 36.0.0; JBR 25.0.4 runtime, bytecode 17. Ayrı `org.jetbrains.kotlin.android` yok.
+- **Build/test:** Wrapper/version `PASS`; Gradle project modeli ve dört modül `PASS`; contracts unit test `PASS`; storage/AI AAR `PASS`; `:app:assembleDebug PASS`; `:app:lintDebug PASS` ama `7 warning`. APK `28,836,734` byte, SHA-256 `577A890DF8DB4B4CC5F4E3CAC8021FDCB3472D1B4B59DAABD10F31B3990344A4`. Android Studio GUI sync, emulator/telefon/açılış/instrumentation/medya/AI/backup testleri `NOT RUN`.
+- **Lint riski:** API35 ve bilinçli pinlere ait güncellik warningleri yanında transitive lifecycle lint registry iki kontrolü geçersiz Kotlin API nedeniyle atlıyor (`ObsoleteLintCustomCheck`). Hata yok fakat lint kapsamı tam değildir; dependency upgrade/retest gerekir.
+- **Gizlilik:** Kaynak manifestinde izin yok. APK yalnız AndroidX dahili uygulama-imzalı receiver iznini içeriyor; INTERNET/medya/geniş depolama yok. Backup/D2D alanları manifestte kapalı/dışlanmış, fakat ADR-0008 SEC-13 cihaz+OEM testi `NOT RUN`; kesin gizlilik kanıtı değildir.
+- **Ortam farkı:** AGP otomatik olarak SDK köküne `platform-tools 37.0.1` ekledi; önceki bağımsız ADB değiştirilmedi, cihaz sorgulanmadı. C: yaklaşık `136.03 → 133.43 GiB` boş. RAM canlı ölçümü yerel API hatasıyla `NOT VERIFIED`.
+- **Güvenlik/Git:** 27 aday/88,008 byte; secret/özel yol/medya/model/yedek/büyük dosya bulgusu yok. `local.properties`, `.gradle`, build ve APK ignore PASS. Commit bu kayıtla yerel olarak oluşturulacak; hash final raporda ve gerekirse sonraki kayıt commit'inde verilecek. GitHub'a aktarım ayrıca kullanıcı onayı gerektirir.
+- **Sonraki kapı:** DEV-01 burada durur. Kullanıcı yerel commit ve raporu inceler; ayrıca onay vermeden push, DEV-02, M0, Android Studio/cihaz/emülatör, gerçek medya veya AI/model işlemi yapılmaz.
