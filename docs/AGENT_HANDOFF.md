@@ -223,3 +223,13 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Git:** Başlangıç HEAD `1d88e7cf70985360f5d54e445ef7188d10718ca5`, upstream `c24e3936e5f2339411f3a3820757d813cbdefb2e`. Yapılandırma commit'i `ec32ebc4b3239e3b7f73023296722175fcd8c211` yalnız `task/DEV-01-project-skeleton` dalına normal push edildi; yerel/upstream/GitHub HEAD eşleşmesi `PASS`, ayrışma `0/0`. `main`, PR ve geçmiş değişmedi.
 - **Kapanış kaydı:** Bu iki kayıt dosyasının follow-up commit'i aynı güvenlik kapılarıyla görev dalına gönderilir; kesin final hash nihai raporda Git geçmişinden verilir.
 - **Sonraki adım:** Kapanış kaydı push'u, nihai yerel/uzak HEAD ve temiz çalışma ağacı doğrulanınca dur; sonraki görev için kullanıcı onayı bekle.
+
+## DEV-01 merge engeli düzeltmesi — 2026-11-01 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-dev01-modefix-20261101` / `DEV-01-MERGE-BLOCKER-FIX` / `IN PROGRESS — MODE FIX TESTED — COMMIT/PUSH PENDING`.
+- **Başlangıç:** `task/DEV-01-project-skeleton`, HEAD/upstream `47f1be0cbe9e666d04dc06ed3acf633ad16ddc58`, temiz worktree: `PASS`.
+- **Düzeltme:** `gradlew` Git modu içerik değiştirilmeden `100644 → 100755`; `gradlew.bat` `100644`. Script blobu iki durumda da `249efbb032ce46a80c687c0723eb172e85f6a136`; cached summary yalnız beklenen mod değişikliğini gösterdi ve cached diff check geçti.
+- **Test kanıtı:** Windows/JBR 25 üzerinde `gradlew.bat --offline --no-daemon projects` `BUILD SUCCESSFUL`; dört modül tanındı. Git executable metadata `PASS`; Linux/macOS gerçek `./gradlew` çalıştırması `NOT RUN`. GUI, emülatör, telefon, medya, AI/model ve yeni build/lint testi çalıştırılmadı.
+- **Kapsam/güvenlik:** Uygulama kaynakları, wrapper içeriği/sürümü, Gradle yapılandırması, manifest ve karar dosyaları değişmedi. 39 karar/P0 korundu; `AI-LANG-01` açık. `main`, PR, merge, force-push, DEV-02/M0 kapsam dışı.
+- **Değişiklikler:** `gradlew` dosya modu ile `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md` kayıtları.
+- **Bekleyen adım:** Stage güvenlik taraması ve küçük commit; private görünürlük ile Actions-disabled durumunu terminalden doğrula; yalnız görev dalına normal push; yerel/uzak HEAD ve temiz worktree eşleşince dur. Kesin commit hash'i nihai raporda verilecek.

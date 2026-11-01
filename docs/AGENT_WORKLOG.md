@@ -297,3 +297,16 @@ Research/planning only: source-verified Android media common DCIM directory, mod
 - **Commit/push sonucu:** Stage kümesi yalnız üç beklenen dosyaydı; diff, secret/path/type/boyut, build-output ve ignore taramaları ile `git diff --check` `PASS`. Yapılandırma commit'i `ec32ebc4b3239e3b7f73023296722175fcd8c211` oluşturuldu. Push öncesi uzak görev dalı `c24e3936e5f2339411f3a3820757d813cbdefb2e` idi; normal push `PASS`, ardından yerel/upstream/GitHub HEAD `ec32ebc4b3239e3b7f73023296722175fcd8c211` ve ayrışma `0/0` doğrulandı. Force-push yok; `main` değişmedi.
 - **Kapanış kaydı:** Bu gerçek push sonucunu içeren WORKLOG/HANDOFF güncellemesi ayrı belge commit'iyle aynı görev dalına senkronize edilir. Self-reference hash dosyaya uydurulmaz; nihai belge commit'i ile son yerel/uzak HEAD final raporda verilir.
 - **Sonraki adım:** Kapanış belge commit'ini güvenlik kapılarıyla senkronize edip nihai HEAD/temiz worktree doğrulamasından sonra dur; PR/merge/DEV-02/M0 başlatma.
+
+### Kayıt DEV-01-MERGE-BLOCKER-FIX — 2026-11-01 (+03:00, Europe/Istanbul)
+
+- **worker_id / rol / task:** `codex-root-dev01-modefix-20261101` / DEV-01 merge engeli için Git dosya modu düzeltmesi ve görev dalı senkronizasyonu / `DEV-01-MERGE-BLOCKER-FIX`.
+- **Yetki ve kapsam:** Kullanıcının açık onayıyla yalnız `gradlew` Git çalıştırma biti, buna ait WORKLOG/HANDOFF kaydı, düşük maliyetli Gradle yapılandırma kontrolü ve mevcut görev dalı push'u kapsama alındı. PR, merge, `main`, force-push, GUI, cihaz, DEV-02/M0 ve özellik geliştirme kapsam dışı kaldı.
+- **Başlangıç kapısı:** Dal `task/DEV-01-project-skeleton`, beklenen ve gerçek HEAD `47f1be0cbe9e666d04dc06ed3acf633ad16ddc58`, worktree temiz ve upstream ile eşleşiyordu: `PASS`.
+- **Düzeltme:** `git update-index --chmod=+x gradlew` uygulandı. Git modu `gradlew: 100644 → 100755`; `gradlew.bat: 100644` olarak kaldı. `gradlew` blob kimliği düzeltme öncesi ve sonrası `249efbb032ce46a80c687c0723eb172e85f6a136`; script içeriği değişmedi: `PASS`.
+- **Git metadata doğrulaması:** `git ls-files --stage gradlew gradlew.bat`, `git diff --cached --summary` ve `git diff --cached --check` beklenen tek mod değişikliğini doğruladı: `PASS`. Linux/macOS üzerinde `./gradlew` gerçek çalıştırma deneyi `NOT RUN`; bu görev yalnız Git executable metadata doğrulaması sağlar.
+- **Gradle kontrolü:** Windows üzerinde mevcut JBR 25 ve `gradlew.bat` ile `--offline --no-daemon projects` çalıştı; root `Picadoosh` ile `:app`, `:core:contracts`, `:core:storage`, `:feature:ai` tanındı ve `BUILD SUCCESSFUL`: `PASS`. Yeni derleme, lint, GUI, emülatör, telefon veya medya testi `NOT RUN`.
+- **Kararlar ve güvenlik:** 39 onaylı seçenek kararı, bütün P0 sınırları ve açık `AI-LANG-01` değişmedi. Uygulama/Gradle script içeriği, sürümler, manifest, izinler, medya, model ve yedekleme davranışı değiştirilmedi.
+- **Değişen dosyalar:** Git modu dışında içeriği değişmeyen `gradlew`; kayıt için `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md`.
+- **Commit/push:** Bu kayıt ve mod düzeltmesi küçük bir görev dalı commit'inde oluşturulacak; kesin commit ve uzak senkronizasyon sonucu doğrulama sonrasında Git geçmişi ve nihai raporda verilecek.
+- **Sonraki adım:** Stage güvenlik/diff kontrolleri, commit, private/Actions-disabled kapıları ve yalnız görev dalına normal push; ardından yerel/uzak HEAD ve temiz worktree doğrulaması. Sonra dur.
