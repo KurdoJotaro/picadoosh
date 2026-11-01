@@ -54,6 +54,31 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     @Test
+    fun `video-only access never queries images`() {
+        val source = FakeSource()
+        ReadOnlyMediaCatalogService(source).readVisibleMedia(
+            permission = MediaPermissionSnapshot(fullVideoAccess = true),
+            limit = 100,
+        )
+
+        assertEquals(listOf(MediaKind.VIDEO), source.queriedKinds)
+    }
+
+    @Test
+    fun `mixed full-image and selected access queries both types`() {
+        val source = FakeSource()
+        ReadOnlyMediaCatalogService(source).readVisibleMedia(
+            permission = MediaPermissionSnapshot(
+                fullImageAccess = true,
+                selectedVisualAccess = true,
+            ),
+            limit = 100,
+        )
+
+        assertEquals(listOf(MediaKind.IMAGE, MediaKind.VIDEO), source.queriedKinds)
+    }
+
+    @Test
     fun `empty visible collection is a successful empty result`() {
         val result = ReadOnlyMediaCatalogService(FakeSource()).readVisibleMedia(
             permission = MediaPermissionSnapshot(fullVideoAccess = true),
@@ -76,6 +101,18 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     @Test
+    fun `non-security query failure is not reported as an empty collection`() {
+        val result = ReadOnlyMediaCatalogService(
+            FakeSource(queryFailure = IllegalStateException("synthetic query failure")),
+        ).readVisibleMedia(
+            permission = MediaPermissionSnapshot(fullImageAccess = true),
+            limit = 100,
+        )
+
+        assertEquals(MediaCatalogResult.QueryFailed, result)
+    }
+
+    @Test
     fun `stale or inaccessible uri is not reported as deleted`() {
         val service = ReadOnlyMediaCatalogService(FakeSource(readable = false))
 
@@ -85,10 +122,23 @@ class ReadOnlyMediaCatalogServiceTest {
         )
     }
 
+    @Test
+    fun `revoked permission while opening a cached uri is access loss`() {
+        val service = ReadOnlyMediaCatalogService(
+            FakeSource(readFailure = SecurityException("synthetic revoked uri")),
+        )
+
+        assertEquals(
+            MediaUriReadability.ACCESS_REVOKED_OR_MISSING,
+            service.checkReadability(item(8, MediaKind.VIDEO, modified = 40)),
+        )
+    }
+
     private class FakeSource(
         private val items: Map<MediaKind, List<MediaCatalogItem>> = emptyMap(),
         private val queryFailure: RuntimeException? = null,
         private val readable: Boolean = true,
+        private val readFailure: RuntimeException? = null,
     ) : MediaStoreQuerySource {
         val queriedKinds = mutableListOf<MediaKind>()
 
@@ -98,7 +148,10 @@ class ReadOnlyMediaCatalogServiceTest {
             return items[kind].orEmpty()
         }
 
-        override fun canOpen(contentUri: String): Boolean = readable
+        override fun canOpen(contentUri: String): Boolean {
+            readFailure?.let { throw it }
+            return readable
+        }
     }
 
     companion object {
