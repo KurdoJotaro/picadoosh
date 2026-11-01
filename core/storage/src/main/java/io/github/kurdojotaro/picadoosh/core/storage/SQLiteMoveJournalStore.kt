@@ -42,7 +42,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.UpdateInvocationObservatio
 
 /**
  * App-private SQLite journal. This class persists intent and observations only; it has no media
- * mutation API. Database version 2 is intentionally fail-closed: v1 migration is additive and
+ * mutation API. Database version 3 is intentionally fail-closed: migrations are additive and
  * legacy evidence remains absent; no destructive migration or
  * corruption deletion is permitted.
  */
@@ -65,7 +65,7 @@ class SQLiteMoveJournalStore private constructor(
 
     companion object {
         const val DATABASE_NAME = "picadoosh_move_journal.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
         internal const val TEST_DATABASE_PREFIX = "m0_02b_v_test_"
 
         private const val OPERATION_TABLE = "move_operation"
@@ -292,6 +292,7 @@ class SQLiteMoveJournalStore private constructor(
                 i.approved_volume_generation AS approved_volume_generation,
                 i.approved_fingerprint_sha256 AS approved_fingerprint_sha256,
                 i.approved_fingerprint_verified AS approved_fingerprint_verified,
+                i.approved_owner_package AS approved_owner_package,
                 i.pre_evidence_outcome AS pre_evidence_outcome,
                 i.pre_evidence_volume AS pre_evidence_volume,
                 i.pre_evidence_store_version AS pre_evidence_store_version,
@@ -301,6 +302,7 @@ class SQLiteMoveJournalStore private constructor(
                 i.pre_evidence_target_count AS pre_evidence_target_count,
                 i.pre_evidence_fingerprint_status AS pre_evidence_fingerprint_status,
                 i.pre_evidence_fingerprint_sha256 AS pre_evidence_fingerprint_sha256,
+                i.pre_evidence_owner_package AS pre_evidence_owner_package,
                 i.pre_evidence_observed_path AS pre_evidence_observed_path,
                 i.pre_evidence_observed_name AS pre_evidence_observed_name,
                 i.pre_evidence_checked_at AS pre_evidence_checked_at,
@@ -313,6 +315,7 @@ class SQLiteMoveJournalStore private constructor(
                 i.post_evidence_target_count AS post_evidence_target_count,
                 i.post_evidence_fingerprint_status AS post_evidence_fingerprint_status,
                 i.post_evidence_fingerprint_sha256 AS post_evidence_fingerprint_sha256,
+                i.post_evidence_owner_package AS post_evidence_owner_package,
                 i.post_evidence_observed_path AS post_evidence_observed_path,
                 i.post_evidence_observed_name AS post_evidence_observed_name,
                 i.post_evidence_checked_at AS post_evidence_checked_at,
@@ -372,11 +375,20 @@ private class MoveJournalOpenHelper(
         oldVersion: Int,
         newVersion: Int,
     ) {
-        if (oldVersion == 1 && newVersion == 2) {
+        var migratedVersion = oldVersion
+        if (migratedVersion == 1 && newVersion >= 2) {
             V1_TO_V2_COLUMNS.forEach { definition ->
                 database.execSQL("ALTER TABLE move_item ADD COLUMN $definition")
             }
-        } else {
+            migratedVersion = 2
+        }
+        if (migratedVersion == 2 && newVersion >= 3) {
+            V2_TO_V3_COLUMNS.forEach { definition ->
+                database.execSQL("ALTER TABLE move_item ADD COLUMN $definition")
+            }
+            migratedVersion = 3
+        }
+        if (migratedVersion != newVersion) {
             throw SQLiteException(
                 "No approved move journal migration from $oldVersion to $newVersion",
             )
@@ -429,6 +441,7 @@ private class MoveJournalOpenHelper(
                 approved_volume_generation INTEGER,
                 approved_fingerprint_sha256 TEXT,
                 approved_fingerprint_verified INTEGER,
+                approved_owner_package TEXT,
                 pre_evidence_outcome TEXT,
                 pre_evidence_volume TEXT,
                 pre_evidence_store_version TEXT,
@@ -438,6 +451,7 @@ private class MoveJournalOpenHelper(
                 pre_evidence_target_count INTEGER,
                 pre_evidence_fingerprint_status TEXT,
                 pre_evidence_fingerprint_sha256 TEXT,
+                pre_evidence_owner_package TEXT,
                 pre_evidence_observed_path TEXT,
                 pre_evidence_observed_name TEXT,
                 pre_evidence_checked_at INTEGER,
@@ -450,6 +464,7 @@ private class MoveJournalOpenHelper(
                 post_evidence_target_count INTEGER,
                 post_evidence_fingerprint_status TEXT,
                 post_evidence_fingerprint_sha256 TEXT,
+                post_evidence_owner_package TEXT,
                 post_evidence_observed_path TEXT,
                 post_evidence_observed_name TEXT,
                 post_evidence_checked_at INTEGER,
@@ -515,6 +530,12 @@ private class MoveJournalOpenHelper(
             "post_evidence_observed_path TEXT",
             "post_evidence_observed_name TEXT",
             "post_evidence_checked_at INTEGER",
+        )
+
+        private val V2_TO_V3_COLUMNS = listOf(
+            "approved_owner_package TEXT",
+            "pre_evidence_owner_package TEXT",
+            "post_evidence_owner_package TEXT",
         )
     }
 }
@@ -606,6 +627,7 @@ private fun ContentValues.putApprovalEvidence(evidence: MoveApprovalEvidence?) {
     putNullableLong("approved_volume_generation", evidence?.approvedVolume?.generation)
     putNullableString("approved_fingerprint_sha256", evidence?.syntheticContentSha256)
     putNullableBoolean("approved_fingerprint_verified", evidence?.syntheticFingerprintVerified)
+    putNullableString("approved_owner_package", evidence?.expectedOwnerPackageName)
 }
 
 private fun ContentValues.putCheckEvidence(prefix: String, evidence: MoveCheckEvidence?) {
@@ -618,6 +640,7 @@ private fun ContentValues.putCheckEvidence(prefix: String, evidence: MoveCheckEv
     putNullableInt("${prefix}_target_count", evidence?.targetCandidateCount)
     putNullableString("${prefix}_fingerprint_status", evidence?.fingerprintVerification?.name)
     putNullableString("${prefix}_fingerprint_sha256", evidence?.syntheticContentSha256)
+    putNullableString("${prefix}_owner_package", evidence?.observedOwnerPackageName)
     putNullableString("${prefix}_observed_path", evidence?.observedRelativePath)
     putNullableString("${prefix}_observed_name", evidence?.observedDisplayName)
     putNullableLong("${prefix}_checked_at", evidence?.checkedAtEpochMillis)
@@ -736,6 +759,7 @@ private fun Cursor.readApprovalEvidence(request: SafeMoveRequest): MoveApprovalE
         ),
         syntheticContentSha256 = nullableString("approved_fingerprint_sha256"),
         syntheticFingerprintVerified = nullableBoolean("approved_fingerprint_verified"),
+        expectedOwnerPackageName = nullableString("approved_owner_package"),
     )
 }
 
@@ -764,6 +788,7 @@ private fun Cursor.readCheckEvidence(prefix: String, scope: MoveScope): MoveChec
             requiredString("${prefix}_fingerprint_status"),
         ),
         syntheticContentSha256 = nullableString("${prefix}_fingerprint_sha256"),
+        observedOwnerPackageName = nullableString("${prefix}_owner_package"),
         observedRelativePath = nullableString("${prefix}_observed_path"),
         observedDisplayName = nullableString("${prefix}_observed_name"),
         checkedAtEpochMillis = requiredLong("${prefix}_checked_at"),

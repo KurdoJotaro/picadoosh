@@ -99,8 +99,27 @@ class SQLiteMoveEvidenceMigrationInstrumentedTest {
         closeStore()
 
         openRaw(readOnly = true).use { database ->
-            assertEquals(2, database.version)
+            assertEquals(3, database.version)
             assertTrue("approved_target_option_id" in database.itemColumns())
+            assertTrue("approved_owner_package" in database.itemColumns())
+        }
+    }
+
+    @Test
+    fun versionTwoRecordMigratesWithoutInventingOwnerEvidence() {
+        createVersionOneDatabase(insertLegacyRecord = true)
+        SQLiteMoveJournalStore.createForTest(context, databaseName, 2).use { versionTwoStore ->
+            assertTrue(
+                MoveJournalService(versionTwoStore).read(request.scope) is MoveJournalLookupResult.Found,
+            )
+        }
+
+        val record = (MoveJournalService(openStore()).read(request.scope) as MoveJournalLookupResult.Found).record
+        assertNull(record.approvalEvidence)
+        closeStore()
+        openRaw(readOnly = true).use { database ->
+            assertEquals(3, database.version)
+            assertTrue("approved_owner_package" in database.itemColumns())
         }
     }
 
@@ -207,6 +226,7 @@ class SQLiteMoveEvidenceMigrationInstrumentedTest {
             MediaStoreVolumeSnapshot("external_primary", "v1", 5),
             syntheticContentSha256 = "a".repeat(64),
             syntheticFingerprintVerified = true,
+            expectedOwnerPackageName = "fixture.owner",
         )
         val safePreconditions = MovePreconditions(true, true, true, true, true, true, true)
         val preflightEvidence = MoveCheckEvidence(
@@ -221,6 +241,7 @@ class SQLiteMoveEvidenceMigrationInstrumentedTest {
             "DCIM/TestSource/",
             "synthetic.jpg",
             4,
+            observedOwnerPackageName = "fixture.owner",
         )
         val targetEvidence = preflightEvidence.copy(
             outcome = MoveEvidenceOutcome.TARGET_VERIFIED,

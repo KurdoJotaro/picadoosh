@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaStoreVolumeSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.M0SyntheticMovePolicy
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveMediaReadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveQueryVisibility
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveTargetQuery
@@ -15,8 +16,12 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MoveTargetReadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveVolumeReadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.ObservedMoveMedia
 import io.github.kurdojotaro.picadoosh.core.contracts.ReadOnlyMoveMetadataSource
+import java.security.MessageDigest
 
-/** Android adapter for read-only preflight/reconciliation metadata. It never opens media bytes. */
+/**
+ * Android adapter for read-only preflight/reconciliation metadata. It opens bytes only for an
+ * exact allowlisted M0 synthetic fixture; ordinary gallery media remains metadata-only.
+ */
 class AndroidReadOnlyMoveMetadataSource(
     context: Context,
     contentResolver: ContentResolver = context.contentResolver,
@@ -31,12 +36,31 @@ class AndroidReadOnlyMoveMetadataSource(
     ) -> Cursor? = { uri, projection, selection, selectionArgs, sortOrder ->
         contentResolver.query(uri, projection, selection, selectionArgs, sortOrder)
     }
+    private var fixtureSha256Reader: (Uri) -> String? = { uri ->
+        contentResolver.openInputStream(uri)?.use { input ->
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+            digest.digest().joinToString("") { "%02X".format(it) }
+        }
+    }
 
     internal constructor(
         context: Context,
         contentQuery: (Uri, Array<String>, String?, Array<String>?, String?) -> Cursor?,
+    ) : this(context, contentQuery, { null })
+
+    internal constructor(
+        context: Context,
+        contentQuery: (Uri, Array<String>, String?, Array<String>?, String?) -> Cursor?,
+        fixtureSha256Reader: (Uri) -> String?,
     ) : this(context) {
         this.contentQuery = contentQuery
+        this.fixtureSha256Reader = fixtureSha256Reader
     }
 
     override fun readVolume(volumeName: String): MoveVolumeReadResult = try {
@@ -157,21 +181,37 @@ class AndroidReadOnlyMoveMetadataSource(
             Uri.withAppendedPath(Uri.parse(baseUri), id.toString()).toString()
         }
         val generationColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)
+        val mimeType = nullableString(MediaStore.MediaColumns.MIME_TYPE)
+        val displayName = getString(getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME))
+            ?: return null
+        val relativePath = getString(getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH))
+            ?: return null
+        val sizeBytes = getLong(getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE))
+        val ownerPackageName = nullableString(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+        val parsedItemUri = Uri.parse(itemUri)
+        val fixture = M0SyntheticMovePolicy.all.singleOrNull {
+            it.mediaKind == mediaKind &&
+                it.mimeType == mimeType &&
+                it.displayName == displayName &&
+                it.sizeBytes == sizeBytes &&
+                ownerPackageName == M0SyntheticMovePolicy.FIXTURE_OWNER_APPLICATION_ID &&
+                M0SyntheticMovePolicy.allowedRelativePaths(it).contains(relativePath)
+        }
         return ObservedMoveMedia(
             contentUri = itemUri,
             mediaStoreId = id,
             volumeName = volume,
             mediaKind = mediaKind,
-            mimeType = nullableString(MediaStore.MediaColumns.MIME_TYPE),
-            displayName = getString(getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME))
-                ?: return null,
-            relativePath = getString(getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH))
-                ?: return null,
-            sizeBytes = getLong(getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)),
+            mimeType = mimeType,
+            displayName = displayName,
+            relativePath = relativePath,
+            sizeBytes = sizeBytes,
             modifiedEpochSeconds = getLong(
                 getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED),
             ),
             generationModified = if (isNull(generationColumn)) null else getLong(generationColumn),
+            syntheticContentSha256 = fixture?.let { fixtureSha256Reader(parsedItemUri) },
+            ownerPackageName = ownerPackageName,
         )
     }
 
@@ -205,6 +245,7 @@ class AndroidReadOnlyMoveMetadataSource(
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
             MediaStore.MediaColumns.GENERATION_MODIFIED,
+            MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
         )
     }
 }

@@ -1,9 +1,11 @@
 package io.github.kurdojotaro.picadoosh
 
 import android.Manifest
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +15,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.SyntheticFixtureKey
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidReadOnlyMediaCatalog
 import io.github.kurdojotaro.picadoosh.ui.GalleryEmptyScreen
@@ -20,16 +23,32 @@ import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
-    private val catalogExecutor = Executors.newSingleThreadExecutor()
+    private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private val catalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(contentResolver) }
+    private val moveControllerDelegate: Lazy<SyntheticMoveExperimentController> = lazy {
+        SyntheticMoveExperimentController(
+            context = this,
+            permissionProvider = permissionReader::readCurrent,
+            executor = backgroundExecutor,
+            postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
+            publishState = { moveExperiment = it },
+            launchWriteAuthorization = { pendingIntent ->
+                writeAuthorizationLauncher.launch(
+                    IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
+                )
+            },
+        )
+    }
+    private val moveController: SyntheticMoveExperimentController by moveControllerDelegate
 
     private var permissionInitialized = false
     private var permission by mutableStateOf(MediaPermissionSnapshot())
     private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
     private var catalogResult by mutableStateOf<MediaCatalogResult?>(null)
     private var catalogLoading by mutableStateOf(false)
+    private var moveExperiment by mutableStateOf(MoveExperimentUiState())
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -38,9 +57,16 @@ class MainActivity : ComponentActivity() {
         refreshPermissionState()
     }
 
+    private val writeAuthorizationLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        moveController.onSystemAuthorizationResult(result.resultCode == Activity.RESULT_OK)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshPermissionState()
+        moveController.refreshRecoveryStatus()
         setContent {
             PicadooshTheme {
                 when (AppLaunchContract.initialDestination) {
@@ -51,6 +77,17 @@ class MainActivity : ComponentActivity() {
                         catalogLoading = catalogLoading,
                         onRequestPermission = ::requestMediaPermission,
                         onRefreshCatalog = ::refreshCatalog,
+                        moveExperiment = moveExperiment,
+                        onDiscoverFixtureImage = {
+                            moveController.discover(SyntheticFixtureKey.IMAGE)
+                        },
+                        onDiscoverFixtureVideo = {
+                            moveController.discover(SyntheticFixtureKey.VIDEO)
+                        },
+                        onSelectMoveTarget = moveController::selectTarget,
+                        onConfirmMove = moveController::confirmPreparedMove,
+                        onPrepareUndo = moveController::prepareUndo,
+                        onReconcileMove = moveController::reconcile,
                     )
                 }
             }
@@ -65,7 +102,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         catalogRequestGate.invalidate()
-        catalogExecutor.shutdownNow()
+        backgroundExecutor.shutdownNow()
+        if (moveControllerDelegate.isInitialized()) moveController.close()
         super.onDestroy()
     }
 
@@ -110,12 +148,10 @@ class MainActivity : ComponentActivity() {
         }
 
         catalogLoading = true
-        catalogExecutor.execute {
+        backgroundExecutor.execute {
             val result = mediaCatalog.readVisibleMedia(permissionAtStart, CATALOG_LIMIT)
             runOnUiThread {
-                if (isDestroyed) {
-                    return@runOnUiThread
-                }
+                if (isDestroyed) return@runOnUiThread
                 catalogRequestGate.publishIfCurrent(requestGeneration) {
                     val permissionAfterQuery = permissionReader.readCurrent()
                     if (permissionAfterQuery != permissionAtStart) {

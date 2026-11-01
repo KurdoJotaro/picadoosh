@@ -20,6 +20,7 @@ data class MoveApprovalEvidence(
     val approvedVolume: MediaStoreVolumeSnapshot,
     val syntheticContentSha256: String? = null,
     val syntheticFingerprintVerified: Boolean? = null,
+    val expectedOwnerPackageName: String? = null,
 ) {
     init {
         require(mimeType.isNotBlank()) { "Approved MIME type must not be blank" }
@@ -35,6 +36,9 @@ data class MoveApprovalEvidence(
         ) { "Synthetic SHA-256 must be a 64-character hexadecimal value" }
         require((syntheticContentSha256 == null) == (syntheticFingerprintVerified == null)) {
             "Synthetic fingerprint value and verification status must be present together"
+        }
+        require(expectedOwnerPackageName == null || expectedOwnerPackageName.isNotBlank()) {
+            "Expected owner package must not be blank"
         }
     }
 }
@@ -68,6 +72,7 @@ data class MoveCheckEvidence(
     val observedRelativePath: String?,
     val observedDisplayName: String?,
     val checkedAtEpochMillis: Long,
+    val observedOwnerPackageName: String? = null,
 ) {
     init {
         require(itemGenerationModified == null || itemGenerationModified >= 0)
@@ -95,6 +100,7 @@ data class MoveCheckEvidence(
             targetCandidateCount == 0 &&
             observedRelativePath == approval.request.approvedRevision.relativePath &&
             observedDisplayName == approval.request.approvedRevision.displayName &&
+            ownerMatches(approval) &&
             fingerprintMatches(approval)
 
     fun isStrongTerminalFor(
@@ -105,6 +111,7 @@ data class MoveCheckEvidence(
         volume.version == approval.approvedVolume.version &&
         volume.generation >= approval.approvedVolume.generation &&
         targetVisibility == MoveQueryVisibility.COMPLETE &&
+        ownerMatches(approval) &&
         fingerprintMatches(approval) &&
         when (resolution) {
             PostUpdateResolution.TARGET_STATE_VERIFIED ->
@@ -127,6 +134,10 @@ data class MoveCheckEvidence(
             fingerprintVerification == MoveFingerprintVerification.MATCHED &&
                 approval.syntheticContentSha256.equals(syntheticContentSha256, true)
         }
+
+    private fun ownerMatches(approval: MoveApprovalEvidence): Boolean =
+        approval.expectedOwnerPackageName == null ||
+            approval.expectedOwnerPackageName == observedOwnerPackageName
 }
 
 @JvmInline
@@ -175,6 +186,7 @@ data class ObservedMoveMedia(
     val modifiedEpochSeconds: Long,
     val generationModified: Long?,
     val syntheticContentSha256: String? = null,
+    val ownerPackageName: String? = null,
 ) {
     init {
         require(contentUri.isNotBlank())
@@ -185,6 +197,7 @@ data class ObservedMoveMedia(
         require(sizeBytes >= 0)
         require(modifiedEpochSeconds >= 0)
         require(generationModified == null || generationModified >= 0)
+        require(ownerPackageName == null || ownerPackageName.isNotBlank())
     }
 }
 
@@ -319,6 +332,7 @@ sealed interface MovePreflightResult {
                 MoveFingerprintVerification.MATCHED
             },
             syntheticContentSha256 = approval.syntheticContentSha256,
+            observedOwnerPackageName = observedSource.ownerPackageName,
             observedRelativePath = observedSource.relativePath,
             observedDisplayName = observedSource.displayName,
             checkedAtEpochMillis = checkedAtEpochMillis,
@@ -741,6 +755,12 @@ private fun validateSource(
     if (observed.mimeType != approval.mimeType) {
         return MovePreflightResult.Rejected(MovePreflightRejectionReason.SOURCE_MIME_MISMATCH)
     }
+    if (
+        approval.expectedOwnerPackageName != null &&
+        observed.ownerPackageName != approval.expectedOwnerPackageName
+    ) {
+        return MovePreflightResult.Rejected(MovePreflightRejectionReason.SOURCE_IDENTITY_MISMATCH)
+    }
     val revision = request.approvedRevision
     if (revision.generationModified == null || observed.generationModified == null) {
         return indeterminate(
@@ -818,6 +838,9 @@ private fun ObservedMoveMedia.matchesTargetIdentity(approval: MoveApprovalEviden
         volumeName == approval.request.source.volumeName &&
         mediaKind == approval.mediaKind &&
         mimeType == approval.mimeType &&
+        (approval.expectedOwnerPackageName == null ||
+            ownerPackageName == approval.expectedOwnerPackageName) &&
+        displayName == approval.request.target.displayName &&
         relativePath == approval.request.target.relativePath &&
         sizeBytes == approval.request.approvedRevision.sizeBytes &&
         generationModified != null &&
@@ -853,6 +876,7 @@ private fun ObservedMoveMedia.toPostEvidence(
         MoveFingerprintVerification.MISMATCHED
     },
     syntheticContentSha256 = syntheticContentSha256,
+    observedOwnerPackageName = ownerPackageName,
     observedRelativePath = relativePath,
     observedDisplayName = displayName,
     checkedAtEpochMillis = context.checkedAtEpochMillis,

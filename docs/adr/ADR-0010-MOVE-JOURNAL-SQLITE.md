@@ -9,7 +9,9 @@
 Taşıma ve geri alma işlem journal'ı, Android'in uygulama-özel veritabanı konumunda
 `SQLiteOpenHelper` ile tutulur. M0-02B'de Room veya yeni bir üçüncü taraf veritabanı bağımlılığı
 eklenmez. Şema sürümü `1` ile başlar; M0-02D0'da güçlü onay, ön kontrol ve son kontrol kanıtları
-için veri kaybetmeyen eklemeli migration ile sürüm `2` olur.
+için veri kaybetmeyen eklemeli migration ile sürüm `2` olur. M0-02D'de yalnız ayrı fixture
+uygulamasına ait sentetik öğeyi yetkilendirmek için beklenen/gözlenen sahip paket kanıtı eklemeli
+`2 → 3` migration'ıyla kalıcılaştırılır.
 
 ## Gerekçe
 
@@ -33,6 +35,8 @@ için veri kaybetmeyen eklemeli migration ile sürüm `2` olur.
   uydurulmaz; null kanıtlı kayıt yeniden snapshot ve onay alınmadan `READY` veya kesin terminal
   sonuç üretemez. Migration tek SQLite transaction'ında çalışır; ara sütun eklemede hata olursa
   sürüm ve önceki şema korunur.
+- `2 → 3` migration yalnız nullable onay/preflight/postflight sahip-paket sütunlarını ekler. Eski
+  satırda sahiplik kanıtı uydurulmaz; M0 sentetik mutasyon kapısı böyle bir kaydı kabul etmez.
 - Android sistem onayı yeniden kullanılabilir token olarak saklanmaz; yalnız olay sonucu ve zamanı
   kaydedilir.
 
@@ -51,6 +55,13 @@ version/generation snapshot'ı, opsiyonel kontrollü sentetik SHA-256 doğrulama
 postflight kanıtlarını operation/item kaydıyla birlikte tutar. Kanıtın yokluğu (`NULL`) ile mevcut
 olup uyuşmaması ayrı sonuçlardır. Medya byte'ı ve yeniden kullanılabilir Android izin token'ı
 saklanmaz.
+
+## M0-02D fixture sahipliği kanıtı
+
+Sürüm 3, beklenen fixture-owner paketini ve pre/post sorguda gözlenen `OWNER_PACKAGE_NAME` değerini
+kalıcı kanıta ekler. Paket adı tek başına yeterli değildir; aynı exact URI/ID/volume, revizyon,
+tam sentetik SHA-256 ve somut hedef politikası birlikte eşleşmelidir. Platformun owner sütununu
+gizlemesi veya null döndürmesi mutasyon kapısını açmaz.
 
 ## Kanıt sınırı
 
