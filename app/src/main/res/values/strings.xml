@@ -2,6 +2,29 @@
 <resources>
     <string name="app_name">Picadoosh</string>
     <string name="gallery_title">Galeri</string>
-    <string name="gallery_empty_message">Galeriniz şu anda boş.</string>
-    <string name="gallery_permission_note">Henüz fotoğraf veya video erişimi istenmedi.</string>
+    <string name="media_scope_none">Medya izni yok</string>
+    <string name="media_scope_selected">Yalnız seçili fotoğraf/video erişimi</string>
+    <string name="media_scope_images">Tam fotoğraf erişimi, video erişimi yok</string>
+    <string name="media_scope_videos">Tam video erişimi, fotoğraf erişimi yok</string>
+    <string name="media_scope_mixed">Tam ve seçili medya erişimi birlikte etkin</string>
+    <string name="media_scope_full">Tam fotoğraf ve video erişimi</string>
+    <string name="media_scope_detail">Fotoğraflar: %1$s • Videolar: %2$s • Seçili medya: %3$s</string>
+    <string name="media_permission_rationale">Bu deney yalnız erişilebilir fotoğraf/video katalog kimliklerini ve depolama hacmini okur. Medya içeriğini değiştirmez; izin ve tarama yalnız aşağıdaki açık eylemlerle başlar.</string>
+    <string name="media_permission_manage">Medya erişimini seç</string>
+    <string name="media_catalog_refresh">Erişilebilir medyayı tara</string>
+    <string name="media_catalog_loading">Salt-okunur katalog sorgulanıyor…</string>
+    <string name="media_catalog_not_started">Medya sorgusu henüz başlatılmadı.</string>
+    <string name="media_permission_required">Katalog için önce medya erişimi seçin.</string>
+    <string name="media_access_revoked_or_missing">Erişim kaldırıldı veya medya URI’si artık erişilebilir değil. Öğe silinmiş kabul edilmedi.</string>
+    <string name="media_catalog_refresh_required">Uygulama yeniden öne geldi. Erişim kapsamı değişmiş olabileceğinden kataloğu açıkça yeniden tarayın.</string>
+    <string name="media_catalog_failed">Katalog okunamadı. Hiçbir medya değiştirilmedi.</string>
+    <string name="media_catalog_empty">Erişilebilir medya koleksiyonu boş.</string>
+    <string name="media_catalog_count">Görünen medya: %1$d (en fazla 100)</string>
+    <string name="media_kind_image">Fotoğraf</string>
+    <string name="media_kind_video">Video</string>
+    <string name="media_permission_granted">Medya erişimi verildi.</string>
+    <string name="media_permission_revoked">Medya erişimi kaldırıldı; önceki katalog temizlendi.</string>
+    <string name="media_permission_changed">Medya erişim kapsamı değişti; katalog yeniden sorgulanmalıdır.</string>
+    <string name="yes">evet</string>
+    <string name="no">hayır</string>
 </resources>

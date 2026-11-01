@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.library)
 }
@@ -5,7 +7,6 @@ plugins {
 android {
     namespace = "io.github.kurdojotaro.picadoosh.core.storage"
     compileSdk = 35
-    enableKotlin = false
 
     defaultConfig {
         minSdk = 35
@@ -17,6 +18,13 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
 dependencies {
     api(project(":core:contracts"))
+    testImplementation(libs.junit)
 }
