@@ -214,11 +214,12 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 
 ## DEV-01 Gradle Daemon JVM kontrolü ve görev dalı senkronizasyonu — 2026-11-01 06:08 (+03:00)
 
-- **Worker / görev / durum:** `codex-root-dev01-gradle-sync-20261101` / `DEV-01-GRADLE-SYNC` / `VALIDATED — LOCAL COMMIT AND AUTHORIZED TASK-BRANCH PUSH PENDING`.
+- **Worker / görev / durum:** `codex-root-dev01-gradle-sync-20261101` / `DEV-01-GRADLE-SYNC` / `COMPLETED — CONFIG PUSH PASS — FINAL RECORD SYNC PENDING`.
 - **Karar:** `gradle/gradle-daemon-jvm.properties`, Gradle `updateDaemonJvm` tarafından üretilen ve resmî belgelerin sürüm kontrolüne alınmasını önerdiği taşınabilir Daemon JVM criteria dosyasıdır; değiştirilmeden izlenecek. `toolchainVersion=25` Gradle daemonunu Java 25'e sabitler, vendor sabitlemez ve Java/Kotlin bytecode 17 hedeflerini değiştirmez.
 - **Uyumluluk:** Mevcut Android Studio JBR `25.0.4`, Gradle `9.6.0` tarafından Java 25 ölçütüne uygun seçildi. AGP `9.5.0` için belgelenen minimum/default JDK 17 ile Gradle 9.6 gereksinimi korunur; gerçek çevrimdışı build JBR 25 üzerinde geçti.
 - **Güvenlik/taşınabilirlik:** Yalnız HTTPS `api.foojay.io` platform yönlendirmeleri var; Gradle'ın resmî Foojay resolver mekanizmasıyla uyumlu. Yerel yol, credential, token veya özel veri yok. Başka makinede yerel Java 25 bulunmazsa bu adresler JDK auto-provisioning amacıyla kullanılabilir; bu görevde `--offline` sayesinde indirme olmadı.
 - **Terminal kanıtı:** `gradlew --offline --no-daemon --version PASS`; `projects PASS` ve dört modül; contracts unit test + storage/AI AAR + app debug APK build `PASS` (`115` görev). Yeni GUI/emülatör/telefon testi `NOT RUN`.
 - **Değişiklik kapsamı:** `gradle/gradle-daemon-jvm.properties`, WORKLOG ve HANDOFF. Uygulama, manifest, izin veya sürüm değişikliği yok; 39 karar/P0 korundu ve `AI-LANG-01` açık.
-- **Git:** Başlangıç HEAD `1d88e7cf70985360f5d54e445ef7188d10718ca5`, upstream `c24e3936e5f2339411f3a3820757d813cbdefb2e`. Güvenlik taraması sonrası yeni commit yalnız `task/DEV-01-project-skeleton` dalına normal push edilecek; PR/merge/force-push yok.
-- **Sonraki adım:** Yerel/uzak HEAD eşleşmesi ve temiz çalışma ağacı doğrulanınca dur; sonraki görev için kullanıcı onayı bekle.
+- **Git:** Başlangıç HEAD `1d88e7cf70985360f5d54e445ef7188d10718ca5`, upstream `c24e3936e5f2339411f3a3820757d813cbdefb2e`. Yapılandırma commit'i `ec32ebc4b3239e3b7f73023296722175fcd8c211` yalnız `task/DEV-01-project-skeleton` dalına normal push edildi; yerel/upstream/GitHub HEAD eşleşmesi `PASS`, ayrışma `0/0`. `main`, PR ve geçmiş değişmedi.
+- **Kapanış kaydı:** Bu iki kayıt dosyasının follow-up commit'i aynı güvenlik kapılarıyla görev dalına gönderilir; kesin final hash nihai raporda Git geçmişinden verilir.
+- **Sonraki adım:** Kapanış kaydı push'u, nihai yerel/uzak HEAD ve temiz çalışma ağacı doğrulanınca dur; sonraki görev için kullanıcı onayı bekle.
