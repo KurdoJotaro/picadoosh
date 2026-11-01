@@ -200,3 +200,14 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Lint izlenebilirliği:** Yedi warning kimliği ve tam mesaj özeti WORKLOG senkronizasyon kaydına eklendi. `ObsoleteLintCustomCheck` nedeniyle atlanan denetimler `UnsafeLifecycleWhenUsage` ve `RepeatOnLifecycleWrongUsage`; kod değişikliği yapılmadı.
 - **Kapsam sınırı:** PR, merge, force-push, Actions/CI değişikliği, DEV-02/M0, telefon, emülatör, medya ve AI testi `NOT RUN`. Bu HANDOFF/WORKLOG kayıt commit'i aynı güvenlik kapılarıyla yalnız görev dalına push edilir; son hash final raporda Git geçmişinden verilir.
 - **Sonraki adım:** Dur. Kullanıcı görev dalı senkronizasyon raporunu inceler ve sonraki işi ayrıca onaylar.
+
+## DEV-01-SMOKE kapanışı — 2026-11-01 06:03 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-dev01-smoke-20261101` / `DEV-01-SMOKE` / `DONE — USER-VERIFIED GUI SMOKE RECORDED — LOCAL DOC COMMIT ONLY`.
+- **Kullanıcı GUI doğrulaması:** Android Studio Rabbit 2 açılışı, mevcut projenin açılması, GUI Gradle Sync `BUILD SUCCESSFUL`, dört modülün tanınması, Pixel 8 Android 15/API 35/x86_64 emülatörünün Android ana ekranına ulaşması ve Picadoosh'ta `Picadoosh`, `Galeri` ile Türkçe boş galeri metinlerinin görüntülenmesi kullanıcı tarafından doğrulandı. Kanıt durumu `PASS (USER-VERIFIED)`; ajan bu GUI/emülatör testlerini çalıştırmış sayılmaz.
+- **Test edilmeyenler:** Xiaomi 14T, gerçek medya, MediaStore, AI/model, yedekleme/restore, taşıma ve silme `NOT RUN`.
+- **Kalıcı yürütüm sınırı:** `AGENTS.md` ve `docs/WORKER_PROTOCOL.md`, ajanların GUI/Computer Use kullanmasını yasaklayacak biçimde güncellendi. GUI gerektiğinde kullanıcıya sıralı talimat verilir ve sonuç beklenir; kapsam içi terminal/Gradle/Git/otomatik test yetkileri ile bütün onay kapıları korunur.
+- **Kararlar/P0:** 39 onaylı seçenek kararı değişmedi; `AI-LANG-01` teknik rota açık. Galeri-first, offline/gizlilik, no-delete/no-trash/no-copy-delete, ayrı kullanıcı+OS onayı, recovery ve diğer P0 kapıları aynen yürürlükte.
+- **Git/risk:** Başlangıç dalı `task/DEV-01-project-skeleton`, HEAD/upstream `c24e3936e5f2339411f3a3820757d813cbdefb2e`, ayrışma `0/0`. Studio/Gradle tarafından oluşturulmuş izlenmeyen `gradle/gradle-daemon-jvm.properties` dosyasına dokunulmadı ve kapanış commit'ine alınmayacak; bu nedenle commit sonrası çalışma ağacı tamamen temiz olmayabilir.
+- **Değişiklik kapsamı:** Yalnız `AGENTS.md`, `docs/WORKER_PROTOCOL.md`, `docs/AGENT_WORKLOG.md`, `docs/AGENT_HANDOFF.md`. Uygulama kodu, Gradle, manifest, izin veya karar dosyası değişmedi. Push/PR/merge yok.
+- **Sonraki adım:** Dur. DEV-02/M0, push, PR, merge, GUI veya cihaz çalışması için yeni kullanıcı onayı bekle.

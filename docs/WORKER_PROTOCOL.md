@@ -30,6 +30,12 @@
 - Oturum sonunda güncel handoff: son doğrulanmış durum, bekleyenler, risk, devreden worker, devralacak worker henüz belli değilse `unassigned`, bir sonraki somut iş.
 - Devir teslim bir bildirim/otomatik çalıştırma garantisi değildir; sonraki worker girişte okur.
 
+## GUI yürütme sınırı
+
+- Worker/ajan GUI veya Computer Use ile bilgisayar arayüzünü kontrol etmez. Android Studio, emülatör, Windows ayarları, telefon ve GitHub web arayüzü işlemleri kullanıcıya aittir.
+- GUI adımı gerektiğinde worker açık ve sıralı talimat verir, kullanıcı sonucunu bekler ve kanıtı `kullanıcı tarafından doğrulandı` olarak sınıflandırır; kendisi çalıştırmış gibi kaydetmez.
+- Görev kapsamındaki kaynak düzenleme, terminal, Gradle, Git ve otomatik test işlemleri bu yasaktan etkilenmez; mevcut insan onayı ve güvenlik kapıları değişmez.
+
 ## Paralellik, gizlilik ve doğrulama
 
 - Her paralel görev ayrı Git dalı/worktree ve dosya sahipliği ile izlenir; birleştirmeden önce kalite kapıları ve insan onayı kontrol edilir.
