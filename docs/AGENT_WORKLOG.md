@@ -248,3 +248,9 @@ Research/planning only: source-verified Android media common DCIM directory, mod
 - **Commit kapısı:** staged dosya `29`; yasak build/IDE/APK/model/medya/yedek türü `0`; `>1 MiB` blob `0`; secret/kişisel yol taraması `PASS`; cached diff check `PASS`.
 - **Dal/uzak durum:** `task/DEV-01-project-skeleton`, `origin/main` tabanına göre yalnız yerelde `1` commit önde. Push/PR/merge `NOT RUN`.
 - **Bu kayıt:** Ana commit hash'ini denetlenebilir biçimde kaydeden follow-up dokümantasyon değişikliğidir; kendi commit hash'i final raporda Git geçmişinden verilir, self-reference hash uydurulmaz.
+
+### Düzeltme DEV-01-APK — 2026-11-01 03:32 (+03:00, Europe/Istanbul)
+
+- Önceki DEV-01 kaydındaki `28,836,734` byte / `577A890...` değeri ikon ve görünür uygulama başlığı eklenmeden önceki ilk başarılı APK'ya aittir; final artefakt değeri değildir.
+- Düzeltmelerden sonra yeniden çalışan `:app:assembleDebug` çıktısı `29,312,556` byte ve SHA-256 `4A45AF96B22F2CFF91F623412E8AD8777629E5E039BBB5A9F7BEE46EC568B618` olarak doğrulandı.
+- Build çıktısı Git'e alınmadı; bu düzeltme yalnız nihai kanıtı doğru ve denetlenebilir tutar.
