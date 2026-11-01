@@ -71,6 +71,13 @@ Xiaomi 14T/HyperOS'a özel implementasyon eklendiyse `docs/portability/` içine 
 
 Her insan, AI veya otomatik görev yürütücüsü aynı `Worker Protocol`e tabidir. Belirli bir modele, şirket adına veya IDE'ye göre kural dallanması bulunmaz. Araç-özel uyum köprüleri opsiyoneldir; kanonik kural dosyası `AGENTS.md` olarak kalır. Gerçek bir otomatik orchestrator henüz kurulmadı.
 
+## 9. GUI / Computer Use yasağı
+
+- Ajanlar GUI/Computer Use aracıyla bilgisayar arayüzünü kontrol etmez. Android Studio arayüzü, emülatör, Windows ayarları, telefon ve GitHub web arayüzü işlemlerini kullanıcı gerçekleştirir.
+- Arayüz müdahalesi gerekiyorsa ajan açık ve sıralı talimat verir, kullanıcı sonucunu bekler. Kullanıcının bildirdiği sonuç `kullanıcı tarafından doğrulandı` olarak kaydedilir; ajan tarafından çalıştırılmış test gibi gösterilmez.
+- Ajan, görev kapsamı ve mevcut yetkiler içinde kaynak kodu düzenleyebilir; terminal komutları, Gradle, Git ve otomatik testleri çalıştırabilir. GUI yasağı bu güvenli, önceden yetkilendirilmiş terminal işlemlerini yasaklamaz veya yeni bir yetki vermez.
+- Güvenlik, GitHub, cihaz, medya ve diğer insan onayı kapıları aynen korunur.
+
 
 ## DIST-01 / dağıtım ve bağımlılık kapısı (v2.5)
 
