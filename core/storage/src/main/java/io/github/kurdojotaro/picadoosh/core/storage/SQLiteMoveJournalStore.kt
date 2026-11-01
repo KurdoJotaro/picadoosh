@@ -37,10 +37,56 @@ import io.github.kurdojotaro.picadoosh.core.contracts.UpdateInvocationObservatio
  * mutation API. Database version 1 is intentionally fail-closed: no destructive migration or
  * corruption deletion is permitted.
  */
-class SQLiteMoveJournalStore(
+class SQLiteMoveJournalStore private constructor(
     context: Context,
-) : MoveJournalStore {
-    private val helper = MoveJournalOpenHelper(context.applicationContext)
+    databaseName: String,
+    databaseVersion: Int,
+) : MoveJournalStore, AutoCloseable {
+    private val helper = MoveJournalOpenHelper(
+        context = context.applicationContext,
+        databaseName = databaseName,
+        databaseVersion = databaseVersion,
+    )
+
+    constructor(context: Context) : this(context, DATABASE_NAME, DATABASE_VERSION)
+
+    override fun close() {
+        helper.close()
+    }
+
+    companion object {
+        const val DATABASE_NAME = "picadoosh_move_journal.db"
+        const val DATABASE_VERSION = 1
+        internal const val TEST_DATABASE_PREFIX = "m0_02b_v_test_"
+
+        private const val OPERATION_TABLE = "move_operation"
+        private const val ITEM_TABLE = "move_item"
+
+        internal fun createForTest(
+            context: Context,
+            testDatabaseName: String,
+            testDatabaseVersion: Int = DATABASE_VERSION,
+        ): SQLiteMoveJournalStore = SQLiteMoveJournalStore(
+            context = context,
+            databaseName = validatedTestDatabaseName(testDatabaseName),
+            databaseVersion = validatedTestDatabaseVersion(testDatabaseVersion),
+        )
+
+        private fun validatedTestDatabaseName(testDatabaseName: String): String {
+            require(testDatabaseName.startsWith(TEST_DATABASE_PREFIX)) {
+                "Test journal database must use the isolated test prefix"
+            }
+            require(testDatabaseName != DATABASE_NAME) {
+                "Production move journal cannot be opened through the test constructor"
+            }
+            return testDatabaseName
+        }
+
+        private fun validatedTestDatabaseVersion(testDatabaseVersion: Int): Int {
+            require(testDatabaseVersion > 0) { "Test database version must be positive" }
+            return testDatabaseVersion
+        }
+    }
 
     override fun insert(record: MoveJournalRecord): JournalStoreWriteResult {
         try {
@@ -103,7 +149,7 @@ class SQLiteMoveJournalStore(
         }
         return try {
             database.rawQuery(
-                SELECT_RECORD + " WHERE i.operation_id = ? AND i.item_id = ?",
+                selectRecord + " WHERE i.operation_id = ? AND i.item_id = ?",
                 arrayOf(scope.operationId.value, scope.itemId.value),
             ).use { cursor ->
                 if (!cursor.moveToFirst()) {
@@ -170,7 +216,7 @@ class SQLiteMoveJournalStore(
                 }
             }
         } catch (_: SQLiteConstraintException) {
-            result = JournalStoreWriteResult.Conflict
+            result = JournalStoreWriteResult.Failure
         } catch (_: SQLiteException) {
             result = JournalStoreWriteResult.Failure
         } finally {
@@ -192,7 +238,7 @@ class SQLiteMoveJournalStore(
             return JournalStoreListResult.Failure
         }
         return try {
-            database.rawQuery(SELECT_RECORD + " ORDER BY o.created_at, i.item_id", null).use {
+            database.rawQuery(selectRecord + " ORDER BY o.created_at, i.item_id", null).use {
                 cursor ->
                 val records = ArrayList<MoveJournalRecord>(cursor.count)
                 while (cursor.moveToNext()) {
@@ -207,14 +253,7 @@ class SQLiteMoveJournalStore(
         }
     }
 
-    companion object {
-        const val DATABASE_NAME = "picadoosh_move_journal.db"
-        const val DATABASE_VERSION = 1
-
-        private const val OPERATION_TABLE = "move_operation"
-        private const val ITEM_TABLE = "move_item"
-
-        private const val SELECT_RECORD = """
+    private val selectRecord = """
             SELECT
                 o.operation_id AS operation_id,
                 o.undo_of AS undo_of,
@@ -265,14 +304,17 @@ class SQLiteMoveJournalStore(
             FROM move_item i
             INNER JOIN move_operation o ON o.operation_id = i.operation_id
         """
-    }
 }
 
-private class MoveJournalOpenHelper(context: Context) : SQLiteOpenHelper(
+private class MoveJournalOpenHelper(
+    context: Context,
+    databaseName: String,
+    databaseVersion: Int,
+) : SQLiteOpenHelper(
     context,
-    SQLiteMoveJournalStore.DATABASE_NAME,
+    databaseName,
     null,
-    SQLiteMoveJournalStore.DATABASE_VERSION,
+    databaseVersion,
     FailClosedJournalErrorHandler,
 ) {
     override fun onConfigure(database: SQLiteDatabase) {
