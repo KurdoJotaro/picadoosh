@@ -8,7 +8,8 @@
 
 Taşıma ve geri alma işlem journal'ı, Android'in uygulama-özel veritabanı konumunda
 `SQLiteOpenHelper` ile tutulur. M0-02B'de Room veya yeni bir üçüncü taraf veritabanı bağımlılığı
-eklenmez. Şema sürümü `1` ile başlar.
+eklenmez. Şema sürümü `1` ile başlar; M0-02D0'da güçlü onay, ön kontrol ve son kontrol kanıtları
+için veri kaybetmeyen eklemeli migration ile sürüm `2` olur.
 
 ## Gerekçe
 
@@ -28,6 +29,10 @@ eklenmez. Şema sürümü `1` ile başlar.
   `UNKNOWN / RECONCILIATION_REQUIRED` sınıflandırır ve otomatik retry yapmaz.
 - Şema bilinmiyorsa `drop/recreate`, otomatik silme veya sessiz sıfırlama yapılmaz. Onaylı migration
   bulunmadan upgrade/downgrade açılışı hata verir. Corruption handler veritabanını otomatik silmez.
+- `1 → 2` migration yalnız nullable kanıt sütunları ekler. Eski satırlara varsayılan kanıt
+  uydurulmaz; null kanıtlı kayıt yeniden snapshot ve onay alınmadan `READY` veya kesin terminal
+  sonuç üretemez. Migration tek SQLite transaction'ında çalışır; ara sütun eklemede hata olursa
+  sürüm ve önceki şema korunur.
 - Android sistem onayı yeniden kullanılabilir token olarak saklanmaz; yalnız olay sonucu ve zamanı
   kaydedilir.
 
@@ -39,8 +44,18 @@ app-private kalır; mevcut uygulama `allowBackup=false` ve database dahil cloud/
 korur. Gerçek medya aşamasından önce cihaz-at-rest tehdit modeli, log redaksiyonu, saklama süresi ve
 gerekiyorsa alan/veritabanı şifreleme kararı ayrıca insan incelemesine sunulur.
 
-## Bu paketin kanıt sınırı
+## M0-02D0 kanıt kalıcılığı
 
-M0-02B, saf journal koordinatörünü JVM fake store ile test eder ve SQLite implementasyonunu derler.
-Emülatör/telefon yasak olduğundan gerçek Android SQLite transaction, process restart ve corruption
-testleri `NOT RUN` kalır; fake test sonucu platform kalıcılık kanıtı değildir.
+Sürüm 2; kullanıcı onaylı hedef kimliği, medya türü/MIME, kaynak kimliği ve revizyonu, somut volume
+version/generation snapshot'ı, opsiyonel kontrollü sentetik SHA-256 doğrulama durumu ile preflight ve
+postflight kanıtlarını operation/item kaydıyla birlikte tutar. Kanıtın yokluğu (`NULL`) ile mevcut
+olup uyuşmaması ayrı sonuçlardır. Medya byte'ı ve yeniden kullanılabilir Android izin token'ı
+saklanmaz.
+
+## Kanıt sınırı
+
+M0-02B'nin başlangıçta yalnız JVM/fake olan kanıtı, M0-02B-V ve M0-02D0'da Pixel 8 Android 15 / API
+35 emülatöründeki gerçek platform SQLite testleriyle genişletildi. M0-02D0'da sürüm 1 satırının null
+kanıtla sürüm 2'ye migration'ı, güçlü kanıt round-trip'i ve kasıtlı ara migration hatasında transaction
+rollback'i gerçek `SQLiteOpenHelper` ile doğrulandı. Helper kapatıp yeniden açma process-restart
+simülasyonudur; gerçek process kill ve güç kaybı testi değildir ve `NOT RUN` kalır.

@@ -1,6 +1,7 @@
 package io.github.kurdojotaro.picadoosh.core.storage
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
@@ -18,9 +19,25 @@ import io.github.kurdojotaro.picadoosh.core.contracts.ReadOnlyMoveMetadataSource
 /** Android adapter for read-only preflight/reconciliation metadata. It never opens media bytes. */
 class AndroidReadOnlyMoveMetadataSource(
     context: Context,
-    private val contentResolver: ContentResolver = context.contentResolver,
+    contentResolver: ContentResolver = context.contentResolver,
 ) : ReadOnlyMoveMetadataSource {
     private val applicationContext = context.applicationContext
+    private var contentQuery: (
+        Uri,
+        Array<String>,
+        String?,
+        Array<String>?,
+        String?,
+    ) -> Cursor? = { uri, projection, selection, selectionArgs, sortOrder ->
+        contentResolver.query(uri, projection, selection, selectionArgs, sortOrder)
+    }
+
+    internal constructor(
+        context: Context,
+        contentQuery: (Uri, Array<String>, String?, Array<String>?, String?) -> Cursor?,
+    ) : this(context) {
+        this.contentQuery = contentQuery
+    }
 
     override fun readVolume(volumeName: String): MoveVolumeReadResult = try {
         if (volumeName !in MediaStore.getExternalVolumeNames(applicationContext)) {
@@ -56,7 +73,9 @@ class AndroidReadOnlyMoveMetadataSource(
         }
         return try {
             val expectedVolume = MediaStore.getVolumeName(uri)
-            val cursor = contentResolver.query(uri, PROJECTION, null, null, null)
+            val mediaKind = mediaKindForItemUri(uri, expectedVolume)
+                ?: return MoveMediaReadResult.InvalidUri
+            val cursor = contentQuery(uri, PROJECTION, null, null, null)
                 ?: return MoveMediaReadResult.Error
             cursor.use {
                 if (!it.moveToFirst()) {
@@ -64,7 +83,12 @@ class AndroidReadOnlyMoveMetadataSource(
                 } else if (it.count != 1) {
                     MoveMediaReadResult.Error
                 } else {
-                    it.readObserved(uri.toString(), expectedVolume, uriAlreadyIdentifiesItem = true)
+                    it.readObserved(
+                        uri.toString(),
+                        expectedVolume,
+                        mediaKind,
+                        uriAlreadyIdentifiesItem = true,
+                    )
                         ?.let(MoveMediaReadResult::Found)
                         ?: MoveMediaReadResult.Error
                 }
@@ -89,7 +113,7 @@ class AndroidReadOnlyMoveMetadataSource(
                 return MoveTargetReadResult.Available(emptyList(), MoveQueryVisibility.UNKNOWN)
             }
             val collection = collectionUri(query.mediaKind, query.target.volumeName)
-            val cursor = contentResolver.query(
+            val cursor = contentQuery(
                 collection,
                 PROJECTION,
                 "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
@@ -103,6 +127,7 @@ class AndroidReadOnlyMoveMetadataSource(
                         it.readObserved(
                             collection.toString(),
                             query.target.volumeName,
+                            query.mediaKind,
                             uriAlreadyIdentifiesItem = false,
                         )?.let(::add)
                     }
@@ -119,17 +144,13 @@ class AndroidReadOnlyMoveMetadataSource(
     private fun Cursor.readObserved(
         baseUri: String,
         expectedVolume: String,
+        mediaKind: MediaKind,
         uriAlreadyIdentifiesItem: Boolean,
     ): ObservedMoveMedia? {
         val id = getLong(getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
         val volume = getString(getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME))
             ?: return null
         if (volume != expectedVolume) return null
-        val kind = when (getInt(getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE))) {
-            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaKind.IMAGE
-            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaKind.VIDEO
-            else -> return null
-        }
         val itemUri = if (uriAlreadyIdentifiesItem) {
             baseUri
         } else {
@@ -140,7 +161,7 @@ class AndroidReadOnlyMoveMetadataSource(
             contentUri = itemUri,
             mediaStoreId = id,
             volumeName = volume,
-            mediaKind = kind,
+            mediaKind = mediaKind,
             mimeType = nullableString(MediaStore.MediaColumns.MIME_TYPE),
             displayName = getString(getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME))
                 ?: return null,
@@ -162,11 +183,22 @@ class AndroidReadOnlyMoveMetadataSource(
         MediaKind.VIDEO -> MediaStore.Video.Media.getContentUri(volumeName)
     }
 
+    private fun mediaKindForItemUri(uri: Uri, volumeName: String): MediaKind? {
+        val id = try {
+            ContentUris.parseId(uri)
+        } catch (_: RuntimeException) {
+            return null
+        }
+        if (id < 0) return null
+        return MediaKind.entries.singleOrNull { kind ->
+            ContentUris.withAppendedId(collectionUri(kind, volumeName), id) == uri
+        }
+    }
+
     private companion object {
         val PROJECTION = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.VOLUME_NAME,
-            MediaStore.Files.FileColumns.MEDIA_TYPE,
             MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.RELATIVE_PATH,

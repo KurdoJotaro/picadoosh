@@ -6,6 +6,9 @@ package io.github.kurdojotaro.picadoosh.core.contracts
  */
 data class MoveJournalRecord(
     val request: SafeMoveRequest,
+    val approvalEvidence: MoveApprovalEvidence?,
+    val preflightEvidence: MoveCheckEvidence?,
+    val postflightEvidence: MoveCheckEvidence?,
     val phase: MoveItemPhase,
     val itemOutcome: MoveItemOutcome,
     val operationOutcome: MoveOperationOutcome,
@@ -38,11 +41,18 @@ data class MoveJournalRecord(
             request: SafeMoveRequest,
             nowEpochMillis: Long,
             processSessionId: String,
+            approvalEvidence: MoveApprovalEvidence? = null,
         ): MoveJournalRecord {
             require(nowEpochMillis >= 0) { "Journal time must not be negative" }
             require(processSessionId.isNotBlank()) { "Process session id must not be blank" }
+            require(approvalEvidence == null || approvalEvidence.request == request) {
+                "Approval evidence must describe the journal request"
+            }
             return MoveJournalRecord(
                 request = request,
+                approvalEvidence = approvalEvidence,
+                preflightEvidence = null,
+                postflightEvidence = null,
                 phase = MoveItemPhase.AWAITING_USER_APPROVAL,
                 itemOutcome = MoveItemOutcome.PENDING,
                 operationOutcome = MoveOperationOutcome.PENDING,
@@ -178,9 +188,15 @@ class MoveJournalService(
         request: SafeMoveRequest,
         nowEpochMillis: Long,
         processSessionId: String,
+        approvalEvidence: MoveApprovalEvidence? = null,
     ): MoveJournalMutationResult {
         val record = try {
-            MoveJournalRecord.initial(request, nowEpochMillis, processSessionId)
+            MoveJournalRecord.initial(
+                request,
+                nowEpochMillis,
+                processSessionId,
+                approvalEvidence,
+            )
         } catch (_: IllegalArgumentException) {
             return MoveJournalMutationResult.Rejected
         }
@@ -232,6 +248,9 @@ class MoveJournalService(
         if (current.recordVersion != expectedVersion) {
             return MoveJournalMutationResult.Conflict
         }
+        if (!current.acceptsStrongEvidenceEvent(event)) {
+            return MoveJournalMutationResult.Rejected
+        }
 
         val state = try {
             MoveJournalRecordValidator.validate(current)
@@ -281,7 +300,11 @@ class MoveJournalService(
                     MoveRecoveryDisposition.RECONCILIATION_REQUIRED
                 }
                 state.outcome == MoveItemOutcome.SUCCEEDED ||
-                    state.outcome == MoveItemOutcome.FAILED -> MoveRecoveryDisposition.TERMINAL
+                    state.outcome == MoveItemOutcome.FAILED -> if (record.hasRequiredTerminalEvidence()) {
+                        MoveRecoveryDisposition.TERMINAL
+                    } else {
+                        MoveRecoveryDisposition.RECONCILIATION_REQUIRED
+                    }
                 else -> MoveRecoveryDisposition.EXPLICIT_RESUME_REQUIRED
             }
             assessments += MoveRecoveryAssessment(
@@ -319,6 +342,9 @@ private fun MoveJournalRecord.validatedState(): MoveItemState {
         )
         require(updateAffectedRows == null || updateAffectedRows >= 0)
         require((postUpdateResolution == null) == (postUpdateResolvedAtEpochMillis == null))
+        require(approvalEvidence == null || approvalEvidence.request == request)
+        require(preflightEvidence == null || preflightEvidence.scope == scope)
+        require(postflightEvidence == null || postflightEvidence.scope == scope)
 
         val eventTimes = listOfNotNull(
             userApprovalAtEpochMillis,
@@ -428,6 +454,7 @@ private fun MoveJournalRecord.withEvent(
             base.copy(
                 checkedPreconditions = event.preconditions,
                 preconditionsCheckedAtEpochMillis = nowEpochMillis,
+                preflightEvidence = event.evidence,
             )
         }
         is MoveEvent.JournalPersisted -> {
@@ -457,9 +484,42 @@ private fun MoveJournalRecord.withEvent(
             base.copy(
                 postUpdateResolution = event.resolution,
                 postUpdateResolvedAtEpochMillis = nowEpochMillis,
+                postflightEvidence = event.evidence,
             )
         }
     }
+}
+
+private fun MoveJournalRecord.acceptsStrongEvidenceEvent(event: MoveEvent): Boolean = when (event) {
+    is MoveEvent.PreconditionsChecked -> if (event.preconditions.allSatisfied) {
+        approvalEvidence != null && event.evidence?.isStrongPreflightFor(approvalEvidence) == true
+    } else {
+        event.evidence == null || event.evidence.scope == scope
+    }
+    is MoveEvent.UpdateDispatched ->
+        approvalEvidence != null && preflightEvidence?.isStrongPreflightFor(approvalEvidence) == true
+    is MoveEvent.PostUpdateResolved -> when (event.resolution) {
+        PostUpdateResolution.AMBIGUOUS -> event.evidence == null || event.evidence.scope == scope
+        PostUpdateResolution.TARGET_STATE_VERIFIED,
+        PostUpdateResolution.NO_MUTATION_PROVEN,
+        -> approvalEvidence != null &&
+            event.evidence?.isStrongTerminalFor(approvalEvidence, event.resolution) == true
+    }
+    else -> true
+}
+
+private fun MoveJournalRecord.hasRequiredTerminalEvidence(): Boolean = when {
+    itemOutcome == MoveItemOutcome.SUCCEEDED -> approvalEvidence != null &&
+        postflightEvidence?.isStrongTerminalFor(
+            approvalEvidence,
+            PostUpdateResolution.TARGET_STATE_VERIFIED,
+        ) == true
+    failureReason == MoveFailureReason.NO_MUTATION_PROVEN_AFTER_DISPATCH ->
+        approvalEvidence != null && postflightEvidence?.isStrongTerminalFor(
+            approvalEvidence,
+            PostUpdateResolution.NO_MUTATION_PROVEN,
+        ) == true
+    else -> true
 }
 
 private fun MoveItemOutcome.toSingleItemOperationOutcome(): MoveOperationOutcome = when (this) {

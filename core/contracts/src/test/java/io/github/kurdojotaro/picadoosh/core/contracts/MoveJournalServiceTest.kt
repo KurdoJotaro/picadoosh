@@ -6,6 +6,65 @@ import org.junit.Test
 
 class MoveJournalServiceTest {
     @Test
+    fun `strong approval and preflight evidence are required before dispatch`() {
+        var record = service.create(request, 1, "session-1", approval).appliedRecord()
+        record = service.apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
+        record = service.apply(record, MoveEvent.WriteAuthorizationRecorded(record.scope, true), 3)
+
+        val missing = service.transition(
+            record.scope,
+            record.recordVersion,
+            MoveEvent.PreconditionsChecked(record.scope, safePreconditions),
+            4,
+            "session-1",
+        )
+        assertEquals(MoveJournalMutationResult.Rejected, missing)
+
+        val mismatched = service.transition(
+            record.scope,
+            record.recordVersion,
+            MoveEvent.PreconditionsChecked(
+                record.scope,
+                safePreconditions,
+                preflightEvidence.copy(targetCandidateCount = 1),
+            ),
+            4,
+            "session-1",
+        )
+        assertEquals(MoveJournalMutationResult.Rejected, mismatched)
+    }
+
+    @Test
+    fun `definite terminal outcome requires matching postflight evidence`() {
+        val dispatched = service.advanceToDispatched()
+
+        val missing = service.transition(
+            dispatched.scope,
+            dispatched.recordVersion,
+            MoveEvent.PostUpdateResolved(
+                dispatched.scope,
+                PostUpdateResolution.TARGET_STATE_VERIFIED,
+            ),
+            7,
+            "session-1",
+        )
+        assertEquals(MoveJournalMutationResult.Rejected, missing)
+
+        val applied = service.transition(
+            dispatched.scope,
+            dispatched.recordVersion,
+            MoveEvent.PostUpdateResolved(
+                dispatched.scope,
+                PostUpdateResolution.TARGET_STATE_VERIFIED,
+                targetEvidence,
+            ),
+            7,
+            "session-1",
+        )
+        assertTrue(applied is MoveJournalMutationResult.Applied)
+    }
+
+    @Test
     fun `journal creates and reads the same durable snapshot`() {
         val created = service.create(request, nowEpochMillis = 1, processSessionId = "session-1")
             .appliedRecord()
@@ -30,12 +89,12 @@ class MoveJournalServiceTest {
 
     @Test
     fun `valid transitions persist atomically with monotonically increasing versions`() {
-        var record = service.create(request, 1, "session-1").appliedRecord()
+        var record = service.create(request, 1, "session-1", approval).appliedRecord()
         record = service.apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
         record = service.apply(record, MoveEvent.WriteAuthorizationRecorded(record.scope, true), 3)
         record = service.apply(
             record,
-            MoveEvent.PreconditionsChecked(record.scope, safePreconditions),
+            MoveEvent.PreconditionsChecked(record.scope, safePreconditions, preflightEvidence),
             4,
         )
         record = service.apply(record, MoveEvent.JournalPersisted(record.scope), 5)
@@ -104,12 +163,12 @@ class MoveJournalServiceTest {
 
     @Test
     fun `dispatch is impossible until journal persistence is committed`() {
-        var record = service.create(request, 1, "session-1").appliedRecord()
+        var record = service.create(request, 1, "session-1", approval).appliedRecord()
         record = service.apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
         record = service.apply(record, MoveEvent.WriteAuthorizationRecorded(record.scope, true), 3)
         record = service.apply(
             record,
-            MoveEvent.PreconditionsChecked(record.scope, safePreconditions),
+            MoveEvent.PreconditionsChecked(record.scope, safePreconditions, preflightEvidence),
             4,
         )
 
@@ -191,6 +250,7 @@ class MoveJournalServiceTest {
             MoveEvent.PostUpdateResolved(
                 record.scope,
                 PostUpdateResolution.TARGET_STATE_VERIFIED,
+                targetEvidence,
             ),
             7,
             "session-1",
@@ -209,6 +269,7 @@ class MoveJournalServiceTest {
             MoveEvent.PostUpdateResolved(
                 record.scope,
                 PostUpdateResolution.TARGET_STATE_VERIFIED,
+                targetEvidence,
             ),
             7,
         )
@@ -293,12 +354,12 @@ class MoveJournalServiceTest {
     private val service = MoveJournalService(store)
 
     private fun MoveJournalService.advanceToDispatched(): MoveJournalRecord {
-        var record = create(request, 1, "old-session").appliedRecord()
+        var record = create(request, 1, "old-session", approval).appliedRecord()
         record = apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
         record = apply(record, MoveEvent.WriteAuthorizationRecorded(record.scope, true), 3)
         record = apply(
             record,
-            MoveEvent.PreconditionsChecked(record.scope, safePreconditions),
+            MoveEvent.PreconditionsChecked(record.scope, safePreconditions, preflightEvidence),
             4,
         )
         record = apply(record, MoveEvent.JournalPersisted(record.scope), 5)
@@ -332,6 +393,33 @@ class MoveJournalServiceTest {
             sourceAndTargetShareVolume = true,
             targetPathIsCompatible = true,
             targetNameIsAvailable = true,
+        )
+        val approval = MoveApprovalEvidence(
+            request = request,
+            approvedTargetOptionId = MoveTargetOptionId("A"),
+            mediaKind = MediaKind.IMAGE,
+            mimeType = "image/jpeg",
+            approvedVolume = MediaStoreVolumeSnapshot("external_primary", "v1", 5),
+        )
+        val preflightEvidence = MoveCheckEvidence(
+            scope = request.scope,
+            outcome = MoveEvidenceOutcome.MATCHED_PRE_UPDATE,
+            volume = MediaStoreVolumeSnapshot("external_primary", "v1", 6),
+            itemGenerationModified = 1,
+            targetVisibility = MoveQueryVisibility.COMPLETE,
+            targetCandidateCount = 0,
+            fingerprintVerification = MoveFingerprintVerification.NOT_REQUESTED,
+            syntheticContentSha256 = null,
+            observedRelativePath = "DCIM/TestSource/",
+            observedDisplayName = "synthetic.jpg",
+            checkedAtEpochMillis = 4,
+        )
+        val targetEvidence = preflightEvidence.copy(
+            outcome = MoveEvidenceOutcome.TARGET_VERIFIED,
+            itemGenerationModified = 2,
+            targetCandidateCount = 1,
+            observedRelativePath = "DCIM/Silinecekler/",
+            checkedAtEpochMillis = 7,
         )
 
         fun requestFor(

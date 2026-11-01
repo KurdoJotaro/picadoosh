@@ -209,6 +209,25 @@ class MovePreflightEvaluatorTest {
     }
 
     @Test
+    fun `legacy journal without approval evidence cannot become ready`() {
+        val source = FakeReadOnlyMoveMetadataSource()
+        val legacyRecord = preflightRecord().copy(approvalEvidence = null)
+
+        val result = MovePreflightEvaluator(source).evaluate(
+            preflightContext(selectedJournalRecord = legacyRecord),
+        )
+
+        assertEquals(
+            MovePreflightResult.Indeterminate(
+                MovePreflightIndeterminateReason.APPROVAL_EVIDENCE_MISSING,
+                requiresNewSnapshotAndApproval = true,
+            ),
+            result,
+        )
+        assertTrue(source.calls.isEmpty())
+    }
+
+    @Test
     fun `source access loss and query failure remain distinct fail closed results`() {
         val deniedSource = FakeReadOnlyMoveMetadataSource().apply {
             itemResult = MoveMediaReadResult.AccessDenied
@@ -240,7 +259,7 @@ class MovePreflightEvaluatorTest {
             preflightContext(
                 selectedApproval = approval.copy(request = otherRequest),
                 selectedPolicy = policyFor(otherRequest),
-                selectedJournalRecord = preflightRecord(request),
+                selectedJournalRecord = preflightRecord(approval),
             ),
         )
 
@@ -285,7 +304,9 @@ class MovePreflightEvaluatorTest {
         }
         val result = UnknownMoveReconciler(source).reconcile(reconciliationContext())
 
-        assertEquals(MoveReconciliationResult.Succeeded(request.scope), result)
+        assertTrue(result is MoveReconciliationResult.Succeeded)
+        assertEquals(request.scope, result.scope)
+        assertTrue((result as MoveReconciliationResult.Succeeded).evidence != null)
         assertEquals(
             PostUpdateResolution.TARGET_STATE_VERIFIED,
             result.recommendedJournalResolutionFor(request.scope),
@@ -369,7 +390,9 @@ class MovePreflightEvaluatorTest {
         val proven = UnknownMoveReconciler(FakeReadOnlyMoveMetadataSource()).reconcile(
             reconciliationContext(journalRecord = dispatchedRecord(returnedRows = 0)),
         )
-        assertEquals(MoveReconciliationResult.FailedNoEffect(request.scope), proven)
+        assertTrue(proven is MoveReconciliationResult.FailedNoEffect)
+        assertEquals(request.scope, proven.scope)
+        assertTrue((proven as MoveReconciliationResult.FailedNoEffect).evidence != null)
 
         val unobserved = UnknownMoveReconciler(FakeReadOnlyMoveMetadataSource()).reconcile(
             reconciliationContext(),
@@ -398,7 +421,10 @@ class MovePreflightEvaluatorTest {
         )
 
         val hash = "a".repeat(64)
-        val hashApproval = approval.copy(syntheticContentSha256 = hash)
+        val hashApproval = approval.copy(
+            syntheticContentSha256 = hash,
+            syntheticFingerprintVerified = true,
+        )
         val fingerprintSource = FakeReadOnlyMoveMetadataSource().apply {
             itemResult = MoveMediaReadResult.Missing
             targetResult = MoveTargetReadResult.Available(
@@ -407,7 +433,10 @@ class MovePreflightEvaluatorTest {
             )
         }
         val fingerprint = UnknownMoveReconciler(fingerprintSource).reconcile(
-            reconciliationContext(approval = hashApproval),
+            reconciliationContext(
+                journalRecord = dispatchedRecord(approvalEvidence = hashApproval),
+                approval = hashApproval,
+            ),
         )
         assertEquals(
             MoveReconciliationResult.Unknown(
@@ -443,7 +472,7 @@ class MovePreflightEvaluatorTest {
     private fun preflightContext(
         selectedApproval: MoveApprovalEvidence = approval,
         selectedPolicy: ApprovedMoveTargetPolicy = targetPolicy,
-        selectedJournalRecord: MoveJournalRecord = preflightRecord(selectedApproval.request),
+        selectedJournalRecord: MoveJournalRecord = preflightRecord(selectedApproval),
     ) = MovePreflightContext(
         journalRecord = selectedJournalRecord,
         approval = selectedApproval,
@@ -459,14 +488,16 @@ class MovePreflightEvaluatorTest {
         approval = approval,
         permission = MediaPermissionSnapshot(fullImageAccess = true),
         targetPolicy = targetPolicy,
+        checkedAtEpochMillis = 8,
     )
 
     private fun preflightRecord(
-        selectedRequest: SafeMoveRequest = request,
+        selectedApproval: MoveApprovalEvidence = approval,
     ): MoveJournalRecord = MoveJournalRecord.initial(
-        selectedRequest,
+        selectedApproval.request,
         nowEpochMillis = 1,
         processSessionId = "session-1",
+        approvalEvidence = selectedApproval,
     ).copy(
         phase = MoveItemPhase.AWAITING_PRECONDITION_CHECK,
         userApproved = true,
@@ -477,8 +508,16 @@ class MovePreflightEvaluatorTest {
         recordVersion = 2,
     )
 
-    private fun dispatchedRecord(returnedRows: Int? = null): MoveJournalRecord {
-        val base = MoveJournalRecord.initial(request, 1, "session-1").copy(
+    private fun dispatchedRecord(
+        returnedRows: Int? = null,
+        approvalEvidence: MoveApprovalEvidence = approval,
+    ): MoveJournalRecord {
+        val base = MoveJournalRecord.initial(
+            approvalEvidence.request,
+            1,
+            "session-1",
+            approvalEvidence,
+        ).copy(
             phase = MoveItemPhase.UPDATE_DISPATCHED,
             userApproved = true,
             userApprovalAtEpochMillis = 2,
@@ -541,6 +580,7 @@ class MovePreflightEvaluatorTest {
         val currentVolume = MediaStoreVolumeSnapshot("external_primary", "v1", 10)
         val approval = MoveApprovalEvidence(
             request = request,
+            approvedTargetOptionId = MoveTargetOptionId("A"),
             mediaKind = MediaKind.IMAGE,
             mimeType = "image/jpeg",
             approvedVolume = MediaStoreVolumeSnapshot("external_primary", "v1", 5),

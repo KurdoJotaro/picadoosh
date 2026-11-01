@@ -14,10 +14,12 @@ data class MediaStoreVolumeSnapshot(
 
 data class MoveApprovalEvidence(
     val request: SafeMoveRequest,
+    val approvedTargetOptionId: MoveTargetOptionId,
     val mediaKind: MediaKind,
     val mimeType: String,
     val approvedVolume: MediaStoreVolumeSnapshot,
     val syntheticContentSha256: String? = null,
+    val syntheticFingerprintVerified: Boolean? = null,
 ) {
     init {
         require(mimeType.isNotBlank()) { "Approved MIME type must not be blank" }
@@ -31,7 +33,100 @@ data class MoveApprovalEvidence(
             syntheticContentSha256 == null ||
                 syntheticContentSha256.matches(Regex("[0-9a-fA-F]{64}")),
         ) { "Synthetic SHA-256 must be a 64-character hexadecimal value" }
+        require((syntheticContentSha256 == null) == (syntheticFingerprintVerified == null)) {
+            "Synthetic fingerprint value and verification status must be present together"
+        }
     }
+}
+
+enum class MoveEvidenceOutcome {
+    MATCHED_PRE_UPDATE,
+    TARGET_VERIFIED,
+    NO_EFFECT_PROVEN,
+    MISMATCHED,
+    INDETERMINATE,
+    ERROR,
+}
+
+enum class MoveFingerprintVerification {
+    NOT_REQUESTED,
+    MISSING,
+    MATCHED,
+    MISMATCHED,
+}
+
+/** Durable metadata evidence only; it never contains media bytes or Android permission tokens. */
+data class MoveCheckEvidence(
+    val scope: MoveScope,
+    val outcome: MoveEvidenceOutcome,
+    val volume: MediaStoreVolumeSnapshot?,
+    val itemGenerationModified: Long?,
+    val targetVisibility: MoveQueryVisibility,
+    val targetCandidateCount: Int?,
+    val fingerprintVerification: MoveFingerprintVerification,
+    val syntheticContentSha256: String?,
+    val observedRelativePath: String?,
+    val observedDisplayName: String?,
+    val checkedAtEpochMillis: Long,
+) {
+    init {
+        require(itemGenerationModified == null || itemGenerationModified >= 0)
+        require(targetCandidateCount == null || targetCandidateCount >= 0)
+        require(checkedAtEpochMillis >= 0)
+        require(
+            syntheticContentSha256 == null ||
+                syntheticContentSha256.matches(Regex("[0-9a-fA-F]{64}")),
+        )
+        require(
+            (fingerprintVerification == MoveFingerprintVerification.NOT_REQUESTED ||
+                fingerprintVerification == MoveFingerprintVerification.MISSING) ==
+                (syntheticContentSha256 == null),
+        ) { "Fingerprint evidence status and value are inconsistent" }
+    }
+
+    fun isStrongPreflightFor(approval: MoveApprovalEvidence): Boolean =
+        scope == approval.request.scope &&
+            outcome == MoveEvidenceOutcome.MATCHED_PRE_UPDATE &&
+            volume?.volumeName == approval.request.source.volumeName &&
+            volume.version == approval.approvedVolume.version &&
+            volume.generation >= approval.approvedVolume.generation &&
+            itemGenerationModified == approval.request.approvedRevision.generationModified &&
+            targetVisibility == MoveQueryVisibility.COMPLETE &&
+            targetCandidateCount == 0 &&
+            observedRelativePath == approval.request.approvedRevision.relativePath &&
+            observedDisplayName == approval.request.approvedRevision.displayName &&
+            fingerprintMatches(approval)
+
+    fun isStrongTerminalFor(
+        approval: MoveApprovalEvidence,
+        resolution: PostUpdateResolution,
+    ): Boolean = scope == approval.request.scope &&
+        volume?.volumeName == approval.request.source.volumeName &&
+        volume.version == approval.approvedVolume.version &&
+        volume.generation >= approval.approvedVolume.generation &&
+        targetVisibility == MoveQueryVisibility.COMPLETE &&
+        fingerprintMatches(approval) &&
+        when (resolution) {
+            PostUpdateResolution.TARGET_STATE_VERIFIED ->
+                outcome == MoveEvidenceOutcome.TARGET_VERIFIED &&
+                    targetCandidateCount == 1 &&
+                    observedRelativePath == approval.request.target.relativePath &&
+                    observedDisplayName == approval.request.target.displayName
+            PostUpdateResolution.NO_MUTATION_PROVEN ->
+                outcome == MoveEvidenceOutcome.NO_EFFECT_PROVEN &&
+                    targetCandidateCount == 0 &&
+                    observedRelativePath == approval.request.approvedRevision.relativePath &&
+                    observedDisplayName == approval.request.approvedRevision.displayName
+            PostUpdateResolution.AMBIGUOUS -> outcome == MoveEvidenceOutcome.INDETERMINATE
+        }
+
+    private fun fingerprintMatches(approval: MoveApprovalEvidence): Boolean =
+        if (approval.syntheticContentSha256 == null) {
+            fingerprintVerification == MoveFingerprintVerification.NOT_REQUESTED
+        } else {
+            fingerprintVerification == MoveFingerprintVerification.MATCHED &&
+                approval.syntheticContentSha256.equals(syntheticContentSha256, true)
+        }
 }
 
 @JvmInline
@@ -60,6 +155,12 @@ data class ApprovedMoveTargetPolicy(
 
     fun contains(kind: MediaKind, target: MoveTarget): Boolean =
         options.any { it.mediaKind == kind && it.target == target }
+
+    fun contains(approval: MoveApprovalEvidence): Boolean = options.any {
+        it.optionId == approval.approvedTargetOptionId &&
+            it.mediaKind == approval.mediaKind &&
+            it.target == approval.request.target
+    }
 }
 
 data class ObservedMoveMedia(
@@ -165,6 +266,7 @@ enum class MovePreflightRejectionReason {
 }
 
 enum class MovePreflightIndeterminateReason {
+    APPROVAL_EVIDENCE_MISSING,
     INSUFFICIENT_VISIBILITY,
     SOURCE_NOT_VISIBLE,
     SOURCE_ACCESS_LOST,
@@ -200,6 +302,27 @@ sealed interface MovePreflightResult {
                 targetPathIsCompatible = true,
                 targetNameIsAvailable = true,
             )
+
+        fun toDurableEvidence(
+            approval: MoveApprovalEvidence,
+            checkedAtEpochMillis: Long,
+        ): MoveCheckEvidence = MoveCheckEvidence(
+            scope = scope,
+            outcome = MoveEvidenceOutcome.MATCHED_PRE_UPDATE,
+            volume = volume,
+            itemGenerationModified = observedSource.generationModified,
+            targetVisibility = MoveQueryVisibility.COMPLETE,
+            targetCandidateCount = 0,
+            fingerprintVerification = if (approval.syntheticContentSha256 == null) {
+                MoveFingerprintVerification.NOT_REQUESTED
+            } else {
+                MoveFingerprintVerification.MATCHED
+            },
+            syntheticContentSha256 = approval.syntheticContentSha256,
+            observedRelativePath = observedSource.relativePath,
+            observedDisplayName = observedSource.displayName,
+            checkedAtEpochMillis = checkedAtEpochMillis,
+        )
     }
 
     data class Rejected(val reason: MovePreflightRejectionReason) : MovePreflightResult
@@ -221,6 +344,15 @@ class MovePreflightEvaluator(
             MoveJournalRecordValidator.validate(record)
         } catch (_: CorruptMoveJournalRecord) {
             return MovePreflightResult.Error(MovePreflightErrorReason.CORRUPT_JOURNAL)
+        }
+        if (record.approvalEvidence == null) {
+            return indeterminate(
+                MovePreflightIndeterminateReason.APPROVAL_EVIDENCE_MISSING,
+                requiresNewSnapshot = true,
+            )
+        }
+        if (record.approvalEvidence != context.approval) {
+            return MovePreflightResult.Rejected(MovePreflightRejectionReason.JOURNAL_MISMATCH)
         }
         if (record.scope != context.approval.request.scope || record.request != context.approval.request) {
             return MovePreflightResult.Rejected(MovePreflightRejectionReason.JOURNAL_MISMATCH)
@@ -305,7 +437,12 @@ data class MoveReconciliationContext(
     val approval: MoveApprovalEvidence,
     val permission: MediaPermissionSnapshot,
     val targetPolicy: ApprovedMoveTargetPolicy,
-)
+    val checkedAtEpochMillis: Long,
+) {
+    init {
+        require(checkedAtEpochMillis >= 0)
+    }
+}
 
 enum class MoveReconciliationUnknownReason {
     INSUFFICIENT_VISIBILITY,
@@ -332,9 +469,15 @@ enum class MoveReconciliationRejectionReason {
 sealed interface MoveReconciliationResult {
     val scope: MoveScope
 
-    data class Succeeded(override val scope: MoveScope) : MoveReconciliationResult
+    data class Succeeded(
+        override val scope: MoveScope,
+        val evidence: MoveCheckEvidence? = null,
+    ) : MoveReconciliationResult
 
-    data class FailedNoEffect(override val scope: MoveScope) : MoveReconciliationResult
+    data class FailedNoEffect(
+        override val scope: MoveScope,
+        val evidence: MoveCheckEvidence? = null,
+    ) : MoveReconciliationResult
 
     data class Unknown(
         override val scope: MoveScope,
@@ -368,6 +511,15 @@ class UnknownMoveReconciler(
             MoveJournalRecordValidator.validate(record)
         } catch (_: CorruptMoveJournalRecord) {
             return unknown(scope, MoveReconciliationUnknownReason.IDENTITY_OR_REVISION_UNCERTAIN)
+        }
+        if (record.approvalEvidence == null) {
+            return unknown(scope, MoveReconciliationUnknownReason.IDENTITY_OR_REVISION_UNCERTAIN)
+        }
+        if (record.approvalEvidence != context.approval) {
+            return MoveReconciliationResult.Rejected(
+                scope,
+                MoveReconciliationRejectionReason.JOURNAL_MISMATCH,
+            )
         }
         if (record.scope != context.approval.request.scope || record.request != context.approval.request) {
             return MoveReconciliationResult.Rejected(
@@ -482,7 +634,15 @@ class UnknownMoveReconciler(
             if (item != null && item.relativePath != record.request.target.relativePath) {
                 return unknown(scope, MoveReconciliationUnknownReason.SOURCE_TARGET_CONFLICT)
             }
-            return MoveReconciliationResult.Succeeded(scope)
+            return MoveReconciliationResult.Succeeded(
+                scope,
+                targetItem.toPostEvidence(
+                    context = context,
+                    volume = volume,
+                    outcome = MoveEvidenceOutcome.TARGET_VERIFIED,
+                    targetCandidateCount = target.items.size,
+                ),
+            )
         }
 
         if (item == null) {
@@ -502,7 +662,15 @@ class UnknownMoveReconciler(
             record.updateInvocationObservation == UpdateInvocationObservation.RETURNED &&
             record.updateAffectedRows == 0
         ) {
-            MoveReconciliationResult.FailedNoEffect(scope)
+            MoveReconciliationResult.FailedNoEffect(
+                scope,
+                item.toPostEvidence(
+                    context = context,
+                    volume = volume,
+                    outcome = MoveEvidenceOutcome.NO_EFFECT_PROVEN,
+                    targetCandidateCount = 0,
+                ),
+            )
         } else {
             unknown(
                 scope,
@@ -531,7 +699,7 @@ private fun validateStaticRequest(context: MovePreflightContext): MovePreflightR
             MovePreflightRejectionReason.TARGET_MEDIA_DIRECTORY_MISMATCH,
         )
     }
-    if (!context.targetPolicy.contains(context.approval.mediaKind, request.target)) {
+    if (!context.targetPolicy.contains(context.approval)) {
         return MovePreflightResult.Rejected(MovePreflightRejectionReason.TARGET_NOT_APPROVED)
     }
     return null
@@ -662,6 +830,33 @@ private fun ObservedMoveMedia.matchesApprovedSource(approval: MoveApprovalEviden
 private fun ObservedMoveMedia.hasCompatibleFingerprint(approval: MoveApprovalEvidence): Boolean =
     approval.syntheticContentSha256 == null ||
         approval.syntheticContentSha256.equals(syntheticContentSha256, ignoreCase = true)
+
+private fun ObservedMoveMedia.toPostEvidence(
+    context: MoveReconciliationContext,
+    volume: MediaStoreVolumeSnapshot,
+    outcome: MoveEvidenceOutcome,
+    targetCandidateCount: Int,
+): MoveCheckEvidence = MoveCheckEvidence(
+    scope = context.journalRecord.scope,
+    outcome = outcome,
+    volume = volume,
+    itemGenerationModified = generationModified,
+    targetVisibility = MoveQueryVisibility.COMPLETE,
+    targetCandidateCount = targetCandidateCount,
+    fingerprintVerification = if (context.approval.syntheticContentSha256 == null) {
+        MoveFingerprintVerification.NOT_REQUESTED
+    } else if (context.approval.syntheticContentSha256.equals(syntheticContentSha256, true)) {
+        MoveFingerprintVerification.MATCHED
+    } else if (syntheticContentSha256 == null) {
+        MoveFingerprintVerification.MISSING
+    } else {
+        MoveFingerprintVerification.MISMATCHED
+    },
+    syntheticContentSha256 = syntheticContentSha256,
+    observedRelativePath = relativePath,
+    observedDisplayName = displayName,
+    checkedAtEpochMillis = context.checkedAtEpochMillis,
+)
 
 private fun indeterminate(
     reason: MovePreflightIndeterminateReason,

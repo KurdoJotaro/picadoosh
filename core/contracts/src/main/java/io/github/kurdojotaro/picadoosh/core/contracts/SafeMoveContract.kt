@@ -175,6 +175,7 @@ sealed interface MoveEvent {
     data class PreconditionsChecked(
         override val scope: MoveScope,
         val preconditions: MovePreconditions,
+        val evidence: MoveCheckEvidence? = null,
     ) : MoveEvent
 
     data class JournalPersisted(
@@ -207,6 +208,7 @@ sealed interface MoveEvent {
     data class PostUpdateResolved(
         override val scope: MoveScope,
         val resolution: PostUpdateResolution,
+        val evidence: MoveCheckEvidence? = null,
     ) : MoveEvent
 }
 

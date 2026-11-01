@@ -5,6 +5,12 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreReadResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaStoreVolumeSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveApprovalEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveCheckEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveEvidenceOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveFingerprintVerification
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveEvent
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemId
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemOutcome
@@ -16,11 +22,13 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalService
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationId
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationLink
 import io.github.kurdojotaro.picadoosh.core.contracts.MovePreconditions
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveQueryVisibility
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveRecoveryDisposition
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveRecoveryScanResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceIdentity
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceRevision
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveTarget
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveTargetOptionId
 import io.github.kurdojotaro.picadoosh.core.contracts.PostUpdateResolution
 import io.github.kurdojotaro.picadoosh.core.contracts.SafeMoveRequest
 import java.io.FileOutputStream
@@ -93,10 +101,11 @@ class SQLiteMoveJournalStoreInstrumentedTest {
     @Test
     fun operationAndItemCanBeInsertedAndReadBack() {
         val service = MoveJournalService(newStore())
-        val created = service.create(request, 1, "session-1").appliedRecord()
+        val created = service.create(request, 1, "session-1", approval).appliedRecord()
 
         val read = service.read(created.scope) as MoveJournalLookupResult.Found
         assertEquals(created, read.record)
+        assertEquals(approval, read.record.approvalEvidence)
     }
 
     @Test
@@ -157,12 +166,12 @@ class SQLiteMoveJournalStoreInstrumentedTest {
     @Test
     fun failedJournalWriteDoesNotOpenDispatchGate() {
         var service = MoveJournalService(newStore())
-        var record = service.create(request, 1, "session-1").appliedRecord()
+        var record = service.create(request, 1, "session-1", approval).appliedRecord()
         record = service.apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
         record = service.apply(record, MoveEvent.WriteAuthorizationRecorded(record.scope, true), 3)
         record = service.apply(
             record,
-            MoveEvent.PreconditionsChecked(record.scope, safePreconditions),
+            MoveEvent.PreconditionsChecked(record.scope, safePreconditions, preflightEvidence),
             4,
         )
         closeStore()
@@ -198,7 +207,7 @@ class SQLiteMoveJournalStoreInstrumentedTest {
     @Test
     fun closeAndNewHelperPreserveJournalRecord() {
         var service = MoveJournalService(newStore())
-        var record = service.create(request, 1, "old-session").appliedRecord()
+        var record = service.create(request, 1, "old-session", approval).appliedRecord()
         record = service.apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
         closeStore()
 
@@ -228,6 +237,7 @@ class SQLiteMoveJournalStoreInstrumentedTest {
             MoveEvent.PostUpdateResolved(
                 record.scope,
                 PostUpdateResolution.TARGET_STATE_VERIFIED,
+                targetEvidence,
             ),
             7,
         )
@@ -321,12 +331,12 @@ class SQLiteMoveJournalStoreInstrumentedTest {
     }
 
     private fun MoveJournalService.advanceToDispatched(): MoveJournalRecord {
-        var record = create(request, 1, "old-session").appliedRecord()
+        var record = create(request, 1, "old-session", approval).appliedRecord()
         record = apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
         record = apply(record, MoveEvent.WriteAuthorizationRecorded(record.scope, true), 3)
         record = apply(
             record,
-            MoveEvent.PreconditionsChecked(record.scope, safePreconditions),
+            MoveEvent.PreconditionsChecked(record.scope, safePreconditions, preflightEvidence),
             4,
         )
         record = apply(record, MoveEvent.JournalPersisted(record.scope), 5)
@@ -360,6 +370,33 @@ class SQLiteMoveJournalStoreInstrumentedTest {
             sourceAndTargetShareVolume = true,
             targetPathIsCompatible = true,
             targetNameIsAvailable = true,
+        )
+        val approval = MoveApprovalEvidence(
+            request = request,
+            approvedTargetOptionId = MoveTargetOptionId("A"),
+            mediaKind = MediaKind.IMAGE,
+            mimeType = "image/jpeg",
+            approvedVolume = MediaStoreVolumeSnapshot("external_primary", "v1", 5),
+        )
+        val preflightEvidence = MoveCheckEvidence(
+            scope = request.scope,
+            outcome = MoveEvidenceOutcome.MATCHED_PRE_UPDATE,
+            volume = MediaStoreVolumeSnapshot("external_primary", "v1", 6),
+            itemGenerationModified = 1,
+            targetVisibility = MoveQueryVisibility.COMPLETE,
+            targetCandidateCount = 0,
+            fingerprintVerification = MoveFingerprintVerification.NOT_REQUESTED,
+            syntheticContentSha256 = null,
+            observedRelativePath = "DCIM/TestSource/",
+            observedDisplayName = "synthetic.jpg",
+            checkedAtEpochMillis = 4,
+        )
+        val targetEvidence = preflightEvidence.copy(
+            outcome = MoveEvidenceOutcome.TARGET_VERIFIED,
+            itemGenerationModified = 2,
+            targetCandidateCount = 1,
+            observedRelativePath = "DCIM/Silinecekler/",
+            checkedAtEpochMillis = 7,
         )
 
         fun requestFor(

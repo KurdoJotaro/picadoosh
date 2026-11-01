@@ -9,10 +9,16 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import io.github.kurdojotaro.picadoosh.core.contracts.CorruptMoveJournalRecord
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaStoreVolumeSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreListResult
 import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreReadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreWriteResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveFailureReason
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveApprovalEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveCheckEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveEvidenceOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveFingerprintVerification
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemId
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemOutcome
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemPhase
@@ -22,11 +28,13 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalStore
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationId
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationLink
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveQueryVisibility
 import io.github.kurdojotaro.picadoosh.core.contracts.MovePreconditions
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveScope
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceIdentity
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceRevision
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveTarget
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveTargetOptionId
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveUnknownReason
 import io.github.kurdojotaro.picadoosh.core.contracts.PostUpdateResolution
 import io.github.kurdojotaro.picadoosh.core.contracts.SafeMoveRequest
@@ -34,7 +42,8 @@ import io.github.kurdojotaro.picadoosh.core.contracts.UpdateInvocationObservatio
 
 /**
  * App-private SQLite journal. This class persists intent and observations only; it has no media
- * mutation API. Database version 1 is intentionally fail-closed: no destructive migration or
+ * mutation API. Database version 2 is intentionally fail-closed: v1 migration is additive and
+ * legacy evidence remains absent; no destructive migration or
  * corruption deletion is permitted.
  */
 class SQLiteMoveJournalStore private constructor(
@@ -56,7 +65,7 @@ class SQLiteMoveJournalStore private constructor(
 
     companion object {
         const val DATABASE_NAME = "picadoosh_move_journal.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
         internal const val TEST_DATABASE_PREFIX = "m0_02b_v_test_"
 
         private const val OPERATION_TABLE = "move_operation"
@@ -99,6 +108,7 @@ class SQLiteMoveJournalStore private constructor(
                 record.request,
                 record.createdAtEpochMillis,
                 record.lastProcessSessionId,
+                record.approvalEvidence,
             )
         } catch (_: IllegalArgumentException) {
             return JournalStoreWriteResult.Failure
@@ -275,6 +285,37 @@ class SQLiteMoveJournalStore private constructor(
                 i.target_volume AS target_volume,
                 i.target_relative_path AS target_relative_path,
                 i.target_display_name AS target_display_name,
+                i.approved_target_option_id AS approved_target_option_id,
+                i.approved_media_kind AS approved_media_kind,
+                i.approved_mime_type AS approved_mime_type,
+                i.approved_store_version AS approved_store_version,
+                i.approved_volume_generation AS approved_volume_generation,
+                i.approved_fingerprint_sha256 AS approved_fingerprint_sha256,
+                i.approved_fingerprint_verified AS approved_fingerprint_verified,
+                i.pre_evidence_outcome AS pre_evidence_outcome,
+                i.pre_evidence_volume AS pre_evidence_volume,
+                i.pre_evidence_store_version AS pre_evidence_store_version,
+                i.pre_evidence_volume_generation AS pre_evidence_volume_generation,
+                i.pre_evidence_item_generation AS pre_evidence_item_generation,
+                i.pre_evidence_target_visibility AS pre_evidence_target_visibility,
+                i.pre_evidence_target_count AS pre_evidence_target_count,
+                i.pre_evidence_fingerprint_status AS pre_evidence_fingerprint_status,
+                i.pre_evidence_fingerprint_sha256 AS pre_evidence_fingerprint_sha256,
+                i.pre_evidence_observed_path AS pre_evidence_observed_path,
+                i.pre_evidence_observed_name AS pre_evidence_observed_name,
+                i.pre_evidence_checked_at AS pre_evidence_checked_at,
+                i.post_evidence_outcome AS post_evidence_outcome,
+                i.post_evidence_volume AS post_evidence_volume,
+                i.post_evidence_store_version AS post_evidence_store_version,
+                i.post_evidence_volume_generation AS post_evidence_volume_generation,
+                i.post_evidence_item_generation AS post_evidence_item_generation,
+                i.post_evidence_target_visibility AS post_evidence_target_visibility,
+                i.post_evidence_target_count AS post_evidence_target_count,
+                i.post_evidence_fingerprint_status AS post_evidence_fingerprint_status,
+                i.post_evidence_fingerprint_sha256 AS post_evidence_fingerprint_sha256,
+                i.post_evidence_observed_path AS post_evidence_observed_path,
+                i.post_evidence_observed_name AS post_evidence_observed_name,
+                i.post_evidence_checked_at AS post_evidence_checked_at,
                 i.user_approved AS user_approved,
                 i.user_approval_at AS user_approval_at,
                 i.write_authorized AS write_authorized,
@@ -331,9 +372,15 @@ private class MoveJournalOpenHelper(
         oldVersion: Int,
         newVersion: Int,
     ) {
-        throw SQLiteException(
-            "No approved move journal migration from $oldVersion to $newVersion",
-        )
+        if (oldVersion == 1 && newVersion == 2) {
+            V1_TO_V2_COLUMNS.forEach { definition ->
+                database.execSQL("ALTER TABLE move_item ADD COLUMN $definition")
+            }
+        } else {
+            throw SQLiteException(
+                "No approved move journal migration from $oldVersion to $newVersion",
+            )
+        }
     }
 
     override fun onDowngrade(
@@ -375,6 +422,37 @@ private class MoveJournalOpenHelper(
                 target_volume TEXT NOT NULL,
                 target_relative_path TEXT NOT NULL,
                 target_display_name TEXT NOT NULL,
+                approved_target_option_id TEXT,
+                approved_media_kind TEXT,
+                approved_mime_type TEXT,
+                approved_store_version TEXT,
+                approved_volume_generation INTEGER,
+                approved_fingerprint_sha256 TEXT,
+                approved_fingerprint_verified INTEGER,
+                pre_evidence_outcome TEXT,
+                pre_evidence_volume TEXT,
+                pre_evidence_store_version TEXT,
+                pre_evidence_volume_generation INTEGER,
+                pre_evidence_item_generation INTEGER,
+                pre_evidence_target_visibility TEXT,
+                pre_evidence_target_count INTEGER,
+                pre_evidence_fingerprint_status TEXT,
+                pre_evidence_fingerprint_sha256 TEXT,
+                pre_evidence_observed_path TEXT,
+                pre_evidence_observed_name TEXT,
+                pre_evidence_checked_at INTEGER,
+                post_evidence_outcome TEXT,
+                post_evidence_volume TEXT,
+                post_evidence_store_version TEXT,
+                post_evidence_volume_generation INTEGER,
+                post_evidence_item_generation INTEGER,
+                post_evidence_target_visibility TEXT,
+                post_evidence_target_count INTEGER,
+                post_evidence_fingerprint_status TEXT,
+                post_evidence_fingerprint_sha256 TEXT,
+                post_evidence_observed_path TEXT,
+                post_evidence_observed_name TEXT,
+                post_evidence_checked_at INTEGER,
                 user_approved INTEGER,
                 user_approval_at INTEGER,
                 write_authorized INTEGER,
@@ -404,6 +482,40 @@ private class MoveJournalOpenHelper(
                 PRIMARY KEY (operation_id, item_id)
             )
         """
+
+        private val V1_TO_V2_COLUMNS = listOf(
+            "approved_target_option_id TEXT",
+            "approved_media_kind TEXT",
+            "approved_mime_type TEXT",
+            "approved_store_version TEXT",
+            "approved_volume_generation INTEGER",
+            "approved_fingerprint_sha256 TEXT",
+            "approved_fingerprint_verified INTEGER",
+            "pre_evidence_outcome TEXT",
+            "pre_evidence_volume TEXT",
+            "pre_evidence_store_version TEXT",
+            "pre_evidence_volume_generation INTEGER",
+            "pre_evidence_item_generation INTEGER",
+            "pre_evidence_target_visibility TEXT",
+            "pre_evidence_target_count INTEGER",
+            "pre_evidence_fingerprint_status TEXT",
+            "pre_evidence_fingerprint_sha256 TEXT",
+            "pre_evidence_observed_path TEXT",
+            "pre_evidence_observed_name TEXT",
+            "pre_evidence_checked_at INTEGER",
+            "post_evidence_outcome TEXT",
+            "post_evidence_volume TEXT",
+            "post_evidence_store_version TEXT",
+            "post_evidence_volume_generation INTEGER",
+            "post_evidence_item_generation INTEGER",
+            "post_evidence_target_visibility TEXT",
+            "post_evidence_target_count INTEGER",
+            "post_evidence_fingerprint_status TEXT",
+            "post_evidence_fingerprint_sha256 TEXT",
+            "post_evidence_observed_path TEXT",
+            "post_evidence_observed_name TEXT",
+            "post_evidence_checked_at INTEGER",
+        )
     }
 }
 
@@ -450,6 +562,9 @@ private fun MoveJournalRecord.itemValues(includeIdentity: Boolean = true): Conte
         }
         put("phase", phase.name)
         put("item_outcome", itemOutcome.name)
+        putApprovalEvidence(approvalEvidence)
+        putCheckEvidence("pre_evidence", preflightEvidence)
+        putCheckEvidence("post_evidence", postflightEvidence)
         putNullableBoolean("user_approved", userApproved)
         putNullableLong("user_approval_at", userApprovalAtEpochMillis)
         putNullableBoolean("write_authorized", writeAuthorized)
@@ -482,6 +597,31 @@ private fun MoveJournalRecord.itemValues(includeIdentity: Boolean = true): Conte
         put("last_process_session", lastProcessSessionId)
         put("record_version", recordVersion)
     }
+
+private fun ContentValues.putApprovalEvidence(evidence: MoveApprovalEvidence?) {
+    putNullableString("approved_target_option_id", evidence?.approvedTargetOptionId?.value)
+    putNullableString("approved_media_kind", evidence?.mediaKind?.name)
+    putNullableString("approved_mime_type", evidence?.mimeType)
+    putNullableString("approved_store_version", evidence?.approvedVolume?.version)
+    putNullableLong("approved_volume_generation", evidence?.approvedVolume?.generation)
+    putNullableString("approved_fingerprint_sha256", evidence?.syntheticContentSha256)
+    putNullableBoolean("approved_fingerprint_verified", evidence?.syntheticFingerprintVerified)
+}
+
+private fun ContentValues.putCheckEvidence(prefix: String, evidence: MoveCheckEvidence?) {
+    putNullableString("${prefix}_outcome", evidence?.outcome?.name)
+    putNullableString("${prefix}_volume", evidence?.volume?.volumeName)
+    putNullableString("${prefix}_store_version", evidence?.volume?.version)
+    putNullableLong("${prefix}_volume_generation", evidence?.volume?.generation)
+    putNullableLong("${prefix}_item_generation", evidence?.itemGenerationModified)
+    putNullableString("${prefix}_target_visibility", evidence?.targetVisibility?.name)
+    putNullableInt("${prefix}_target_count", evidence?.targetCandidateCount)
+    putNullableString("${prefix}_fingerprint_status", evidence?.fingerprintVerification?.name)
+    putNullableString("${prefix}_fingerprint_sha256", evidence?.syntheticContentSha256)
+    putNullableString("${prefix}_observed_path", evidence?.observedRelativePath)
+    putNullableString("${prefix}_observed_name", evidence?.observedDisplayName)
+    putNullableLong("${prefix}_checked_at", evidence?.checkedAtEpochMillis)
+}
 
 private fun ContentValues.putNullableString(key: String, value: String?) {
     if (value == null) putNull(key) else put(key, value)
@@ -541,8 +681,13 @@ private fun Cursor.toRecord(): MoveJournalRecord {
             displayName = requiredString("target_display_name"),
         ),
     )
+    val approvalEvidence = readApprovalEvidence(request)
+    val scope = request.scope
     return MoveJournalRecord(
         request = request,
+        approvalEvidence = approvalEvidence,
+        preflightEvidence = readCheckEvidence("pre_evidence", scope),
+        postflightEvidence = readCheckEvidence("post_evidence", scope),
         phase = enumValueOf(requiredString("phase")),
         itemOutcome = enumValueOf(requiredString("item_outcome")),
         operationOutcome = enumValueOf(requiredString("operation_outcome")),
@@ -575,6 +720,54 @@ private fun Cursor.toRecord(): MoveJournalRecord {
         require(requiredLong("operation_updated_at") == it.updatedAtEpochMillis)
         require(requiredString("operation_process_session") == it.lastProcessSessionId)
     }
+}
+
+private fun Cursor.readApprovalEvidence(request: SafeMoveRequest): MoveApprovalEvidence? {
+    val optionId = nullableString("approved_target_option_id") ?: return null
+    return MoveApprovalEvidence(
+        request = request,
+        approvedTargetOptionId = MoveTargetOptionId(optionId),
+        mediaKind = enumValueOf(requiredString("approved_media_kind")),
+        mimeType = requiredString("approved_mime_type"),
+        approvedVolume = MediaStoreVolumeSnapshot(
+            volumeName = request.source.volumeName,
+            version = requiredString("approved_store_version"),
+            generation = requiredLong("approved_volume_generation"),
+        ),
+        syntheticContentSha256 = nullableString("approved_fingerprint_sha256"),
+        syntheticFingerprintVerified = nullableBoolean("approved_fingerprint_verified"),
+    )
+}
+
+private fun Cursor.readCheckEvidence(prefix: String, scope: MoveScope): MoveCheckEvidence? {
+    val outcome = nullableString("${prefix}_outcome") ?: return null
+    val volumeName = nullableString("${prefix}_volume")
+    val storeVersion = nullableString("${prefix}_store_version")
+    val volumeGeneration = nullableLong("${prefix}_volume_generation")
+    val volume = if (volumeName == null && storeVersion == null && volumeGeneration == null) {
+        null
+    } else {
+        MediaStoreVolumeSnapshot(
+            volumeName = requireNotNull(volumeName),
+            version = requireNotNull(storeVersion),
+            generation = requireNotNull(volumeGeneration),
+        )
+    }
+    return MoveCheckEvidence(
+        scope = scope,
+        outcome = enumValueOf(outcome),
+        volume = volume,
+        itemGenerationModified = nullableLong("${prefix}_item_generation"),
+        targetVisibility = enumValueOf(requiredString("${prefix}_target_visibility")),
+        targetCandidateCount = nullableInt("${prefix}_target_count"),
+        fingerprintVerification = enumValueOf(
+            requiredString("${prefix}_fingerprint_status"),
+        ),
+        syntheticContentSha256 = nullableString("${prefix}_fingerprint_sha256"),
+        observedRelativePath = nullableString("${prefix}_observed_path"),
+        observedDisplayName = nullableString("${prefix}_observed_name"),
+        checkedAtEpochMillis = requiredLong("${prefix}_checked_at"),
+    )
 }
 
 private fun Cursor.requiredString(column: String): String = getString(requiredIndex(column)).also {
