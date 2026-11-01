@@ -240,3 +240,11 @@ Research/planning only: source-verified Android media common DCIM directory, mod
 - **Cihaz/ürün testleri:** Emülatör, telefon, uygulama açılışı, instrumentation, gerçek/sentetik medya, MediaStore, taşıma, silme, backup/restore, AI/model ve offline çalışma cihaz testi `NOT RUN`. Derleme başarısı cihazda açılış kanıtı değildir.
 - **Değişen dosyalar:** Gradle root/wrapper/version catalog; dört modülün build/manifest/minimum kaynakları; `README.md`; `docs/DEPENDENCY_REGISTER.tsv`; `docs/AGENT_WORKLOG.md`; `docs/AGENT_HANDOFF.md`. Yerel ve ignore edilen `local.properties` Git'e dahil edilmez.
 - **Risk/sonraki adım:** Kullanıcı DEV-01 commit ve raporunu inceler. Lint'te atlanan lifecycle kontrolü, SDK 35 pinlerinin gelecekte güncellenmesi, dependency transitive/hash incelemesi, gerçek Android Studio sync ve SEC-13 cihaz/OEM yedek testi açıktır. Açık onay olmadan push, DEV-02, cihaz/emülatör, medya veya AI çalışması yok.
+
+### Kayıt DEV-01-COMMIT — 2026-11-01 03:30 (+03:00, Europe/Istanbul)
+
+- **worker_id / task:** `codex-root-dev01-20261101` / `DEV-01`.
+- **Yerel ana commit:** `984622c336ba7176ac8a69908ac26942dcc2ae07` — `feat: establish Picadoosh Android project skeleton`; 29 dosya, 779 ekleme, 20 silme.
+- **Commit kapısı:** staged dosya `29`; yasak build/IDE/APK/model/medya/yedek türü `0`; `>1 MiB` blob `0`; secret/kişisel yol taraması `PASS`; cached diff check `PASS`.
+- **Dal/uzak durum:** `task/DEV-01-project-skeleton`, `origin/main` tabanına göre yalnız yerelde `1` commit önde. Push/PR/merge `NOT RUN`.
+- **Bu kayıt:** Ana commit hash'ini denetlenebilir biçimde kaydeden follow-up dokümantasyon değişikliğidir; kendi commit hash'i final raporda Git geçmişinden verilir, self-reference hash uydurulmaz.
