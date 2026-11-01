@@ -37,17 +37,23 @@ verir → kurulu test APK'sını `adb shell am instrument` ile çalıştır. Bu 
 HTML/XML rapor yaşam döngüsünü sağlamaz; terminal sonucu ayrıca kaydedilir. AGP yükseltilirse özellik
 yeniden doğrulanır.
 
-## 2. Farklı UID'li sentetik fixture sahibi
+## 2. Farklı UID'li sentetik fixture sahibi — M0-02D1 düzeltmesi
 
-En küçük güvenli aday, mevcut `:app` androidTest APK'sını **fixture sahibi** olarak kullanmaktır.
-Instrumentation `context` test paketine aittir ve Picadoosh uygulama paketinden farklı UID ile
-çalışır; `targetContext` kullanılmaz. Böylece ayrı üretim modülü, üretim izni veya bağımlılık eklenmez.
+M0-02D1 resmî Android/AOSP incelemesi, mevcut `:app` androidTest APK'sının yalnız test
+`Context`ini kullanmasının farklı çağıran UID sağlamadığını gösterdi. Instrumentation kodu hedef
+Picadoosh süreci içinde çalışır; Binder UID'si `Context` paketinden değil süreç kimliğinden gelir.
+Bu nedenle önceki aday **reddedildi**; ayrıntılı kanıt `docs/M0-02D1_FIXTURE_OWNERSHIP.md` içindedir.
 
-İnsan ayrıca onaylarsa test APK'sı:
+En küçük güvenli aday, Picadoosh'tan bağımsız application ID/UID ile kurulan ve kendi kendisini
+instrument eden `:test-tools:fixture-owner` test-only uygulamasıdır. Üretim Picadoosh APK'sının
+dependency graph'ına eklenmez ve üretim izni/özelliği taşımaz.
+
+İnsan ayrıca onaylarsa fixture-owner APK'sı:
 
 1. Yalnız test kaynaklarına gömülü, proje tarafından üretilmiş/lisansı açık küçük JPEG ve MP4
    baytlarını, önceden kaydedilmiş SHA-256 değerleriyle kullanır.
-2. Benzersiz test adları ve yalnız test kaynak klasörleriyle MediaStore'a kendi UID'sinden ekler;
+2. Helper ve Picadoosh UID'leri gerçek Android package manager kanıtıyla farklı doğrulandıktan sonra,
+   benzersiz test adları ve yalnız test kaynak klasörleriyle MediaStore'a kendi UID'sinden ekler;
    `IS_PENDING` tamamlanması dahil yazma yalnız fixture oluşturma adımıdır.
 3. Oluşan somut URI, `_ID`, volume, MIME, size, `DISPLAY_NAME`, `RELATIVE_PATH`, generation ve hash
    kanıtını test çıktısına verir. `OWNER_PACKAGE_NAME` Android 14+ package-visibility nedeniyle tek
@@ -97,7 +103,8 @@ https://developer.android.com/training/data-storage/shared/media#update-other-ap
 
 ## 5. Kodlama öncesi açık onay gereken kararlar
 
-1. Existing androidTest APK'sının farklı UID'li fixture sahibi olarak kullanılması.
+1. Ayrı `:test-tools:fixture-owner` test-only APK'sının kurulması ve Picadoosh'tan farklı UID
+   kimliğinin API 35 üzerinde doğrulanması.
 2. Test-only MediaStore insert + `IS_PENDING` finalize işlemi ve gömülü fixture asset/provenance'ı.
 3. Disposable AVD/snapshot temizleme yöntemi; uygulama içi delete/trash bulunmaması.
 4. ST-01 A ve B deney sırası ile her biri için fotoğraf/video tek-öğe matrisi.
