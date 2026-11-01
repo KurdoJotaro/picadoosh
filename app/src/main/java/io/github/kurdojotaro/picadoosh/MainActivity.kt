@@ -1,22 +1,137 @@
 package io.github.kurdojotaro.picadoosh
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
+import io.github.kurdojotaro.picadoosh.core.storage.AndroidReadOnlyMediaCatalog
 import io.github.kurdojotaro.picadoosh.ui.GalleryEmptyScreen
 import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
+    private val catalogExecutor = Executors.newSingleThreadExecutor()
+    private val catalogRequestGate = CatalogRequestGate()
+    private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
+    private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(contentResolver) }
+
+    private var permissionInitialized = false
+    private var permission by mutableStateOf(MediaPermissionSnapshot())
+    private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
+    private var catalogResult by mutableStateOf<MediaCatalogResult?>(null)
+    private var catalogLoading by mutableStateOf(false)
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        invalidateCatalogRequests()
+        refreshPermissionState()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        refreshPermissionState()
         setContent {
             PicadooshTheme {
                 when (AppLaunchContract.initialDestination) {
-                    AppDestination.GALLERY -> GalleryEmptyScreen()
+                    AppDestination.GALLERY -> GalleryEmptyScreen(
+                        permission = permission,
+                        permissionChange = permissionChange,
+                        catalogResult = catalogResult,
+                        catalogLoading = catalogLoading,
+                        onRequestPermission = ::requestMediaPermission,
+                        onRefreshCatalog = ::refreshCatalog,
+                    )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        invalidateCatalogRequests()
+        refreshPermissionState()
+    }
+
+    override fun onDestroy() {
+        catalogRequestGate.invalidate()
+        catalogExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun requestMediaPermission() {
+        invalidateCatalogRequests()
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            ),
+        )
+    }
+
+    private fun invalidateCatalogRequests() {
+        catalogRequestGate.invalidate()
+        catalogLoading = false
+        if (catalogResult is MediaCatalogResult.Available) {
+            catalogResult = MediaCatalogResult.RefreshRequired
+        }
+    }
+
+    private fun refreshPermissionState() {
+        val current = permissionReader.readCurrent()
+        val change = current.changeFrom(permission.takeIf { permissionInitialized })
+        if (permissionInitialized && change != MediaPermissionChange.UNCHANGED) {
+            permissionChange = change
+            catalogResult = null
+        }
+        permission = current
+        permissionInitialized = true
+    }
+
+    private fun refreshCatalog() {
+        val requestGeneration = catalogRequestGate.beginRequest()
+        val permissionAtStart = permissionReader.readCurrent()
+        permission = permissionAtStart
+        if (!permissionAtStart.canReadVisualMedia) {
+            catalogLoading = false
+            catalogResult = MediaCatalogResult.PermissionRequired
+            return
+        }
+
+        catalogLoading = true
+        catalogExecutor.execute {
+            val result = mediaCatalog.readVisibleMedia(permissionAtStart, CATALOG_LIMIT)
+            runOnUiThread {
+                if (isDestroyed) {
+                    return@runOnUiThread
+                }
+                catalogRequestGate.publishIfCurrent(requestGeneration) {
+                    val permissionAfterQuery = permissionReader.readCurrent()
+                    if (permissionAfterQuery != permissionAtStart) {
+                        permissionChange = permissionAfterQuery.changeFrom(permissionAtStart)
+                        permission = permissionAfterQuery
+                        catalogResult = MediaCatalogResult.AccessRevokedOrMissing
+                    } else {
+                        catalogResult = result
+                    }
+                    catalogLoading = false
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val CATALOG_LIMIT = 100
     }
 }
