@@ -256,3 +256,13 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Kanıt sınırı:** Gerçek Android stale URI açma, tamamen boş emülatör kataloğu ve provider hata enjeksiyonu manuel `NOT RUN`; fake-unit sonuçları Android cihaz kanıtı olarak sunulmaz. Revoke sonrası katalog temizliği user-verified ve code review; ayrı instrumentation yok.
 - **Risk:** İkinci ret sonrası sistem dialogu açılmadığında güvenli davranış korunur fakat uygulama ayarlarına özel yönlendirme UX'i yok; sonraki izin UX incelemesine bırakılabilir, M0-01 P0 blocker değil. Xiaomi, gerçek kullanıcı medyası, mutasyon, M0-02/DEV-02 yok.
 - **Git/sonraki adım:** Yalnız test ve WORKLOG/HANDOFF değişikliği mevcut görev dalında yerel commit edilir; push/PR/merge yok. Kullanıcı inceleme/onayından sonra ayrı GitHub senkronizasyon talimatı beklenir.
+
+## M0-01 URI ve katalog yarışı düzeltme devri — 2026-11-01 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-m0-01-fix-20261101` / `M0-01-URI-RACE-FIX` / `READY_FOR_REVIEW_LOCAL — NO PUSH`.
+- **Başlangıç:** `task/M0-01-media-permissions`, HEAD `bbaaa81e2db084d944b1dfb33cfe5f783a87a3fd`, temiz worktree `PASS`; `main` değişmedi.
+- **URI düzeltmesi:** Gerçek `FileNotFoundException` ve `SecurityException`, `ACCESS_REVOKED_OR_MISSING` güvenli sonucuna çevrilir; null descriptor aynı güvenli yolu kullanır. Genel runtime yakalaması kaldırıldı, beklenmeyen programlama hatası gizlenmez. Descriptor kapanışı mevcut `use` ile korunur; query error ≠ empty ayrımı değişmedi.
+- **Yarış düzeltmesi:** Monoton `CatalogRequestGate` nesli; yeni tarama, izin akışı, callback, `onResume` ve `onDestroy` ile eski sorgular geçersiz. MainActivity yalnız güncel nesli yayımlar; permission boolean'ları aynı kalan partial reselection ve geç başarı/hata yeni UI durumunu ezemez. Kendiliğinden MediaStore sorgusu yok.
+- **Kanıt:** Contracts `3/3`, storage `12/12`, app request-gate `5/5`, toplam `20/20 PASS`; dört modül `projects`/AAR/APK build `PASS`; lint `0 error/6 warning`. İki lifecycle lint denetiminin atlanması açık kalır, yeni lifecycle API eklenmedi. Mutasyon/ağ/AI/permission/secret/path/media/model/backup/large-file taramaları `PASS`; `git diff --check PASS`.
+- **Sınırlar/risk:** 39 karar/P0 korundu, `AI-LANG-01` açık. GUI, cihaz, emülatör, gerçek medya ve gerçek Android stale URI/provider fault testi `NOT RUN`; unit testler cihaz kanıtı değildir. App test için mevcut JUnit kataloğu kullanıldı; yeni üretim bağımlılığı/izin yok.
+- **Git/sonraki adım:** Düzeltme+test+kayıtlar yalnız görev dalında yerel commit edilir. GitHub push, PR, merge, force-push yok. Kullanıcı incelemesi ve ayrı senkronizasyon onayı beklenir; M0-02/DEV-02 başlatılmaz.

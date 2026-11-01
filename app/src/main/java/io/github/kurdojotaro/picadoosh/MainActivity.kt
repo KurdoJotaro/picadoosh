@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val catalogExecutor = Executors.newSingleThreadExecutor()
+    private val catalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(contentResolver) }
 
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
+        invalidateCatalogRequests()
         refreshPermissionState()
     }
 
@@ -57,18 +59,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (catalogResult is MediaCatalogResult.Available) {
-            catalogResult = MediaCatalogResult.RefreshRequired
-        }
+        invalidateCatalogRequests()
         refreshPermissionState()
     }
 
     override fun onDestroy() {
+        catalogRequestGate.invalidate()
         catalogExecutor.shutdownNow()
         super.onDestroy()
     }
 
     private fun requestMediaPermission() {
+        invalidateCatalogRequests()
         permissionLauncher.launch(
             arrayOf(
                 Manifest.permission.READ_MEDIA_IMAGES,
@@ -76,6 +78,14 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
             ),
         )
+    }
+
+    private fun invalidateCatalogRequests() {
+        catalogRequestGate.invalidate()
+        catalogLoading = false
+        if (catalogResult is MediaCatalogResult.Available) {
+            catalogResult = MediaCatalogResult.RefreshRequired
+        }
     }
 
     private fun refreshPermissionState() {
@@ -90,9 +100,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshCatalog() {
+        val requestGeneration = catalogRequestGate.beginRequest()
         val permissionAtStart = permissionReader.readCurrent()
         permission = permissionAtStart
         if (!permissionAtStart.canReadVisualMedia) {
+            catalogLoading = false
             catalogResult = MediaCatalogResult.PermissionRequired
             return
         }
@@ -104,15 +116,17 @@ class MainActivity : ComponentActivity() {
                 if (isDestroyed) {
                     return@runOnUiThread
                 }
-                val permissionAfterQuery = permissionReader.readCurrent()
-                if (permissionAfterQuery != permissionAtStart) {
-                    permissionChange = permissionAfterQuery.changeFrom(permissionAtStart)
-                    permission = permissionAfterQuery
-                    catalogResult = MediaCatalogResult.AccessRevokedOrMissing
-                } else {
-                    catalogResult = result
+                catalogRequestGate.publishIfCurrent(requestGeneration) {
+                    val permissionAfterQuery = permissionReader.readCurrent()
+                    if (permissionAfterQuery != permissionAtStart) {
+                        permissionChange = permissionAfterQuery.changeFrom(permissionAtStart)
+                        permission = permissionAfterQuery
+                        catalogResult = MediaCatalogResult.AccessRevokedOrMissing
+                    } else {
+                        catalogResult = result
+                    }
+                    catalogLoading = false
                 }
-                catalogLoading = false
             }
         }
     }

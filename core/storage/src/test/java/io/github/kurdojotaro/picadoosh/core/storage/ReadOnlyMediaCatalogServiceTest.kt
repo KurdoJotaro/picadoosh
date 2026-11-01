@@ -5,6 +5,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaUriReadability
+import java.io.FileNotFoundException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,12 +114,24 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     @Test
-    fun `stale or inaccessible uri is not reported as deleted`() {
+    fun `null descriptor represented by unavailable uri is not reported as deleted`() {
         val service = ReadOnlyMediaCatalogService(FakeSource(readable = false))
 
         assertEquals(
             MediaUriReadability.ACCESS_REVOKED_OR_MISSING,
             service.checkReadability(item(7, MediaKind.IMAGE, modified = 30)),
+        )
+    }
+
+    @Test
+    fun `missing uri file not found is access loss rather than an escaped exception`() {
+        val service = ReadOnlyMediaCatalogService(
+            FakeSource(readFailure = FileNotFoundException("synthetic missing uri")),
+        )
+
+        assertEquals(
+            MediaUriReadability.ACCESS_REVOKED_OR_MISSING,
+            service.checkReadability(item(8, MediaKind.IMAGE, modified = 40)),
         )
     }
 
@@ -130,15 +143,22 @@ class ReadOnlyMediaCatalogServiceTest {
 
         assertEquals(
             MediaUriReadability.ACCESS_REVOKED_OR_MISSING,
-            service.checkReadability(item(8, MediaKind.VIDEO, modified = 40)),
+            service.checkReadability(item(9, MediaKind.VIDEO, modified = 50)),
         )
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun `unexpected readability failure is not silently classified as access loss`() {
+        ReadOnlyMediaCatalogService(
+            FakeSource(readFailure = IllegalStateException("synthetic programming failure")),
+        ).checkReadability(item(10, MediaKind.IMAGE, modified = 60))
     }
 
     private class FakeSource(
         private val items: Map<MediaKind, List<MediaCatalogItem>> = emptyMap(),
         private val queryFailure: RuntimeException? = null,
         private val readable: Boolean = true,
-        private val readFailure: RuntimeException? = null,
+        private val readFailure: Exception? = null,
     ) : MediaStoreQuerySource {
         val queriedKinds = mutableListOf<MediaKind>()
 

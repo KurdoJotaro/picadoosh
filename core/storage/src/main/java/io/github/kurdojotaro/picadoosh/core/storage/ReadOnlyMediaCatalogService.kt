@@ -6,6 +6,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaUriReadability
 import io.github.kurdojotaro.picadoosh.core.contracts.ReadOnlyMediaCatalog
+import java.io.FileNotFoundException
 
 internal interface MediaStoreQuerySource {
     fun query(kind: MediaKind, limit: Int): List<MediaCatalogItem>
@@ -56,7 +57,7 @@ internal class ReadOnlyMediaCatalogService(
         }
     } catch (_: SecurityException) {
         MediaUriReadability.ACCESS_REVOKED_OR_MISSING
-    } catch (_: RuntimeException) {
+    } catch (_: FileNotFoundException) {
         MediaUriReadability.ACCESS_REVOKED_OR_MISSING
     }
 }
