@@ -34,6 +34,7 @@ fun GalleryEmptyScreen(
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     modifier: Modifier = Modifier,
+    showSyntheticMoveExperiment: Boolean = false,
     moveExperiment: MoveExperimentUiState = MoveExperimentUiState(),
     onDiscoverFixtureImage: () -> Unit = {},
     onDiscoverFixtureVideo: () -> Unit = {},
@@ -97,15 +98,17 @@ fun GalleryEmptyScreen(
                 Text(stringResource(R.string.media_catalog_loading))
             }
             CatalogResultContent(catalogResult)
-            SyntheticMoveExperimentContent(
-                state = moveExperiment,
-                onDiscoverFixtureImage = onDiscoverFixtureImage,
-                onDiscoverFixtureVideo = onDiscoverFixtureVideo,
-                onSelectMoveTarget = onSelectMoveTarget,
-                onConfirmMove = onConfirmMove,
-                onPrepareUndo = onPrepareUndo,
-                onReconcileMove = onReconcileMove,
-            )
+            if (showSyntheticMoveExperiment) {
+                SyntheticMoveExperimentContent(
+                    state = moveExperiment,
+                    onDiscoverFixtureImage = onDiscoverFixtureImage,
+                    onDiscoverFixtureVideo = onDiscoverFixtureVideo,
+                    onSelectMoveTarget = onSelectMoveTarget,
+                    onConfirmMove = onConfirmMove,
+                    onPrepareUndo = onPrepareUndo,
+                    onReconcileMove = onReconcileMove,
+                )
+            }
         }
     }
 }

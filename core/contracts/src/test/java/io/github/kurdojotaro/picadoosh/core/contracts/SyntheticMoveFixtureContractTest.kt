@@ -52,18 +52,48 @@ class SyntheticMoveFixtureContractTest {
         assertEquals(M0SyntheticMovePolicy.image.sourceRelativePath, undo.request.target.relativePath)
     }
 
-    private fun candidate() = SyntheticFixtureCandidate(
-        fixture = M0SyntheticMovePolicy.image,
+    @Test
+    fun videoUsesTheSameFixtureGateWithItsMediaSpecificTarget() {
+        val videoCandidate = candidate(M0SyntheticMovePolicy.video)
+        val forward = videoCandidate.approvalFor(
+            MoveOperationId("video-forward"),
+            MoveTargetOptionId("ST-01-B"),
+        )
+
+        assertTrue(M0SyntheticMovePolicy.isAllowed(forward))
+        assertEquals(MediaKind.VIDEO, forward.mediaKind)
+        assertEquals("Movies/Silinecekler/", forward.request.target.relativePath)
+
+        val undo = videoCandidate.copy(
+            revision = videoCandidate.revision.copy(
+                relativePath = forward.request.target.relativePath,
+            ),
+        ).approvalFor(
+            MoveOperationId("video-undo"),
+            MoveTargetOptionId("UNDO-FIXTURE-SOURCE"),
+            undoOf = forward.request.operation.operationId,
+        )
+        assertTrue(M0SyntheticMovePolicy.isAllowed(undo))
+        assertEquals(M0SyntheticMovePolicy.video.sourceRelativePath, undo.request.target.relativePath)
+    }
+
+    private fun candidate(
+        fixture: SyntheticMoveFixture = M0SyntheticMovePolicy.image,
+    ) = SyntheticFixtureCandidate(
+        fixture = fixture,
         source = MoveSourceIdentity(
             MoveItemId("external_primary:42"),
-            "content://media/external_primary/images/media/42",
+            when (fixture.mediaKind) {
+                MediaKind.IMAGE -> "content://media/external_primary/images/media/42"
+                MediaKind.VIDEO -> "content://media/external_primary/video/media/42"
+            },
             M0SyntheticMovePolicy.EXTERNAL_PRIMARY_VOLUME,
             42,
         ),
         revision = MoveSourceRevision(
-            M0SyntheticMovePolicy.image.displayName,
-            M0SyntheticMovePolicy.image.sourceRelativePath,
-            M0SyntheticMovePolicy.image.sizeBytes,
+            fixture.displayName,
+            fixture.sourceRelativePath,
+            fixture.sizeBytes,
             10,
             5,
         ),

@@ -149,6 +149,59 @@ class SingleItemMoveCoordinatorTest {
         assertEquals(M0SyntheticMovePolicy.image.sourceRelativePath, harness.metadata.item.relativePath)
     }
 
+    @Test
+    fun undoFailsClosedWhenSourceOrTargetChangesAfterApproval() {
+        val staleSource = Harness("undo-stale-source")
+        staleSource.authorize()
+        staleSource.updater.behavior = UpdateBehavior.MOVE
+        assertTrue(staleSource.execute() is MoveCoordinatorResult.Succeeded)
+        val staleApproval = staleSource.candidateAtCurrentLocation().approvalFor(
+            MoveOperationId("undo-stale-source-operation"),
+            MoveTargetOptionId("UNDO-FIXTURE-SOURCE"),
+            staleSource.approval.request.operation.operationId,
+        )
+        assertTrue(
+            staleSource.coordinator.recordUserDecision(staleApproval, true) is
+                MoveCoordinatorResult.AwaitingSystemAuthorization,
+        )
+        assertTrue(
+            staleSource.coordinator.recordSystemAuthorization(staleApproval.request.scope, true) is
+                MoveCoordinatorResult.ReadyToExecute,
+        )
+        staleSource.metadata.item = staleSource.metadata.item.copy(
+            generationModified = requireNotNull(staleSource.metadata.item.generationModified) + 1,
+        )
+        assertTrue(
+            staleSource.coordinator.executeAuthorized(staleApproval.request.scope, fullPermission) is
+                MoveCoordinatorResult.Blocked,
+        )
+        assertEquals(1, staleSource.updater.calls)
+
+        val targetChanged = Harness("undo-target-changed")
+        targetChanged.authorize()
+        targetChanged.updater.behavior = UpdateBehavior.MOVE
+        assertTrue(targetChanged.execute() is MoveCoordinatorResult.Succeeded)
+        val targetApproval = targetChanged.candidateAtCurrentLocation().approvalFor(
+            MoveOperationId("undo-target-changed-operation"),
+            MoveTargetOptionId("UNDO-FIXTURE-SOURCE"),
+            targetChanged.approval.request.operation.operationId,
+        )
+        assertTrue(
+            targetChanged.coordinator.recordUserDecision(targetApproval, true) is
+                MoveCoordinatorResult.AwaitingSystemAuthorization,
+        )
+        assertTrue(
+            targetChanged.coordinator.recordSystemAuthorization(targetApproval.request.scope, true) is
+                MoveCoordinatorResult.ReadyToExecute,
+        )
+        targetChanged.metadata.forceTargetConflict = true
+        assertTrue(
+            targetChanged.coordinator.executeAuthorized(targetApproval.request.scope, fullPermission) is
+                MoveCoordinatorResult.Blocked,
+        )
+        assertEquals(1, targetChanged.updater.calls)
+    }
+
     private class Harness(operationSuffix: String = "forward") {
         val store = CoordinatorJournalStore()
         val journal = MoveJournalService(store)

@@ -2,6 +2,7 @@ package io.github.kurdojotaro.picadoosh
 
 import android.Manifest
 import android.app.Activity
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshPermissionState()
-        moveController.refreshRecoveryStatus()
+        if (isDebuggableBuild) moveController.refreshRecoveryStatus()
         setContent {
             PicadooshTheme {
                 when (AppLaunchContract.initialDestination) {
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
                         catalogLoading = catalogLoading,
                         onRequestPermission = ::requestMediaPermission,
                         onRefreshCatalog = ::refreshCatalog,
+                        showSyntheticMoveExperiment = isDebuggableBuild,
                         moveExperiment = moveExperiment,
                         onDiscoverFixtureImage = {
                             moveController.discover(SyntheticFixtureKey.IMAGE)
@@ -84,10 +86,10 @@ class MainActivity : ComponentActivity() {
                         onDiscoverFixtureVideo = {
                             moveController.discover(SyntheticFixtureKey.VIDEO)
                         },
-                        onSelectMoveTarget = moveController::selectTarget,
-                        onConfirmMove = moveController::confirmPreparedMove,
-                        onPrepareUndo = moveController::prepareUndo,
-                        onReconcileMove = moveController::reconcile,
+                        onSelectMoveTarget = { option -> moveController.selectTarget(option) },
+                        onConfirmMove = { moveController.confirmPreparedMove() },
+                        onPrepareUndo = { moveController.prepareUndo() },
+                        onReconcileMove = { moveController.reconcile() },
                     )
                 }
             }
@@ -166,6 +168,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private val isDebuggableBuild: Boolean
+        get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     private companion object {
         const val CATALOG_LIMIT = 100
