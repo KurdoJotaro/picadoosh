@@ -10,6 +10,6 @@ data class MoveExperimentUiState(
     val canReconcile: Boolean = false,
 ) {
     val canConfirm: Boolean
-        get() = !busy && sourceSummary != null && targetSummary != null &&
+        get() = !busy && !canPrepareUndo && sourceSummary != null && targetSummary != null &&
             selectedTargetOption != null
 }

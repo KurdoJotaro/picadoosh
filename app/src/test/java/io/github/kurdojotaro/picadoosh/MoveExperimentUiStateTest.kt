@@ -32,4 +32,16 @@ class MoveExperimentUiStateTest {
             ).canConfirm,
         )
     }
+
+    @Test
+    fun successfulForwardStateClosesStaleConfirmationWhileUndoIsAvailable() {
+        assertFalse(
+            MoveExperimentUiState(
+                sourceSummary = "source",
+                targetSummary = "target",
+                selectedTargetOption = "ST-01-B",
+                canPrepareUndo = true,
+            ).canConfirm,
+        )
+    }
 }
