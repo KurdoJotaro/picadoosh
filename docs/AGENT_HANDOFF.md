@@ -286,3 +286,13 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Güvenlik/kararlar:** Dört modül ve salt-okunur MediaStore; URI hata yönetimi ve `CatalogRequestGate` main içinde. Otomatik tarama, medya update/delete/trash/move, ağ/telemetri yok. 39 karar/P0 korundu; `AI-LANG-01` açık.
 - **Açık/deferred:** Gerçek Android stale URI, provider fault injection, tamamen boş emülatör koleksiyonu ve Xiaomi 14T `NOT RUN`; tekrarlı-ret sistem ayarları UX'i ertelendi; `UnsafeLifecycleWhenUsage` ve `RepeatOnLifecycleWrongUsage` lint denetimleri registry uyumsuzluğuyla atlandı.
 - **Değişiklik/sonraki adım:** Yalnız WORKLOG/HANDOFF; tek docs commit ve yalnız `docs/M0-01-closure` normal push. Kullanıcı PR'yi oluşturup merge ederse kapanış koşulu sağlanır. Ajan PR/merge yapmaz; `main`, görev dalları, kod ve M0-02/DEV-02 değiştirilmez.
+
+## M0-02A güvenli taşıma sözleşmeleri devri — 2026-11-01 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-m0-02a-20261101` / `M0-02A` / `READY_FOR_REVIEW_LOCAL — NO PUSH`.
+- **Başlangıç/Git:** Temiz `main` ve `origin/main` `dc197f27f0642d9ac16ab6171639f0d5e5b03357`; geliştirme dalı `task/M0-02-safe-move`. `main` değiştirilmedi.
+- **Uygulanan kapsam:** Yalnız `:core:contracts` saf Kotlin sözleşmeleri ve JVM testleri. Aynı-volume/no-rename istek snapshot'ı; kaynak kimliği/revizyonu; operation/item scope; `undoOf`; uygulama onayı, yazma yetkisi, önkoşul ve journal kapıları; `PENDING/SUCCEEDED/FAILED/UNKNOWN` item sonuçları ile `PENDING/SUCCEEDED/PARTIAL/FAILED/UNKNOWN` operation özeti eklendi.
+- **Güvenlik garantisi:** Dispatch öncesi bütün kapılar sıralı ve zorunlu. `FAILED` yalnız no-mutation kanıtıyla; ambiguity `UNKNOWN`; UNKNOWN dahil tüm terminal sonuçlardan geçiş/retry reddedilir. Undo yeni operation id ve taze onayla başlar. Android, MediaStore ve dosya I/O API'si yok.
+- **Kanıt:** Yeni testler `13/13 PASS`; tüm contracts `16/16`, storage `12/12`, app `5/5`, toplam `33/33 PASS`. Dört modül build `PASS`; lint `0 error/6 warning`. İlk Java ortamı bulunmayan wrapper denemesi `FAIL`, yalnız komut kapsamındaki mevcut bundled JBR ile tekrar ve final kapılar `PASS`. GUI/emülatör/telefon/MediaStore/fiziksel taşıma `NOT RUN`.
+- **Değişiklikler:** `SafeMoveContract.kt`, `SafeMoveStateMachineTest.kt`, WORKLOG ve HANDOFF. Manifest/Gradle/izinler/app/storage/AI kodu değişmedi; yeni bağımlılık yok. 39 karar/P0 korundu, `AI-LANG-01` açık.
+- **Açık kararlar/risk:** Kalıcı journal teknolojisi, test-only fixture sahibi, Android `createWriteRequest` köprüsü, post-query reconciler ve fault injection henüz uygulanmadı. İki lifecycle lint denetiminin registry uyumsuzluğu sürüyor. M0-02B `READY`, fakat ayrı kullanıcı onayı gerekir; push/PR/merge yapılmaz.
