@@ -189,10 +189,30 @@ sealed interface MoveEvent {
         override val scope: MoveScope,
     ) : MoveEvent
 
+    data class UpdateInvocationObserved(
+        override val scope: MoveScope,
+        val observation: UpdateInvocationObservation,
+        val affectedRows: Int? = null,
+    ) : MoveEvent {
+        init {
+            require(
+                when (observation) {
+                    UpdateInvocationObservation.RETURNED -> affectedRows != null && affectedRows >= 0
+                    UpdateInvocationObservation.THREW -> affectedRows == null
+                },
+            ) { "Update invocation observation and affected row count are inconsistent" }
+        }
+    }
+
     data class PostUpdateResolved(
         override val scope: MoveScope,
         val resolution: PostUpdateResolution,
     ) : MoveEvent
+}
+
+enum class UpdateInvocationObservation {
+    RETURNED,
+    THREW,
 }
 
 enum class PostUpdateResolution {
@@ -281,7 +301,7 @@ object SafeMoveStateMachine {
             MoveItemPhase.AWAITING_PRECONDITION_CHECK -> state.recordPreconditions(event)
             MoveItemPhase.AWAITING_JOURNAL -> state.recordJournal(event)
             MoveItemPhase.PRE_UPDATE_JOURNALED -> state.recordDispatch(event)
-            MoveItemPhase.UPDATE_DISPATCHED -> state.recordPostUpdateResolution(event)
+            MoveItemPhase.UPDATE_DISPATCHED -> state.recordAfterDispatch(event)
             MoveItemPhase.POST_UPDATE_VERIFIED,
             MoveItemPhase.TERMINAL_NO_MUTATION,
             -> throw InvalidMoveTransition("Terminal move phase cannot transition: ${state.phase}")
@@ -333,10 +353,9 @@ object SafeMoveStateMachine {
         return evolve(phase = MoveItemPhase.UPDATE_DISPATCHED)
     }
 
-    private fun MoveItemState.recordPostUpdateResolution(event: MoveEvent): MoveItemState {
-        val result = event as? MoveEvent.PostUpdateResolved
-            ?: invalid(event)
-        return when (result.resolution) {
+    private fun MoveItemState.recordAfterDispatch(event: MoveEvent): MoveItemState = when (event) {
+        is MoveEvent.UpdateInvocationObserved -> this
+        is MoveEvent.PostUpdateResolved -> when (event.resolution) {
             PostUpdateResolution.TARGET_STATE_VERIFIED -> evolve(
                 phase = MoveItemPhase.POST_UPDATE_VERIFIED,
                 outcome = MoveItemOutcome.SUCCEEDED,
@@ -349,6 +368,7 @@ object SafeMoveStateMachine {
                 unknownReason = MoveUnknownReason.POST_UPDATE_STATE_AMBIGUOUS,
             )
         }
+        else -> invalid(event)
     }
 
     private fun MoveItemState.failed(reason: MoveFailureReason): MoveItemState = evolve(

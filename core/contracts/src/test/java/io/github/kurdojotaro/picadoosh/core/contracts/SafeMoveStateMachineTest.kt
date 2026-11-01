@@ -198,6 +198,23 @@ class SafeMoveStateMachineTest {
         }
     }
 
+    @Test
+    fun `update return observation remains pending until post state is verified`() {
+        val dispatched = initialState()
+            .advanceToJournaled()
+            .transition(MoveEvent.UpdateDispatched(scope))
+        val observed = dispatched.transition(
+            MoveEvent.UpdateInvocationObserved(
+                scope = scope,
+                observation = UpdateInvocationObservation.RETURNED,
+                affectedRows = 1,
+            ),
+        )
+
+        assertEquals(MoveItemPhase.UPDATE_DISPATCHED, observed.phase)
+        assertEquals(MoveItemOutcome.PENDING, observed.outcome)
+    }
+
     private fun initialState(
         selectedItemId: MoveItemId = itemId,
     ): MoveItemState = MoveItemState.initial(requestFor(selectedItemId))
