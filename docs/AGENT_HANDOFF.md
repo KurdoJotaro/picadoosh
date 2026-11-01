@@ -5,10 +5,10 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-01 (Europe/Istanbul)
-- **Aşama:** `DEV-01` yerel olarak tamamlandı; dört modüllü Android/Compose iskeleti derlendi ve insan incelemesini bekliyor. Push/PR/merge yok.
+- **Aşama:** `DEV-01` yerel kabul edildi; private GitHub görev dalı güvenlik denetimleriyle senkronize edildi. PR/merge yok, `main` değişmedi.
 - **En güncel ana plan/karar:** `docs/PROJECT_PLAN.md`, `docs/CURRENT_DECISIONS_v2_9.md` ve v2.9.3 normatif düzeltmeleri.
 - **Karar durumu:** 39 onaylı seçenek kararı değişmedi; `AI-LANG-01` teknik rota seçimi açık.
-- **Bu teslimin niteliği:** `task/DEV-01-project-skeleton` dalında minimum Galeri-first iskelet, wrapper, yerel build/unit test/lint ve gizlilik güvenli manifest tabanı.
+- **Bu teslimin niteliği:** `task/DEV-01-project-skeleton` dalında minimum Galeri-first iskelet, wrapper, yerel build/unit test/lint, gizlilik güvenli manifest tabanı ve private görev dalı senkronizasyon kanıtı.
 
 ## Tamamlanan iş
 
@@ -190,3 +190,13 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Ortam farkı:** AGP otomatik olarak SDK köküne `platform-tools 37.0.1` ekledi; önceki bağımsız ADB değiştirilmedi, cihaz sorgulanmadı. C: yaklaşık `136.03 → 133.43 GiB` boş. RAM canlı ölçümü yerel API hatasıyla `NOT VERIFIED`.
 - **Güvenlik/Git:** İlk commit öncesi 29 staged dosyada yasak tür, secret/özel yol, medya/model/yedek veya 1 MiB üstü blob yoktu. `local.properties`, `.gradle`, build ve APK ignore PASS. Ana commit `984622c336ba7176ac8a69908ac26942dcc2ae07`; GitHub'a aktarım ayrıca kullanıcı onayı gerektirir.
 - **Sonraki kapı:** DEV-01 burada durur. Kullanıcı yerel commit ve raporu inceler; ayrıca onay vermeden push, DEV-02, M0, Android Studio/cihaz/emülatör, gerçek medya veya AI/model işlemi yapılmaz.
+
+## DEV-01 GitHub görev dalı senkronizasyonu — 2026-11-01 03:34 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-dev01-sync-20261101` / `DEV-01-GIT-SYNC` / `COMPLETED — TASK BRANCH ONLY`.
+- **GitHub kapısı:** `KurdoJotaro/picadoosh` General ayarında `This repository is currently private` görüldü: `Private PASS`. Actions ayarında `Disable actions` seçili ve `The Actions tab is hidden and no workflows can run` açıklaması görüldü: `Actions disabled PASS`. Ayar değiştirilmedi.
+- **İlk senkronizasyon:** Üç DEV-01 commit'i geçmiş yeniden yazılmadan `task/DEV-01-project-skeleton` dalına push edildi. İlk push sonrası yerel ve uzak görev dalı HEAD'i `a79e032599c4acce916b781f57e7d6fd737a1c0d`; uzak `main` değişmeden `3c9a8fcbaabeeaee2fafac8ef7149d75df38c137` kaldı.
+- **Güvenlik:** HEAD'deki `80` tracked dosyada yasak build/IDE/yerel SDK çıktısı, secret/credential/private key, kişisel mutlak yol, gerçek medya, model ağırlığı veya yedek bulunmadı; `>1 MiB` blob `0`, en büyük dosya `docs/PROJECT_PLAN.md` `163052` byte. `.gitignore` hassas yolları dışlama ve kaynak/sentetik fixture izlenebilirliği `PASS`.
+- **Lint izlenebilirliği:** Yedi warning kimliği ve tam mesaj özeti WORKLOG senkronizasyon kaydına eklendi. `ObsoleteLintCustomCheck` nedeniyle atlanan denetimler `UnsafeLifecycleWhenUsage` ve `RepeatOnLifecycleWrongUsage`; kod değişikliği yapılmadı.
+- **Kapsam sınırı:** PR, merge, force-push, Actions/CI değişikliği, DEV-02/M0, telefon, emülatör, medya ve AI testi `NOT RUN`. Bu HANDOFF/WORKLOG kayıt commit'i aynı güvenlik kapılarıyla yalnız görev dalına push edilir; son hash final raporda Git geçmişinden verilir.
+- **Sonraki adım:** Dur. Kullanıcı görev dalı senkronizasyon raporunu inceler ve sonraki işi ayrıca onaylar.
