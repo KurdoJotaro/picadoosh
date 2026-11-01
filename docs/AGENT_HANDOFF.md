@@ -226,10 +226,11 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 
 ## DEV-01 merge engeli düzeltmesi — 2026-11-01 (+03:00, Europe/Istanbul)
 
-- **Worker / görev / durum:** `codex-root-dev01-modefix-20261101` / `DEV-01-MERGE-BLOCKER-FIX` / `IN PROGRESS — MODE FIX TESTED — COMMIT/PUSH PENDING`.
+- **Worker / görev / durum:** `codex-root-dev01-modefix-20261101` / `DEV-01-MERGE-BLOCKER-FIX` / `COMPLETED — FIX PUSH PASS — FINAL RECORD SYNC PENDING`.
 - **Başlangıç:** `task/DEV-01-project-skeleton`, HEAD/upstream `47f1be0cbe9e666d04dc06ed3acf633ad16ddc58`, temiz worktree: `PASS`.
 - **Düzeltme:** `gradlew` Git modu içerik değiştirilmeden `100644 → 100755`; `gradlew.bat` `100644`. Script blobu iki durumda da `249efbb032ce46a80c687c0723eb172e85f6a136`; cached summary yalnız beklenen mod değişikliğini gösterdi ve cached diff check geçti.
 - **Test kanıtı:** Windows/JBR 25 üzerinde `gradlew.bat --offline --no-daemon projects` `BUILD SUCCESSFUL`; dört modül tanındı. Git executable metadata `PASS`; Linux/macOS gerçek `./gradlew` çalıştırması `NOT RUN`. GUI, emülatör, telefon, medya, AI/model ve yeni build/lint testi çalıştırılmadı.
 - **Kapsam/güvenlik:** Uygulama kaynakları, wrapper içeriği/sürümü, Gradle yapılandırması, manifest ve karar dosyaları değişmedi. 39 karar/P0 korundu; `AI-LANG-01` açık. `main`, PR, merge, force-push, DEV-02/M0 kapsam dışı.
 - **Değişiklikler:** `gradlew` dosya modu ile `docs/AGENT_WORKLOG.md` ve `docs/AGENT_HANDOFF.md` kayıtları.
-- **Bekleyen adım:** Stage güvenlik taraması ve küçük commit; private görünürlük ile Actions-disabled durumunu terminalden doğrula; yalnız görev dalına normal push; yerel/uzak HEAD ve temiz worktree eşleşince dur. Kesin commit hash'i nihai raporda verilecek.
+- **Commit/push sonucu:** Mod düzeltmesi ve ilk kayıtlar `c1f7f3925d01ce8984cdc5b2d8a2993e4b085ac3` commit'inde. GitHub API kapısı `Private PASS`, `Actions disabled PASS`; uzak görev dalı beklenen `47f1be0cbe9e666d04dc06ed3acf633ad16ddc58` durumundan normal push ile bu commit'e ilerledi. Yerel/upstream eşleşti; `main` `3c9a8fcbaabeeaee2fafac8ef7149d75df38c137` kaldı. Force-push/PR/merge yok.
+- **Bekleyen adım:** Bu kapanış kaydını ayrı belge commit'iyle aynı görev dalına güvenli biçimde senkronize et; final yerel/uzak HEAD ile temiz worktree doğrulanınca dur. DEV-02/M0 veya başka geliştirme başlatma.
