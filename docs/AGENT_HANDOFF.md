@@ -310,11 +310,11 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 
 ## M0-02B-V Android 15 SQLite platform doğrulama devri — 2026-11-01 15:40 (+03:00)
 
-- **Worker / görev / durum:** `codex-root-m0-02b-v-20261101` / `M0-02B-V` / `COMPLETED — API 35 SQLITE 13/13 PASS — LOCAL COMMIT PENDING — NO PUSH`.
+- **Worker / görev / durum:** `codex-root-m0-02b-v-20261101` / `M0-02B-V` / `COMPLETED — API 35 SQLITE 13/13 PASS — LOCAL COMMIT — NO PUSH`.
 - **Başlangıç/Git:** `task/M0-02-safe-move`, HEAD `4ac3a387e97ee3643f01e5c150671ab0d6957aee`, temiz başlangıç; `main` `dc197f27f0642d9ac16ab6171639f0d5e5b03357` değişmedi.
 - **Platform kanıtı:** Kullanıcının açtığı Pixel 8 AVD, terminalden Android 15 / API 35 / QEMU olarak doğrulandı. Gerçek Android `SQLiteOpenHelper` instrumentation `13/13 PASS`: create/schema, round-trip, uniqueness, rollback, invalid transition, journal-failure dispatch gate, close/reopen, UNKNOWN recovery, terminal persistence, corruption fail-closed, unknown schema fail-closed ve undo persistence; ayrıca üretim DB adı test factory'sinde reddedildi.
 - **İzolasyon/güvenlik:** Yalnız app-private, benzersiz prefix'li test DB'leri; temizlik yalnız bu DB'lerde. `picadoosh_move_journal.db` açılmadı/değişmedi/silinmedi. MediaStore, ortak depolama, gerçek medya, telefon, ağ, izin veya mutasyon yok. GUI işlemi ajan tarafından yapılmadı.
 - **Regresyon:** JVM contracts `32/32`, storage `12/12`, app `5/5`, toplam `49/49 PASS`; dört modül build ve instrumentation APK `PASS`; lint `0 error/6 warning`; `git diff --check PASS`. İlk connected koşu eksik Gradle UTP önbelleği nedeniyle `FAIL`, izinli test-only indirme sonrası `PASS`.
 - **Değişiklik:** Test-only AndroidX runner `1.7.0` + ext JUnit `1.3.0`; test runner yapılandırması; 13 instrumentation testi. Üretim store'a yalnız `AutoCloseable`, prefix-gated internal test factory ve constraint sırasında fail-closed write-failure sınıflandırması eklendi; MediaStore/fiziksel taşıma yok.
 - **Kanıt sınırı:** Close/reopen platform kalıcılığıdır, gerçek process kill/power-loss değildir; gerçek process-death `NOT RUN`. 39 karar/P0 korundu; `AI-LANG-01` açık.
-- **Sonraki kapı:** M0-02C ayrı insan onayı için `READY`; bu görevde başlanmaz. Önce bu paket aynı görev dalında yerel commit edilir; push/PR/merge yok.
+- **Git/sonraki kapı:** Kod, test ve ilk kayıt paketi yerel `766a2f7` commit'inde; kapanış kaydı docs-only follow-up commit'inde tutulur. Push/PR/merge yok. M0-02C ayrı insan onayı için `READY`; bu görevde başlanmaz.
