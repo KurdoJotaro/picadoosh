@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaStoreVolumeSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreListResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveApprovalEvidence
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveCheckEvidence
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveEvidenceOutcome
@@ -109,9 +110,15 @@ class SQLiteMoveEvidenceMigrationInstrumentedTest {
     fun versionTwoRecordMigratesWithoutInventingOwnerEvidence() {
         createVersionOneDatabase(insertLegacyRecord = true)
         SQLiteMoveJournalStore.createForTest(context, databaseName, 2).use { versionTwoStore ->
-            assertTrue(
-                MoveJournalService(versionTwoStore).read(request.scope) is MoveJournalLookupResult.Found,
-            )
+            // Opening through the helper performs the v1 -> v2 schema step. The current v3
+            // reader deliberately cannot interpret that intermediate schema because its strong
+            // owner-evidence columns do not exist until v3.
+            assertEquals(JournalStoreListResult.Failure, versionTwoStore.readAll())
+        }
+        openRaw(readOnly = true).use { database ->
+            assertEquals(2, database.version)
+            assertTrue("approved_target_option_id" in database.itemColumns())
+            assertFalse("approved_owner_package" in database.itemColumns())
         }
 
         val record = (MoveJournalService(openStore()).read(request.scope) as MoveJournalLookupResult.Found).record

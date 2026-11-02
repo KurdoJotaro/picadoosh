@@ -411,3 +411,44 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Durum:** `PUSH PASS — READY_TO_PR — PR NOT CREATED`. GitHub API ile `KurdoJotaro/picadoosh` Private ve Actions disabled doğrulandı.
 - **Commit/push:** Release helper görünürlük düzeltmesi ve inceleme kaydı `51b41a7212ab9c781c19a44ce4aa4fd523ea9446` olarak yalnız `task/M0-02-safe-move` dalına normal push edildi. Final secret/path/media/model/build-output/diff taraması `PASS`; yalnız hash-kilitli iki küçük sentetik fixture beklenen binary dosyalardır.
 - **Sınır/sonraki kapı:** Bu kapanış kaydı docs-only commit ile aynı görev dalına senkronize edilir ve yerel/uzak HEAD eşliği doğrulanır. `main` değişmedi; PR/merge/force-push yapılmadı. PR oluşturma ve merge kullanıcıya aittir; gerçek process-death/power-loss ve Xiaomi/OEM kontrolleri `NOT RUN` kalır.
+
+## M0-03 şifreli metadata snapshot/restore devri — 2026-11-02 18:25 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-03-gallery-v1-20261102` / `M0-03-GALLERY-V1` / `M0-03 ACCEPTANCE PASS — GALLERY V1 IN PROGRESS`.
+- **Git/kapsam:** `task/M0-03-gallery-v1`, başlangıç `main=3402c86408edeca2dad2271db215371717573ea0`; `main` değişmedi. 39 karar/P0 ve açık `AI-LANG-01` korundu.
+- **Uygulama:** Versioned metadata zarfı, AES-256-GCM, PBKDF2-HMAC-SHA256/600000, ayrı salt/nonces ve parola-sarmalı rastgele veri anahtarı; atomic verified staging; fail-closed preview/restore; exact move-journal portable codec ve transactional SQLite restore; 3/7/4 retention seçicisi. Restore medya mutasyonu, retry veya hedef overwrite yapmaz.
+- **Kanıt:** Hedefli contracts/storage JVM testleri `PASS`; API 35 gerçek JCA+izole SQLite instrumentation dahil storage `24/24 PASS` ve yeni M0-03 `4/4 PASS`. Yanlış parola, tamper, truncation, format/şema, partial write, conflict, kimlik belirsizliği, undo dependency ve close/reopen kapsandı. Üretim DB ve MediaStore kullanılmadı.
+- **Sınır:** Gerçek process-death/power-loss ve uninstall/reinstall + SAF + yalnız parola kurtarma `NOT RUN`; bu nedenle cihaz-bağımsız son ürün garantisi verilmez. Yeni izin/ağ/telemetri/üçüncü taraf kripto/medya mutasyonu yok.
+- **Sonraki iş:** M0-03 kapısı geçti. Aynı dalda mevcut salt-okunur MediaStore altyapısıyla Galeri v1 ızgara/viewer/video/filter/state/memory-cancellation uygulaması ve final debug/release/lint/regresyon kapısı tamamlanacak; push/PR yok.
+
+## M0-03 + Galeri v1 son devri — 2026-11-02 18:35 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-03-gallery-v1-20261102` / `M0-03-GALLERY-V1` / `READY_FOR_USER_SMOKE — NO PUSH`.
+- **M0-03:** Yerel commit `03c8e68`; AES-256-GCM + PBKDF2-HMAC-SHA256/600000, versioned/authenticated zarf, verified atomic staging, fail-closed preview/restore, move-journal SQLite atomic restore ve 3/7/4 retention. JVM kabulü ve API35 izole storage `24/24 PASS`. Gerçek uninstall/reinstall+SAF, process-death ve power-loss `NOT RUN`.
+- **Galeri v1:** Bounded (500) salt-okunur adaptive grid, foto/video filter, tarih sırası, full-screen foto preview, content-URI `VideoView`, geri+scroll dönüşü, denied/partial/empty/error/stale states. Thumbnail I/O iki worker, iptal, generation gate ve bounded LRU ile yönetilir; permission/onResume eski catalog/viewer/cache'i temizler.
+- **Final otomasyon:** JVM `119/119 PASS`; debug/release APK ve app/storage androidTest APK build `PASS`; app lint `0 error/4 warning`, storage `0/1`. İki lifecycle lint kontrolü eski registry nedeniyle hâlâ skipped. Release yalnız üç görsel medya okuma izni + AndroidX private receiver izni taşır; Internet/geniş storage/fixture query/debug experiment yok.
+- **APK:** Debug `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `21FD5EFC7A41572086C18260C795F43255FA62D1C4943E8F1257F8D8E56A70CF`. Unsigned release `app/build/outputs/apk/release/app-release-unsigned.apk`, SHA-256 `BF2B48733F667D5B15C1F85B9ADDECA217A5E51743A905E27F0FF7B14AB064AF`.
+- **Güvenlik:** 39 karar/P0 korunur, `AI-LANG-01` açık. Yeni dependency/izin/ağ/telemetri/AI veya medya mutasyonu yok; M0-02 sentetik mutation sınırı genişletilmedi.
+- **Bekleyen kullanıcı kanıtı:** Pixel 8/API35'te yeni debug APK'yı kullanıcı Android Studio ile çalıştırıp yalnız sentetik fixture'larla grid, filtre/sort, foto viewer, video kontrolleri, geri+scroll ve kısmi/revoked izin sonrası stale-content temizliğini doğrular. Bu GUI smoke tamamlanana kadar bu davranışlar `NOT RUN (USER GUI)`; ajan PASS yazmaz.
+
+## Galeri v1 kullanıcı smoke ve safe-insets düzeltmesi — 2026-11-02 19:00 (+03:00)
+
+- **Kullanıcı kanıtı:** Pixel 8/API35'te Galeri açılışı, grid, foto/video viewer, filtre, tarih sırası ve medya erişimi `PASS (USER-VERIFIED)`. Ekrandaki `Geri` düğmesi `FAIL`; screenshot düğme/başlığın status bar ve cutout alanıyla çakıştığını gösterdi. Sistem geri hareketi `NOT VERIFIED`.
+- **Düzeltme:** Galeri/viewer etkileşimli içeriğine `WindowInsets.safeDrawing` uygulandı; Android 15 edge-to-edge altında üst düğme artık sistem dokunma alanının altına yerleşir. Yalnız `GalleryScreen.kt`; izin, katalog, thumbnail, video veya medya mutasyonu değişmedi.
+- **Otomasyon:** App unit `12/12 PASS`; debug/release build `PASS`; lint `0 error/4 warning`; diff check `PASS`. Debug SHA-256 `13798B1D25AA697C3FD5D21766B552A509CFF858C05CF48BC64BE561D9CC3DC7`.
+- **Bekleyen tek smoke:** Kullanıcı yeni APK'yı Run ile yükleyip foto/video viewer'da ekrandaki `Geri`ye basmalı; grid'e ve önceki scroll konumuna dönüş `USER RETEST NOT RUN`. Push/PR/main değişikliği yok.
+
+## M0-03 + Galeri v1 final inceleme devri — 2026-11-02 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-03-gallery-final-review-20261102` / `M0-03-GALLERY-V1-FINAL-REVIEW` / `BLOCKER NONE — READY_TO_PUSH — PR NOT CREATED`.
+- **Kullanıcı kanıtı:** Pixel 8/API35'te Galeri açılışı, medya erişimi, ızgara, filtreler, sıralama, foto/video görüntüleme ve düzeltilmiş ekrandaki geri düğmesi `PASS (USER-VERIFIED)`. Ajan GUI kullanmadı.
+- **İnceleme:** Şifreli zarf/anahtar sarmalama, atomic verified staging, fail-closed preview+onay, SQLite transaction restore, medya kimliği review kapısı, izin değişiminde katalog/viewer/thumbnail cache invalidasyonu ve release görünürlük sınırı korundu. Release'te debug fixture paneli/query, ağ veya geniş depolama izni yok; yeni medya mutasyonu yok.
+- **Final kanıt:** Unit testler `119/119 PASS` ve `--rerun-tasks` ile yeniden yürütüldü; debug/release ve app/storage androidTest APK build `PASS`; lint app `0/4`, storage `0/1`. İki lifecycle lint kontrolü registry uyumsuzluğu nedeniyle `SKIPPED/NOT RUN`. Diff/secret/path/build-output/büyük dosya taraması `PASS`.
+- **Açık release kapıları:** Uninstall/reinstall+SAF, gerçek process-death ve power-loss `NOT RUN`. Bunlar merge engeli değil; SAF üretim akışı açılmadan ve kurtarma dayanıklılığı iddia edilmeden önce zorunlu doğrulamalardır. Xiaomi/OEM ve kişisel medya kullanılmadı.
+- **Sonraki adım:** Private repo ve Actions-disabled durumu doğrulanırsa yalnız `task/M0-03-gallery-v1` dalı push edilir. PR/merge/main değişikliği kullanıcı onayına bağlıdır.
+
+## M0-03 + Galeri v1 görev dalı senkronizasyonu — 2026-11-02 (+03:00)
+
+- **Durum:** `PUSH PASS — READY_TO_PR — PR NOT CREATED`. GitHub API ile `KurdoJotaro/picadoosh` Private ve Actions disabled doğrulandı; `origin/main=3402c86408edeca2dad2271db215371717573ea0` korundu.
+- **Push kanıtı:** `5cc31dbfb77a82788cd16c758db8cb1c5e12ec22` yalnız `task/M0-03-gallery-v1` dalına normal push edildi ve ilk yerel/uzak HEAD eşleşti. Bu kapanış kaydı docs-only commit ile aynı dala senkronize edilir.
+- **Sonraki insan kapısı:** Kullanıcı GitHub'da PR incelemesi/oluşturması için ayrıca karar verir. Uninstall/reinstall+SAF, process-death ve power-loss üretim kurtarma kapıları `NOT RUN`; bu sonuçlar olmadan üretim kurtarma garantisi verilmez.
