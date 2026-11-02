@@ -9,6 +9,19 @@ import org.junit.Test
 
 class LocalAiSearchPresentationTest {
     @Test
+    fun defaultsToStrongestResultAndExpandsWithoutChangingSemanticRank() {
+        val ranked = (1L..25L).map { id ->
+            item(id = id, revision = 1, size = 100 + id, kind = MediaKind.IMAGE)
+        }
+
+        val strongest = LocalAiSearchPresentation.displayRankedImages(ranked, expanded = false)
+        val expanded = LocalAiSearchPresentation.displayRankedImages(ranked, expanded = true)
+
+        assertEquals(listOf(1L), strongest.map { it.mediaStoreId })
+        assertEquals((1L..20L).toList(), expanded.map { it.mediaStoreId })
+    }
+
+    @Test
     fun preservesSemanticRankAndRejectsStaleOrVideoHits() {
         val current = listOf(
             item(id = 1, revision = 2, size = 100, kind = MediaKind.IMAGE),

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -149,7 +150,13 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
                     Metrics enMetrics = Metrics.calculate(en);
                     Map<String, Metrics> categoryMetrics = byCategory(tr);
                     boolean gatePass = qualityGatePass(trMetrics, categoryMetrics);
-                    ModeResult modeResult = new ModeResult(mode, trMetrics, enMetrics, categoryMetrics, gatePass);
+                    ModeResult modeResult = new ModeResult(
+                            mode,
+                            trMetrics,
+                            enMetrics,
+                            categoryMetrics,
+                            ScoreDiagnostics.calculate(tr),
+                            gatePass);
                     modeResults.add(modeResult);
                     modesJson.put(mode.id, modeResult.toJson(
                             trQueryMillis.get(mode.id), enQueryMillis.get(mode.id)));
@@ -187,7 +194,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
 
     private static JSONObject baseReport() throws Exception {
         JSONObject output = new JSONObject();
-        output.put("schema", 2);
+        output.put("schema", 3);
         output.put("candidate", "EmbeddingGemma 2 text-vision 440M");
         output.put("model_revision", "e301f74d5551b0c2641bd5cb4652a76239d5c5f8");
         output.put("model_sha256", BenchmarkModelPolicy.MODEL_SHA256);
@@ -201,6 +208,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
         output.put("query_modes_tested", QUERY_MODES.size());
         output.put("english_control_semantics", "gold English phrasing; not an offline TR-to-EN translator result");
         output.put("prefix_source_conflict", "LiteRT-LM guide, model card, and raw multimodal example differ; all are measured");
+        output.put("score_threshold_semantics", "synthetic corpus calibration only; not a real-photo quality guarantee");
         output.put("device_manufacturer", Build.MANUFACTURER);
         output.put("device_model", Build.MODEL);
         output.put("sdk_int", Build.VERSION.SDK_INT);
@@ -252,7 +260,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
         assertTrue("Embedding was not L2 normalized: " + norm, Math.abs(norm - 1.0) <= 0.002);
     }
 
-    private static List<String> rank(float[] query, Map<String, float[]> scenes) {
+    private static List<Scored> rank(float[] query, Map<String, float[]> scenes) {
         List<Scored> scored = new ArrayList<>();
         for (Map.Entry<String, float[]> entry : scenes.entrySet()) {
             double score = 0;
@@ -262,9 +270,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
         }
         scored.sort(Comparator.comparingDouble((Scored value) -> value.score).reversed()
                 .thenComparing(value -> value.id));
-        List<String> result = new ArrayList<>();
-        for (Scored item : scored) result.add(item.id);
-        return result;
+        return scored;
     }
 
     private static Map<String, Metrics> byCategory(List<Judgement> judgements) {
@@ -347,7 +353,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
     private record Scene(String id, String category) {}
     private record Query(String id, String category, String tr, String en, Set<String> relevant) {}
     private record Scored(String id, double score) {}
-    private record Judgement(Query query, List<String> ranked) {}
+    private record Judgement(Query query, List<Scored> ranked) {}
     private record QueryMode(String id, String prefix) {
         String apply(String text) {
             String trimmed = text.trim();
@@ -360,6 +366,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
             Metrics turkish,
             Metrics english,
             Map<String, Metrics> categories,
+            ScoreDiagnostics turkishScores,
             boolean gatePass) {
         JSONObject toJson(List<Long> turkishLatency, List<Long> englishLatency) throws Exception {
             JSONObject value = new JSONObject();
@@ -373,6 +380,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
             value.put("turkish_by_category", categoryJson);
             value.put("turkish_query_latency_ms", latencyJson(turkishLatency));
             value.put("english_query_latency_ms", latencyJson(englishLatency));
+            value.put("turkish_score_diagnostics", turkishScores.toJson());
             value.put("quality_gate_pass", gatePass);
             return value;
         }
@@ -412,23 +420,271 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
 
         private static double recall(Judgement row, int k) {
             int found = 0;
-            for (String id : row.ranked.subList(0, Math.min(k, row.ranked.size()))) if (row.query.relevant.contains(id)) found++;
+            for (Scored item : row.ranked.subList(0, Math.min(k, row.ranked.size()))) {
+                if (row.query.relevant.contains(item.id)) found++;
+            }
             return found / (double) row.query.relevant.size();
         }
 
         private static int firstRelevant(Judgement row) {
-            for (int i = 0; i < row.ranked.size(); i++) if (row.query.relevant.contains(row.ranked.get(i))) return i;
+            for (int i = 0; i < row.ranked.size(); i++) {
+                if (row.query.relevant.contains(row.ranked.get(i).id)) return i;
+            }
             return -1;
         }
 
         private static double ndcg(Judgement row, int k) {
             double actual = 0;
-            for (int i = 0; i < Math.min(k, row.ranked.size()); i++) if (row.query.relevant.contains(row.ranked.get(i))) actual += 1.0 / log2(i + 2);
+            for (int i = 0; i < Math.min(k, row.ranked.size()); i++) {
+                if (row.query.relevant.contains(row.ranked.get(i).id)) actual += 1.0 / log2(i + 2);
+            }
             double ideal = 0;
             for (int i = 0; i < Math.min(k, row.query.relevant.size()); i++) ideal += 1.0 / log2(i + 2);
             return ideal == 0 ? 0 : actual / ideal;
         }
 
         private static double log2(double value) { return Math.log(value) / Math.log(2); }
+    }
+
+    private static final class ScoreDiagnostics {
+        final ScoreDistribution relevant;
+        final ScoreDistribution irrelevant;
+        final double threshold;
+        final double precision;
+        final double recall;
+        final double f1;
+        final double meanResultsPerQuery;
+        final int maxResultsPerQuery;
+        final int zeroResultQueries;
+        final List<RelativePolicy> relativePolicies;
+
+        ScoreDiagnostics(
+                ScoreDistribution relevant,
+                ScoreDistribution irrelevant,
+                double threshold,
+                double precision,
+                double recall,
+                double f1,
+                double meanResultsPerQuery,
+                int maxResultsPerQuery,
+                int zeroResultQueries,
+                List<RelativePolicy> relativePolicies) {
+            this.relevant = relevant;
+            this.irrelevant = irrelevant;
+            this.threshold = threshold;
+            this.precision = precision;
+            this.recall = recall;
+            this.f1 = f1;
+            this.meanResultsPerQuery = meanResultsPerQuery;
+            this.maxResultsPerQuery = maxResultsPerQuery;
+            this.zeroResultQueries = zeroResultQueries;
+            this.relativePolicies = relativePolicies;
+        }
+
+        static ScoreDiagnostics calculate(List<Judgement> rows) {
+            List<Double> positive = new ArrayList<>();
+            List<Double> negative = new ArrayList<>();
+            List<Double> candidates = new ArrayList<>();
+            for (Judgement row : rows) {
+                for (Scored item : row.ranked) {
+                    candidates.add(item.score);
+                    if (row.query.relevant.contains(item.id)) positive.add(item.score);
+                    else negative.add(item.score);
+                }
+            }
+            if (positive.isEmpty() || negative.isEmpty()) {
+                throw new IllegalArgumentException("Score diagnostics require both labels");
+            }
+            candidates.sort(Comparator.reverseOrder());
+            double bestThreshold = Double.POSITIVE_INFINITY;
+            double bestPrecision = 0;
+            double bestRecall = 0;
+            double bestF1 = -1;
+            Double previous = null;
+            for (double candidate : candidates) {
+                if (previous != null && Double.compare(previous, candidate) == 0) continue;
+                previous = candidate;
+                int truePositive = countAtLeast(positive, candidate);
+                int falsePositive = countAtLeast(negative, candidate);
+                double precision = truePositive / (double) (truePositive + falsePositive);
+                double recall = truePositive / (double) positive.size();
+                double f1 = precision + recall == 0 ? 0 : 2 * precision * recall / (precision + recall);
+                if (f1 > bestF1 ||
+                        (Double.compare(f1, bestF1) == 0 && precision > bestPrecision) ||
+                        (Double.compare(f1, bestF1) == 0 && Double.compare(precision, bestPrecision) == 0 &&
+                                candidate > bestThreshold)) {
+                    bestThreshold = candidate;
+                    bestPrecision = precision;
+                    bestRecall = recall;
+                    bestF1 = f1;
+                }
+            }
+            int totalResults = 0;
+            int maxResults = 0;
+            int zeroResults = 0;
+            for (Judgement row : rows) {
+                int count = 0;
+                for (Scored item : row.ranked) if (item.score >= bestThreshold) count++;
+                totalResults += count;
+                maxResults = Math.max(maxResults, count);
+                if (count == 0) zeroResults++;
+            }
+            List<RelativePolicy> relativePolicies = new ArrayList<>();
+            for (double delta : new double[] {0.0, 0.01, 0.02, 0.03, 0.05, 0.08, 0.10}) {
+                relativePolicies.add(RelativePolicy.calculate(rows, delta, 10));
+            }
+            return new ScoreDiagnostics(
+                    ScoreDistribution.of(positive),
+                    ScoreDistribution.of(negative),
+                    bestThreshold,
+                    bestPrecision,
+                    bestRecall,
+                    bestF1,
+                    totalResults / (double) rows.size(),
+                    maxResults,
+                    zeroResults,
+                    relativePolicies);
+        }
+
+        JSONObject toJson() throws Exception {
+            JSONObject value = new JSONObject();
+            value.put("relevant", relevant.toJson());
+            value.put("irrelevant", irrelevant.toJson());
+            value.put("f1_optimized_threshold", threshold);
+            value.put("precision_at_threshold", precision);
+            value.put("recall_at_threshold", recall);
+            value.put("f1_at_threshold", f1);
+            value.put("mean_results_per_query", meanResultsPerQuery);
+            value.put("max_results_per_query", maxResultsPerQuery);
+            value.put("zero_result_queries", zeroResultQueries);
+            JSONArray policies = new JSONArray();
+            for (RelativePolicy policy : relativePolicies) policies.put(policy.toJson());
+            value.put("top_relative_policies", policies);
+            value.put("warning", "same synthetic corpus calibration; independent real-photo validation NOT RUN");
+            return value;
+        }
+
+        private static int countAtLeast(List<Double> values, double threshold) {
+            int count = 0;
+            for (double value : values) if (value >= threshold) count++;
+            return count;
+        }
+    }
+
+    private static final class RelativePolicy {
+        final double deltaFromTop;
+        final int cap;
+        final double precision;
+        final double recall;
+        final double f1;
+        final double meanResultsPerQuery;
+        final int maxResultsPerQuery;
+
+        RelativePolicy(
+                double deltaFromTop,
+                int cap,
+                double precision,
+                double recall,
+                double f1,
+                double meanResultsPerQuery,
+                int maxResultsPerQuery) {
+            this.deltaFromTop = deltaFromTop;
+            this.cap = cap;
+            this.precision = precision;
+            this.recall = recall;
+            this.f1 = f1;
+            this.meanResultsPerQuery = meanResultsPerQuery;
+            this.maxResultsPerQuery = maxResultsPerQuery;
+        }
+
+        static RelativePolicy calculate(List<Judgement> rows, double deltaFromTop, int cap) {
+            int truePositive = 0;
+            int falsePositive = 0;
+            int totalRelevant = 0;
+            int totalResults = 0;
+            int maxResults = 0;
+            for (Judgement row : rows) {
+                totalRelevant += row.query.relevant.size();
+                double threshold = row.ranked.get(0).score - deltaFromTop;
+                int count = 0;
+                for (Scored item : row.ranked) {
+                    if (count >= cap || item.score < threshold) break;
+                    count++;
+                    if (row.query.relevant.contains(item.id)) truePositive++;
+                    else falsePositive++;
+                }
+                totalResults += count;
+                maxResults = Math.max(maxResults, count);
+            }
+            double precision = truePositive / (double) (truePositive + falsePositive);
+            double recall = truePositive / (double) totalRelevant;
+            double f1 = precision + recall == 0 ? 0 : 2 * precision * recall / (precision + recall);
+            return new RelativePolicy(
+                    deltaFromTop,
+                    cap,
+                    precision,
+                    recall,
+                    f1,
+                    totalResults / (double) rows.size(),
+                    maxResults);
+        }
+
+        JSONObject toJson() throws Exception {
+            JSONObject value = new JSONObject();
+            value.put("delta_from_top", deltaFromTop);
+            value.put("cap", cap);
+            value.put("precision", precision);
+            value.put("recall", recall);
+            value.put("f1", f1);
+            value.put("mean_results_per_query", meanResultsPerQuery);
+            value.put("max_results_per_query", maxResultsPerQuery);
+            return value;
+        }
+    }
+
+    private static final class ScoreDistribution {
+        final int count;
+        final double min;
+        final double p05;
+        final double median;
+        final double p95;
+        final double max;
+
+        ScoreDistribution(int count, double min, double p05, double median, double p95, double max) {
+            this.count = count;
+            this.min = min;
+            this.p05 = p05;
+            this.median = median;
+            this.p95 = p95;
+            this.max = max;
+        }
+
+        static ScoreDistribution of(List<Double> values) {
+            List<Double> sorted = new ArrayList<>(values);
+            Collections.sort(sorted);
+            return new ScoreDistribution(
+                    sorted.size(),
+                    sorted.get(0),
+                    percentileDouble(sorted, 0.05),
+                    percentileDouble(sorted, 0.50),
+                    percentileDouble(sorted, 0.95),
+                    sorted.get(sorted.size() - 1));
+        }
+
+        JSONObject toJson() throws Exception {
+            JSONObject value = new JSONObject();
+            value.put("count", count);
+            value.put("min", min);
+            value.put("p05", p05);
+            value.put("median", median);
+            value.put("p95", p95);
+            value.put("max", max);
+            return value;
+        }
+
+        private static double percentileDouble(List<Double> sorted, double fraction) {
+            int index = Math.min(sorted.size() - 1, Math.max(0, (int) Math.ceil(sorted.size() * fraction) - 1));
+            return sorted.get(index);
+        }
     }
 }

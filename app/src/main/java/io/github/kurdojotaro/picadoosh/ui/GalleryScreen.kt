@@ -66,6 +66,7 @@ import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.GallerySort
 import io.github.kurdojotaro.picadoosh.LocalAiFailure
 import io.github.kurdojotaro.picadoosh.LocalAiModelStatus
+import io.github.kurdojotaro.picadoosh.LocalAiSearchPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
@@ -195,6 +196,7 @@ private fun GalleryCatalog(
     var showDebugTools by rememberSaveable { mutableStateOf(false) }
     var showLocalAi by rememberSaveable { mutableStateOf(false) }
     var localAiQuery by rememberSaveable { mutableStateOf("") }
+    var showMoreLocalAiResults by remember(localAiState.resultItems) { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -265,6 +267,11 @@ private fun GalleryCatalog(
                     onResumeIndex = onResumeLocalAiIndex,
                     onCancel = onCancelLocalAiWork,
                     onClearResults = onClearLocalAiResults,
+                    resultCount = localAiState.resultItems?.size ?: 0,
+                    resultsExpanded = showMoreLocalAiResults,
+                    onToggleResultExpansion = {
+                        showMoreLocalAiResults = !showMoreLocalAiResults
+                    },
                     onSearch = { onLocalAiSearch(localAiQuery) },
                 )
             }
@@ -302,7 +309,12 @@ private fun GalleryCatalog(
                 catalogLimit = catalogLimit,
                 onSelectItem = onSelectItem,
                 gridState = gridState,
-                resultItemsOverride = localAiState.resultItems,
+                resultItemsOverride = localAiState.resultItems?.let { ranked ->
+                    LocalAiSearchPresentation.displayRankedImages(
+                        rankedImages = ranked,
+                        expanded = showMoreLocalAiResults,
+                    )
+                },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -321,6 +333,9 @@ private fun LocalAiSearchControls(
     onResumeIndex: () -> Unit,
     onCancel: () -> Unit,
     onClearResults: () -> Unit,
+    resultCount: Int,
+    resultsExpanded: Boolean,
+    onToggleResultExpansion: () -> Unit,
     onSearch: () -> Unit,
 ) {
     Column(
@@ -406,6 +421,21 @@ private fun LocalAiSearchControls(
             Text(stringResource(R.string.local_ai_search))
         }
         if (state.resultItems != null) {
+            if (resultCount > 1) {
+                TextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.busy,
+                    onClick = onToggleResultExpansion,
+                ) {
+                    Text(
+                        if (resultsExpanded) {
+                            stringResource(R.string.local_ai_show_best_only)
+                        } else {
+                            stringResource(R.string.local_ai_show_more, resultCount - 1)
+                        },
+                    )
+                }
+            }
             TextButton(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.busy,

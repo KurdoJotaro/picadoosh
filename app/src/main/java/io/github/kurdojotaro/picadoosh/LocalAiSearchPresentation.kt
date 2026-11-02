@@ -5,6 +5,15 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.feature.ai.SearchHit
 
 object LocalAiSearchPresentation {
+    fun displayRankedImages(
+        rankedImages: List<MediaCatalogItem>,
+        expanded: Boolean,
+    ): List<MediaCatalogItem> = if (expanded) {
+        rankedImages.take(MAX_EXPANDED_RESULTS)
+    } else {
+        rankedImages.take(STRONGEST_RESULT_COUNT)
+    }
+
     fun resolveCurrentImages(
         hits: List<SearchHit>,
         currentCatalog: List<MediaCatalogItem>,
@@ -22,4 +31,7 @@ object LocalAiSearchPresentation {
             }
         }
     }
+
+    private const val STRONGEST_RESULT_COUNT = 1
+    private const val MAX_EXPANDED_RESULTS = 20
 }
