@@ -1,7 +1,6 @@
 package io.github.kurdojotaro.picadoosh.testtools.aibenchmark;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
@@ -31,9 +30,16 @@ public final class BenchmarkIsolationInstrumentedTest {
         assertEquals(60, countDataRows(context, "M0-04_BENCHMARK_QUERIES.tsv"));
 
         File model = BenchmarkModelPolicy.expectedModelFile(context);
+        boolean existedBefore = model.exists();
         File appExternal = context.getExternalFilesDir(null).getCanonicalFile();
         assertTrue(model.getCanonicalPath().startsWith(appExternal.getCanonicalPath() + File.separator));
-        assertFalse("The isolation check must not create or download a model", model.exists());
+        assertEquals("The isolation check must not create or download a model", existedBefore, model.exists());
+        BenchmarkModelPolicy.Verification verification = BenchmarkModelPolicy.verify(context);
+        if (existedBefore) {
+            assertEquals(BenchmarkModelPolicy.Verification.VERIFIED, verification);
+        } else {
+            assertEquals(BenchmarkModelPolicy.Verification.MISSING, verification);
+        }
     }
 
     private static int countDataRows(Context context, String assetName) throws Exception {

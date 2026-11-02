@@ -36,7 +36,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import io.github.kurdojotaro.picadoosh.GalleryFilter
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.GallerySort
+import io.github.kurdojotaro.picadoosh.LocalAiFailure
+import io.github.kurdojotaro.picadoosh.LocalAiModelStatus
+import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
+import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.MoveExperimentUiState
 import io.github.kurdojotaro.picadoosh.R
@@ -86,6 +92,14 @@ fun GalleryScreen(
     onRefreshCatalog: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
+    localAiState: LocalAiSearchUiState = LocalAiSearchUiState(),
+    onVerifyLocalAiModel: () -> Unit = {},
+    onStartLocalAiIndex: () -> Unit = {},
+    onPauseLocalAiIndex: () -> Unit = {},
+    onResumeLocalAiIndex: () -> Unit = {},
+    onCancelLocalAiWork: () -> Unit = {},
+    onClearLocalAiResults: () -> Unit = {},
+    onLocalAiSearch: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     catalogLimit: Int = 500,
     showSyntheticMoveExperiment: Boolean = false,
@@ -125,6 +139,14 @@ fun GalleryScreen(
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
                     onSelectItem = onSelectItem,
+                    localAiState = localAiState,
+                    onVerifyLocalAiModel = onVerifyLocalAiModel,
+                    onStartLocalAiIndex = onStartLocalAiIndex,
+                    onPauseLocalAiIndex = onPauseLocalAiIndex,
+                    onResumeLocalAiIndex = onResumeLocalAiIndex,
+                    onCancelLocalAiWork = onCancelLocalAiWork,
+                    onClearLocalAiResults = onClearLocalAiResults,
+                    onLocalAiSearch = onLocalAiSearch,
                     gridState = gridState,
                     showSyntheticMoveExperiment = showSyntheticMoveExperiment,
                     moveExperiment = moveExperiment,
@@ -151,6 +173,14 @@ private fun GalleryCatalog(
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
+    localAiState: LocalAiSearchUiState,
+    onVerifyLocalAiModel: () -> Unit,
+    onStartLocalAiIndex: () -> Unit,
+    onPauseLocalAiIndex: () -> Unit,
+    onResumeLocalAiIndex: () -> Unit,
+    onCancelLocalAiWork: () -> Unit,
+    onClearLocalAiResults: () -> Unit,
+    onLocalAiSearch: (String) -> Unit,
     gridState: LazyGridState,
     showSyntheticMoveExperiment: Boolean,
     moveExperiment: MoveExperimentUiState,
@@ -163,6 +193,8 @@ private fun GalleryCatalog(
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var showDebugTools by rememberSaveable { mutableStateOf(false) }
+    var showLocalAi by rememberSaveable { mutableStateOf(false) }
+    var localAiQuery by rememberSaveable { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -216,6 +248,26 @@ private fun GalleryCatalog(
                     onClick = onRefreshCatalog,
                 ) { Text(stringResource(R.string.media_catalog_refresh)) }
             }
+            TextButton(onClick = { showLocalAi = !showLocalAi }) {
+                Text(stringResource(R.string.local_ai_toggle))
+            }
+            if (showLocalAi) {
+                LocalAiSearchControls(
+                    state = localAiState,
+                    query = localAiQuery,
+                    canIndex = (catalogResult as? MediaCatalogResult.Available)
+                        ?.items
+                        ?.any { item -> item.kind == MediaKind.IMAGE } == true,
+                    onQueryChange = { localAiQuery = it },
+                    onVerifyModel = onVerifyLocalAiModel,
+                    onStartIndex = onStartLocalAiIndex,
+                    onPauseIndex = onPauseLocalAiIndex,
+                    onResumeIndex = onResumeLocalAiIndex,
+                    onCancel = onCancelLocalAiWork,
+                    onClearResults = onClearLocalAiResults,
+                    onSearch = { onLocalAiSearch(localAiQuery) },
+                )
+            }
             if (showSyntheticMoveExperiment) {
                 TextButton(onClick = { showDebugTools = !showDebugTools }) {
                     Text(stringResource(R.string.synthetic_tools_toggle))
@@ -250,9 +302,154 @@ private fun GalleryCatalog(
                 catalogLimit = catalogLimit,
                 onSelectItem = onSelectItem,
                 gridState = gridState,
+                resultItemsOverride = localAiState.resultItems,
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+@Composable
+private fun LocalAiSearchControls(
+    state: LocalAiSearchUiState,
+    query: String,
+    canIndex: Boolean,
+    onQueryChange: (String) -> Unit,
+    onVerifyModel: () -> Unit,
+    onStartIndex: () -> Unit,
+    onPauseIndex: () -> Unit,
+    onResumeIndex: () -> Unit,
+    onCancel: () -> Unit,
+    onClearResults: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.local_ai_explanation),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(state.localAiStatusText(), style = MaterialTheme.typography.bodySmall)
+        if (state.total > 0) {
+            LinearProgressIndicator(
+                progress = { state.completed.toFloat() / state.total.toFloat() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                stringResource(R.string.local_ai_progress, state.completed, state.total),
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                modifier = Modifier.weight(1f),
+                enabled = !state.busy,
+                onClick = onVerifyModel,
+            ) { Text(stringResource(R.string.local_ai_verify_model)) }
+            Button(
+                modifier = Modifier.weight(1f),
+                enabled = canIndex && state.modelStatus == LocalAiModelStatus.READY && !state.busy,
+                onClick = onStartIndex,
+            ) { Text(stringResource(R.string.local_ai_start_index)) }
+        }
+        if (state.taskStatus == LocalAiTaskStatus.INDEXING ||
+            state.taskStatus == LocalAiTaskStatus.PAUSED
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    modifier = Modifier.weight(1f),
+                    onClick = if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
+                        onResumeIndex
+                    } else {
+                        onPauseIndex
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
+                                R.string.local_ai_resume
+                            } else {
+                                R.string.local_ai_pause
+                            },
+                        ),
+                    )
+                }
+                Button(modifier = Modifier.weight(1f), onClick = onCancel) {
+                    Text(stringResource(R.string.local_ai_cancel))
+                }
+            }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            singleLine = true,
+            label = { Text(stringResource(R.string.local_ai_query_label)) },
+        )
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = query.isNotBlank() &&
+                state.indexedCount > 0 &&
+                state.modelStatus == LocalAiModelStatus.READY &&
+                !state.busy,
+            onClick = onSearch,
+        ) {
+            Text(stringResource(R.string.local_ai_search))
+        }
+        if (state.resultItems != null) {
+            TextButton(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.busy,
+                onClick = onClearResults,
+            ) {
+                Text(stringResource(R.string.local_ai_clear_results))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalAiSearchUiState.localAiStatusText(): String {
+    failure?.let { failure ->
+        return stringResource(
+            when (failure) {
+                LocalAiFailure.MODEL_UNAVAILABLE -> R.string.local_ai_failure_model
+                LocalAiFailure.PERMISSION_CHANGED -> R.string.local_ai_failure_permission
+                LocalAiFailure.MEDIA_UNAVAILABLE -> R.string.local_ai_failure_media
+                LocalAiFailure.MEDIA_TOO_LARGE -> R.string.local_ai_failure_large
+                LocalAiFailure.INDEX_UNAVAILABLE -> R.string.local_ai_failure_index
+                LocalAiFailure.RUNTIME_ERROR -> R.string.local_ai_failure_runtime
+            },
+        )
+    }
+    return when (taskStatus) {
+        LocalAiTaskStatus.INDEXING -> stringResource(R.string.local_ai_status_indexing)
+        LocalAiTaskStatus.PAUSED -> stringResource(R.string.local_ai_status_paused)
+        LocalAiTaskStatus.SEARCHING -> stringResource(R.string.local_ai_status_searching)
+        LocalAiTaskStatus.CANCELLED -> stringResource(R.string.local_ai_status_cancelled)
+        LocalAiTaskStatus.COMPLETED -> stringResource(
+            R.string.local_ai_status_ready,
+            indexedCount,
+        )
+        LocalAiTaskStatus.FAILED -> stringResource(R.string.local_ai_failure_runtime)
+        LocalAiTaskStatus.IDLE -> stringResource(
+            when (modelStatus) {
+                LocalAiModelStatus.UNCHECKED -> R.string.local_ai_model_unchecked
+                LocalAiModelStatus.VERIFYING -> R.string.local_ai_model_verifying
+                LocalAiModelStatus.MISSING -> R.string.local_ai_model_missing
+                LocalAiModelStatus.READY -> R.string.local_ai_model_ready
+                LocalAiModelStatus.INVALID -> R.string.local_ai_model_invalid
+            },
+        )
     }
 }
 
@@ -264,6 +461,7 @@ private fun GalleryResultContent(
     catalogLimit: Int,
     onSelectItem: (MediaCatalogItem) -> Unit,
     gridState: LazyGridState,
+    resultItemsOverride: List<MediaCatalogItem>?,
     modifier: Modifier = Modifier,
 ) {
     if (loading) {
@@ -300,15 +498,27 @@ private fun GalleryResultContent(
             )
         }
         is MediaCatalogResult.Available -> {
-            if (result.items.isEmpty()) {
-                CenteredState(modifier) { Text(stringResource(R.string.media_catalog_empty)) }
+            val displayItems = resultItemsOverride ?: result.items
+            if (displayItems.isEmpty()) {
+                CenteredState(modifier) {
+                    Text(
+                        stringResource(
+                            if (resultItemsOverride == null) {
+                                R.string.media_catalog_empty
+                            } else {
+                                R.string.local_ai_no_results
+                            },
+                        ),
+                    )
+                }
             } else {
                 MediaGrid(
-                    items = result.items,
+                    items = displayItems,
                     thumbnailLoader = thumbnailLoader,
                     catalogLimit = catalogLimit,
                     onSelectItem = onSelectItem,
                     gridState = gridState,
+                    semanticMode = resultItemsOverride != null,
                     modifier = modifier,
                 )
             }
@@ -323,37 +533,40 @@ private fun MediaGrid(
     catalogLimit: Int,
     onSelectItem: (MediaCatalogItem) -> Unit,
     gridState: LazyGridState,
+    semanticMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var filterName by rememberSaveable { mutableStateOf(GalleryFilter.ALL.name) }
     var sortName by rememberSaveable { mutableStateOf(GallerySort.NEWEST_FIRST.name) }
     val filter = GalleryFilter.valueOf(filterName)
     val sort = GallerySort.valueOf(sortName)
-    val visibleItems = remember(items, filter, sort) {
-        GalleryPresentation.visibleItems(items, filter, sort)
+    val visibleItems = remember(items, filter, sort, semanticMode) {
+        if (semanticMode) items else GalleryPresentation.visibleItems(items, filter, sort)
     }
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GalleryFilter.entries.forEach { option ->
-                FilterChip(
-                    modifier = Modifier.weight(1f),
-                    selected = filter == option,
-                    onClick = { filterName = option.name },
-                    label = {
-                        Text(
-                            when (option) {
-                                GalleryFilter.ALL -> stringResource(R.string.gallery_filter_all)
-                                GalleryFilter.IMAGES -> stringResource(R.string.gallery_filter_images)
-                                GalleryFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
-                            },
-                        )
-                    },
-                )
+        if (!semanticMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GalleryFilter.entries.forEach { option ->
+                    FilterChip(
+                        modifier = Modifier.weight(1f),
+                        selected = filter == option,
+                        onClick = { filterName = option.name },
+                        label = {
+                            Text(
+                                when (option) {
+                                    GalleryFilter.ALL -> stringResource(R.string.gallery_filter_all)
+                                    GalleryFilter.IMAGES -> stringResource(R.string.gallery_filter_images)
+                                    GalleryFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
+                                },
+                            )
+                        },
+                    )
+                }
             }
         }
         Row(
@@ -364,25 +577,31 @@ private fun MediaGrid(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                stringResource(R.string.media_catalog_count, visibleItems.size, catalogLimit),
+                if (semanticMode) {
+                    stringResource(R.string.local_ai_result_count, visibleItems.size)
+                } else {
+                    stringResource(R.string.media_catalog_count, visibleItems.size, catalogLimit)
+                },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton(
-                onClick = {
-                    sortName = if (sort == GallerySort.NEWEST_FIRST) {
-                        GallerySort.OLDEST_FIRST.name
-                    } else {
-                        GallerySort.NEWEST_FIRST.name
-                    }
-                },
-            ) {
-                Text(
-                    if (sort == GallerySort.NEWEST_FIRST) {
-                        stringResource(R.string.gallery_sort_newest)
-                    } else {
-                        stringResource(R.string.gallery_sort_oldest)
+            if (!semanticMode) {
+                TextButton(
+                    onClick = {
+                        sortName = if (sort == GallerySort.NEWEST_FIRST) {
+                            GallerySort.OLDEST_FIRST.name
+                        } else {
+                            GallerySort.NEWEST_FIRST.name
+                        }
                     },
-                )
+                ) {
+                    Text(
+                        if (sort == GallerySort.NEWEST_FIRST) {
+                            stringResource(R.string.gallery_sort_newest)
+                        } else {
+                            stringResource(R.string.gallery_sort_oldest)
+                        },
+                    )
+                }
             }
         }
         if (visibleItems.isEmpty()) {

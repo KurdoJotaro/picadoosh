@@ -54,6 +54,15 @@ class LocalVectorIndex(private val store: VectorIndexStore) {
             .forEach(store::remove)
     }
 
+    fun pendingIdentities(candidates: List<MediaIndexIdentity>): List<MediaIndexIdentity> {
+        val existingByStableKey = store.loadAll()
+            .onEach(::validate)
+            .associateBy { entry -> entry.identity.stableKey }
+        return candidates.filter { candidate ->
+            existingByStableKey[candidate.stableKey]?.identity != candidate
+        }
+    }
+
     fun search(query: EmbeddingVector, limit: Int): List<SearchHit> {
         require(query.dimension == store.dimension) { "Query dimension does not match the index" }
         require(limit in 1..MAX_SEARCH_LIMIT) { "Search limit is outside the accepted range" }

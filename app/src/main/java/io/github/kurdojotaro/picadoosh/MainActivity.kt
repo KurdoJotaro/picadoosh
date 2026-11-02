@@ -31,6 +31,17 @@ class MainActivity : ComponentActivity() {
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(contentResolver) }
     private val thumbnailLoaderDelegate = lazy { MediaThumbnailLoader(contentResolver) }
     private val thumbnailLoader by thumbnailLoaderDelegate
+    private val localAiControllerDelegate = lazy {
+        LocalAiSearchController(
+            context = this,
+            contentResolver = contentResolver,
+            permissionProvider = permissionReader::readCurrent,
+            readabilityProvider = mediaCatalog::checkReadability,
+            postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
+            publishState = { localAiState = it },
+        )
+    }
+    private val localAiController by localAiControllerDelegate
     private val moveControllerDelegate: Lazy<SyntheticMoveExperimentController> = lazy {
         SyntheticMoveExperimentController(
             context = this,
@@ -54,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private var catalogLoading by mutableStateOf(false)
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var moveExperiment by mutableStateOf(MoveExperimentUiState())
+    private var localAiState by mutableStateOf(LocalAiSearchUiState())
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -91,6 +103,18 @@ class MainActivity : ComponentActivity() {
                         onRefreshCatalog = ::refreshCatalog,
                         onSelectItem = { selectedMedia = it },
                         onCloseViewer = { selectedMedia = null },
+                        localAiState = localAiState,
+                        onVerifyLocalAiModel = { localAiController.verifyModelByUser() },
+                        onStartLocalAiIndex = {
+                            localAiController.startIndexingByUser(currentCatalogItems())
+                        },
+                        onPauseLocalAiIndex = { localAiController.pauseByUser() },
+                        onResumeLocalAiIndex = { localAiController.resumeByUser() },
+                        onCancelLocalAiWork = { localAiController.cancelByUser() },
+                        onClearLocalAiResults = { localAiController.clearSearchResultsByUser() },
+                        onLocalAiSearch = { query ->
+                            localAiController.searchByUser(query, currentCatalogItems())
+                        },
                         showSyntheticMoveExperiment = isDebuggableBuild,
                         moveExperiment = moveExperiment,
                         onDiscoverFixtureImage = {
@@ -120,6 +144,7 @@ class MainActivity : ComponentActivity() {
         backgroundExecutor.shutdownNow()
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.close()
         if (moveControllerDelegate.isInitialized()) moveController.close()
+        if (localAiControllerDelegate.isInitialized()) localAiController.close()
         super.onDestroy()
     }
 
@@ -139,6 +164,7 @@ class MainActivity : ComponentActivity() {
         catalogLoading = false
         selectedMedia = null
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.invalidate()
+        if (localAiControllerDelegate.isInitialized()) localAiController.invalidateCatalog()
         if (catalogResult is MediaCatalogResult.Available) {
             catalogResult = MediaCatalogResult.RefreshRequired
         }
@@ -187,6 +213,9 @@ class MainActivity : ComponentActivity() {
 
     private val isDebuggableBuild: Boolean
         get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private fun currentCatalogItems(): List<MediaCatalogItem> =
+        (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty()
 
     private companion object {
         const val CATALOG_LIMIT = 500

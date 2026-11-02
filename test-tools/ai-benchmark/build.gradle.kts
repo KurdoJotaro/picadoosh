@@ -35,11 +35,16 @@ android {
 }
 
 dependencies {
-    implementation(project(":feature:ai"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    // Pinned official runtime used only by this isolated testOnly target APK.
+    // JNI must live in the instrumented target's nativeLibraryDir, not only in the test APK.
+    implementation(libs.litertlm.android)
 }
 
-tasks.matching { task -> task.name.contains("Debug") }.configureEach {
+tasks.matching { task ->
+    (task.name.startsWith("merge") && task.name.endsWith("Assets")) ||
+        task.name.contains("lint", ignoreCase = true)
+}.configureEach {
     dependsOn(prepareM004BenchmarkAssets)
 }
