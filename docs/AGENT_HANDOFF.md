@@ -437,3 +437,12 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Düzeltme:** Galeri/viewer etkileşimli içeriğine `WindowInsets.safeDrawing` uygulandı; Android 15 edge-to-edge altında üst düğme artık sistem dokunma alanının altına yerleşir. Yalnız `GalleryScreen.kt`; izin, katalog, thumbnail, video veya medya mutasyonu değişmedi.
 - **Otomasyon:** App unit `12/12 PASS`; debug/release build `PASS`; lint `0 error/4 warning`; diff check `PASS`. Debug SHA-256 `13798B1D25AA697C3FD5D21766B552A509CFF858C05CF48BC64BE561D9CC3DC7`.
 - **Bekleyen tek smoke:** Kullanıcı yeni APK'yı Run ile yükleyip foto/video viewer'da ekrandaki `Geri`ye basmalı; grid'e ve önceki scroll konumuna dönüş `USER RETEST NOT RUN`. Push/PR/main değişikliği yok.
+
+## M0-03 + Galeri v1 final inceleme devri — 2026-11-02 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-03-gallery-final-review-20261102` / `M0-03-GALLERY-V1-FINAL-REVIEW` / `BLOCKER NONE — READY_TO_PUSH — PR NOT CREATED`.
+- **Kullanıcı kanıtı:** Pixel 8/API35'te Galeri açılışı, medya erişimi, ızgara, filtreler, sıralama, foto/video görüntüleme ve düzeltilmiş ekrandaki geri düğmesi `PASS (USER-VERIFIED)`. Ajan GUI kullanmadı.
+- **İnceleme:** Şifreli zarf/anahtar sarmalama, atomic verified staging, fail-closed preview+onay, SQLite transaction restore, medya kimliği review kapısı, izin değişiminde katalog/viewer/thumbnail cache invalidasyonu ve release görünürlük sınırı korundu. Release'te debug fixture paneli/query, ağ veya geniş depolama izni yok; yeni medya mutasyonu yok.
+- **Final kanıt:** Unit testler `119/119 PASS` ve `--rerun-tasks` ile yeniden yürütüldü; debug/release ve app/storage androidTest APK build `PASS`; lint app `0/4`, storage `0/1`. İki lifecycle lint kontrolü registry uyumsuzluğu nedeniyle `SKIPPED/NOT RUN`. Diff/secret/path/build-output/büyük dosya taraması `PASS`.
+- **Açık release kapıları:** Uninstall/reinstall+SAF, gerçek process-death ve power-loss `NOT RUN`. Bunlar merge engeli değil; SAF üretim akışı açılmadan ve kurtarma dayanıklılığı iddia edilmeden önce zorunlu doğrulamalardır. Xiaomi/OEM ve kişisel medya kullanılmadı.
+- **Sonraki adım:** Private repo ve Actions-disabled durumu doğrulanırsa yalnız `task/M0-03-gallery-v1` dalı push edilir. PR/merge/main değişikliği kullanıcı onayına bağlıdır.
