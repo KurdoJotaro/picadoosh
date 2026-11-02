@@ -31,6 +31,16 @@ Kısaltılmış CLIP/SigLIP hashleri model dosyası indirilmeden güvenlik kapı
 - Model çalışma zamanı modele yalnız yerel dosya yoluyla erişecek. Üretim manifestine `INTERNET` eklenmeyecek; model indirme bu M0 geliştirme oturumuna özgü doğrulanmış kaynak adımıdır.
 - CPU ilk baseline'dır. GPU/NPU optimizasyonu kalite, ABI, bellek ve cihaz taşınabilirliği ölçülmeden varsayılmaz.
 
+### LiteRT-LM kaynak yüzeyi ön denetimi
+
+`v0.18.1` etiketindeki kaynak ağacı resmî GitHub API'si üzerinden özyinelemeli incelendi (1.832 kayıt, sonuç kesilmedi). Ağ/HTTP/analytics/telemetry gönderen bir çalışma zamanı yolu bulunmadı. Eşleşen `litert_lm_metrics.proto` ile `metrics_util.cc/.h` yalnız yerel benchmark süre, token ve tepe bellek değerlerini yapılandırır/serileştirir; bir gönderim istemcisi içermez. Kotlin hedefinin görünen üçüncü taraf bağımlılıkları reflection, Gson ve coroutines ile sınırlıdır.
+
+Bu sonuç yalnız **kaynak ön denetimi PASS** anlamına gelir. İndirilmiş Google Maven AAR'ının manifesti, sınıf listesi, native kitaplık dizeleri ve gerçek bağımlılık grafiği henüz incelenmediğinden doğrudan LiteRT-LM için sıfır-ağ/telemetri kararı `NOT VERIFIED` kalır. AAR ile model dosyasının beklenen boyut ve hashleri doğrulanmadan Android benchmark modülüne bağlanmaz.
+
+### Ölçüm öncesi karar kapısı
+
+İlk Android koşusu ürün seçimi değil, kontrollü aday ölçümüdür. Aynı 36 sahne ve 60 gold sorguda Türkçe toplam için geçici yeterlilik kapısı `Recall@5 >= 0,70` ve `Recall@10 >= 0,85`; her ana sorgu grubunda `Recall@5 >= 0,50`; tüm vektörler finite, doğru boyutlu ve yeniden normalize edilmiş olmalıdır. Recall@1, MRR, nDCG@10, yükleme/gecikme ve PSS ayrıca ham değerleriyle raporlanır. Bu eşikler sentetik setin gerçek fotoğraf dağılımını temsil ettiği iddiası değildir; kapı geçilse bile otomatik kişisel medya indeksleme yetkisi vermez. Kapı geçilmezse galeri arama UI'si ve kalıcı ürün runtime'ı eklenmez.
+
 ## Benchmark veri sınırı
 
 `M0-04_BENCHMARK_SCENES.tsv` ve `M0-04_BENCHMARK_QUERIES.tsv`, Picadoosh için sıfırdan tanımlanmış sentetik test setidir. Üretilen raster görseller yalnız test/benchmark alanında oluşturulur; release APK'ya ve Git'e görüntü olarak eklenmez. Bu çizim seti kişisel veri içermez fakat gerçek fotoğraf dağılımını temsil etmez; cihaz üzerinde gerçek ürün kalitesi iddiası için tek başına yeterli değildir.
