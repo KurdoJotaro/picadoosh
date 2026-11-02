@@ -1,0 +1,37 @@
+scene_id	category	original_scene_spec	license_scope
+S01	shape_color	white background; large red circle centered	PICADOOSH_ORIGINAL_TEST_ONLY
+S02	shape_color	white background; large blue square centered	PICADOOSH_ORIGINAL_TEST_ONLY
+S03	shape_color	white background; large green triangle centered	PICADOOSH_ORIGINAL_TEST_ONLY
+S04	vehicle	red compact car on a gray road under blue sky	PICADOOSH_ORIGINAL_TEST_ONLY
+S05	vehicle	blue compact car on a gray road under blue sky	PICADOOSH_ORIGINAL_TEST_ONLY
+S06	vehicle	yellow bus with dark windows on a city road	PICADOOSH_ORIGINAL_TEST_ONLY
+S07	vehicle	black bicycle beside a green tree	PICADOOSH_ORIGINAL_TEST_ONLY
+S08	animal	black cat sitting on a light floor	PICADOOSH_ORIGINAL_TEST_ONLY
+S09	animal	white dog standing on green grass	PICADOOSH_ORIGINAL_TEST_ONLY
+S10	animal	black cat and white dog side by side	PICADOOSH_ORIGINAL_TEST_ONLY
+S11	place	blue lake between green hills and gray mountains	PICADOOSH_ORIGINAL_TEST_ONLY
+S12	place	orange sunset above a sandy beach and blue sea	PICADOOSH_ORIGINAL_TEST_ONLY
+S13	place	brown path through a dense green forest	PICADOOSH_ORIGINAL_TEST_ONLY
+S14	place	white snowy mountain beneath pale blue sky	PICADOOSH_ORIGINAL_TEST_ONLY
+S15	place	city street with buildings and traffic lights	PICADOOSH_ORIGINAL_TEST_ONLY
+S16	place	small village house with red roof beside a tree	PICADOOSH_ORIGINAL_TEST_ONLY
+S17	study	classroom blackboard containing simple integral notation	PICADOOSH_ORIGINAL_TEST_ONLY
+S18	study	open lined notebook with handwritten-like dark strokes	PICADOOSH_ORIGINAL_TEST_ONLY
+S19	technology	computer monitor on a desk showing blue windows	PICADOOSH_ORIGINAL_TEST_ONLY
+S20	technology	portrait phone screen with colored application tiles	PICADOOSH_ORIGINAL_TEST_ONLY
+S21	food_drink	white coffee cup on a brown table	PICADOOSH_ORIGINAL_TEST_ONLY
+S22	food_drink	bowl containing red apples yellow bananas and orange fruit	PICADOOSH_ORIGINAL_TEST_ONLY
+S23	food_drink	pizza on a white round plate	PICADOOSH_ORIGINAL_TEST_ONLY
+S24	food_drink	birthday cake with three candles	PICADOOSH_ORIGINAL_TEST_ONLY
+S25	people	one person standing alone on a plain background	PICADOOSH_ORIGINAL_TEST_ONLY
+S26	people	two people standing next to each other	PICADOOSH_ORIGINAL_TEST_ONLY
+S27	people	group of three people together	PICADOOSH_ORIGINAL_TEST_ONLY
+S28	relation	person standing to the left of a green tree	PICADOOSH_ORIGINAL_TEST_ONLY
+S29	relation	white dog positioned under a brown table	PICADOOSH_ORIGINAL_TEST_ONLY
+S30	relation	red ball positioned on top of a blue box	PICADOOSH_ORIGINAL_TEST_ONLY
+S31	relation	blue ball positioned under a red box	PICADOOSH_ORIGINAL_TEST_ONLY
+S32	nature	garden with red yellow and purple flowers	PICADOOSH_ORIGINAL_TEST_ONLY
+S33	place	gray bridge crossing above a blue river	PICADOOSH_ORIGINAL_TEST_ONLY
+S34	vehicle	white airplane flying in blue sky with clouds	PICADOOSH_ORIGINAL_TEST_ONLY
+S35	vehicle	small white boat floating on blue sea	PICADOOSH_ORIGINAL_TEST_ONLY
+S36	place	dark night city with yellow lit windows and moon	PICADOOSH_ORIGINAL_TEST_ONLY

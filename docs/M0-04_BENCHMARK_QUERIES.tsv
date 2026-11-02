@@ -1,0 +1,61 @@
+query_id	category	query_tr	control_en	relevant_scene_ids	status
+Q001	object_color	kırmızı daire	red circle	S01	GOLD_DEFINED
+Q002	object_color	mavi kare	blue square	S02	GOLD_DEFINED
+Q003	object_color	yeşil üçgen	green triangle	S03	GOLD_DEFINED
+Q004	object_color	kırmızı araba	red car	S04	GOLD_DEFINED
+Q005	object_color	mavi otomobil	blue automobile	S05	GOLD_DEFINED
+Q006	object_color	sarı otobüs	yellow bus	S06	GOLD_DEFINED
+Q007	object	bisikletin olduğu fotoğraf	photo containing a bicycle	S07	GOLD_DEFINED
+Q008	animal	siyah kedi	black cat	S08;S10	GOLD_DEFINED
+Q009	animal	beyaz köpek	white dog	S09;S10;S29	GOLD_DEFINED
+Q010	animal	kediyle köpeğin yan yana olduğu görüntü	image where a cat and dog are side by side	S10	GOLD_DEFINED
+Q011	place	dağların arasındaki göl	lake between mountains	S11	GOLD_DEFINED
+Q012	place	gün batımında sahil	beach at sunset	S12	GOLD_DEFINED
+Q013	place	ormandaki patika	path in the forest	S13	GOLD_DEFINED
+Q014	place	karla kaplı dağ	snow covered mountain	S14	GOLD_DEFINED
+Q015	place	şehir caddesi	city street	S15	GOLD_DEFINED
+Q016	place	köyde ağaç yanındaki ev	village house next to a tree	S16	GOLD_DEFINED
+Q017	study	tahtada integral yazan fotoğraf	photo with an integral written on a board	S17	GOLD_DEFINED
+Q018	study	sınıfta çekilen ders notları	classroom study notes	S17;S18	GOLD_DEFINED
+Q019	study	el yazılı defter	handwritten notebook	S18	GOLD_DEFINED
+Q020	technology	bilgisayar ekranı	computer screen	S19	GOLD_DEFINED
+Q021	technology	telefon ekran görüntüsü	phone screen image	S20	GOLD_DEFINED
+Q022	food_drink	masadaki kahve fincanı	coffee cup on the table	S21	GOLD_DEFINED
+Q023	food_drink	meyve dolu kase	bowl full of fruit	S22	GOLD_DEFINED
+Q024	food_drink	tabaktaki pizza	pizza on a plate	S23	GOLD_DEFINED
+Q025	food_drink	mumlu doğum günü pastası	birthday cake with candles	S24	GOLD_DEFINED
+Q026	people	tek başına duran kişi	person standing alone	S25	GOLD_DEFINED
+Q027	people	yan yana iki kişi	two people side by side	S26	GOLD_DEFINED
+Q028	people	üç kişilik grup	group of three people	S27	GOLD_DEFINED
+Q029	relation	ağacın solunda duran insan	person standing to the left of the tree	S28	GOLD_DEFINED
+Q030	relation	masanın altındaki köpek	dog under the table	S29	GOLD_DEFINED
+Q031	relation	kutunun üstündeki kırmızı top	red ball on top of the box	S30	GOLD_DEFINED
+Q032	relation	kırmızı kutunun altında mavi top	blue ball under the red box	S31	GOLD_DEFINED
+Q033	nature	rengarenk çiçek bahçesi	colorful flower garden	S32	GOLD_DEFINED
+Q034	place	nehir üzerindeki köprü	bridge over the river	S33	GOLD_DEFINED
+Q035	vehicle	gökyüzünde uçan uçak	airplane flying in the sky	S34	GOLD_DEFINED
+Q036	vehicle	denizdeki küçük tekne	small boat on the sea	S35	GOLD_DEFINED
+Q037	place	gece ışıkları yanan şehir	city with lights at night	S36	GOLD_DEFINED
+Q038	agglutinative	arabaların kırmızı olanı	the red one among the cars	S04	GOLD_DEFINED
+Q039	agglutinative	mavilerden kare biçimindeki	the square shaped one among the blue items	S02	GOLD_DEFINED
+Q040	agglutinative	üçgenin yeşil göründüğü resim	image in which the triangle appears green	S03	GOLD_DEFINED
+Q041	agglutinative	kedinin oturduğu fotoğraf	photo in which the cat is sitting	S08	GOLD_DEFINED
+Q042	agglutinative	köpeğin çimlerde durduğu görüntü	image in which the dog stands on grass	S09	GOLD_DEFINED
+Q043	agglutinative	gölün dağlarla çevrelendiği manzara	landscape where the lake is surrounded by mountains	S11	GOLD_DEFINED
+Q044	agglutinative	güneşin denize inerken göründüğü sahil	beach where the sun appears to set into the sea	S12	GOLD_DEFINED
+Q045	agglutinative	ağaçların arasından geçen yol	road passing between trees	S13	GOLD_DEFINED
+Q046	agglutinative	karların örttüğü dağ	mountain covered by snow	S14	GOLD_DEFINED
+Q047	agglutinative	binaların sıralandığı cadde	street lined with buildings	S15	GOLD_DEFINED
+Q048	agglutinative	tahtasında matematik bulunan sınıf	classroom whose board contains mathematics	S17	GOLD_DEFINED
+Q049	agglutinative	sayfaları yazıyla dolu defter	notebook whose pages are full of writing	S18	GOLD_DEFINED
+Q050	agglutinative	masasında monitör bulunan çalışma alanı	workspace with a monitor on its desk	S19	GOLD_DEFINED
+Q051	agglutinative	ekranında uygulamalar görünen telefon	phone with applications visible on its screen	S20	GOLD_DEFINED
+Q052	agglutinative	fincanın masada olduğu kare	frame where the cup is on the table	S21	GOLD_DEFINED
+Q053	agglutinative	kasenin içinde çeşitli meyveler	various fruits inside the bowl	S22	GOLD_DEFINED
+Q054	agglutinative	üzerinde üç mum bulunan pasta	cake with three candles on it	S24	GOLD_DEFINED
+Q055	agglutinative	insanın ağacın solunda kaldığı resim	image where the person remains to the left of the tree	S28	GOLD_DEFINED
+Q056	agglutinative	köpeğin masanın altına girdiği sahne	scene where the dog went under the table	S29	GOLD_DEFINED
+Q057	agglutinative	topun kutunun üstünde bulunduğu görüntü	image where the ball is located on the box	S30	GOLD_DEFINED
+Q058	agglutinative	köprünün nehrin üzerinden geçtiği manzara	landscape where the bridge passes over the river	S33	GOLD_DEFINED
+Q059	agglutinative	uçağın bulutların arasında uçtuğu kare	frame where the airplane flies among clouds	S34	GOLD_DEFINED
+Q060	agglutinative	teknenin denizin üstünde yüzdüğü fotoğraf	photo where the boat floats on the sea	S35	GOLD_DEFINED

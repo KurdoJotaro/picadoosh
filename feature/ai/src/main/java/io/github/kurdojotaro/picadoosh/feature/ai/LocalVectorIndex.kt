@@ -1,0 +1,95 @@
+package io.github.kurdojotaro.picadoosh.feature.ai
+
+data class MediaIndexIdentity(
+    val contentUri: String,
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val modifiedEpochSeconds: Long,
+    val sizeBytes: Long,
+) {
+    init {
+        require(contentUri.startsWith("content://")) { "Only content URIs are accepted" }
+        require(volumeName.isNotBlank()) { "volumeName must not be blank" }
+        require(mediaStoreId >= 0) { "mediaStoreId must not be negative" }
+        require(modifiedEpochSeconds >= 0) { "modifiedEpochSeconds must not be negative" }
+        require(sizeBytes >= 0) { "sizeBytes must not be negative" }
+    }
+
+    val stableKey: String
+        get() = "$volumeName:$mediaStoreId"
+}
+
+data class VectorIndexEntry(
+    val identity: MediaIndexIdentity,
+    val vectorSpaceId: String,
+    val vector: EmbeddingVector,
+)
+
+data class SearchHit(
+    val identity: MediaIndexIdentity,
+    val cosineScore: Float,
+)
+
+interface VectorIndexStore {
+    val vectorSpaceId: String
+    val dimension: Int
+
+    fun loadAll(): List<VectorIndexEntry>
+
+    fun replace(entry: VectorIndexEntry)
+
+    fun remove(stableKey: String)
+}
+
+class LocalVectorIndex(private val store: VectorIndexStore) {
+    fun upsert(entry: VectorIndexEntry) {
+        validate(entry)
+        store.replace(entry)
+    }
+
+    fun removeMissing(currentStableKeys: Set<String>) {
+        store.loadAll()
+            .map { it.identity.stableKey }
+            .filterNot(currentStableKeys::contains)
+            .forEach(store::remove)
+    }
+
+    fun search(query: EmbeddingVector, limit: Int): List<SearchHit> {
+        require(query.dimension == store.dimension) { "Query dimension does not match the index" }
+        require(limit in 1..MAX_SEARCH_LIMIT) { "Search limit is outside the accepted range" }
+        return store.loadAll()
+            .onEach(::validate)
+            .map { entry -> SearchHit(entry.identity, query.dot(entry.vector)) }
+            .sortedWith(
+                compareByDescending<SearchHit> { it.cosineScore }
+                    .thenBy { it.identity.stableKey },
+            )
+            .take(limit)
+    }
+
+    private fun validate(entry: VectorIndexEntry) {
+        require(entry.vectorSpaceId == store.vectorSpaceId) { "Vector spaces must not be mixed" }
+        require(entry.vector.dimension == store.dimension) { "Entry dimension does not match the index" }
+    }
+
+    private companion object {
+        const val MAX_SEARCH_LIMIT = 500
+    }
+}
+
+class InMemoryVectorIndexStore(
+    override val vectorSpaceId: String,
+    override val dimension: Int,
+) : VectorIndexStore {
+    private val entries = linkedMapOf<String, VectorIndexEntry>()
+
+    override fun loadAll(): List<VectorIndexEntry> = entries.values.toList()
+
+    override fun replace(entry: VectorIndexEntry) {
+        entries[entry.identity.stableKey] = entry
+    }
+
+    override fun remove(stableKey: String) {
+        entries.remove(stableKey)
+    }
+}
