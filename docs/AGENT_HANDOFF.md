@@ -286,3 +286,128 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Güvenlik/kararlar:** Dört modül ve salt-okunur MediaStore; URI hata yönetimi ve `CatalogRequestGate` main içinde. Otomatik tarama, medya update/delete/trash/move, ağ/telemetri yok. 39 karar/P0 korundu; `AI-LANG-01` açık.
 - **Açık/deferred:** Gerçek Android stale URI, provider fault injection, tamamen boş emülatör koleksiyonu ve Xiaomi 14T `NOT RUN`; tekrarlı-ret sistem ayarları UX'i ertelendi; `UnsafeLifecycleWhenUsage` ve `RepeatOnLifecycleWrongUsage` lint denetimleri registry uyumsuzluğuyla atlandı.
 - **Değişiklik/sonraki adım:** Yalnız WORKLOG/HANDOFF; tek docs commit ve yalnız `docs/M0-01-closure` normal push. Kullanıcı PR'yi oluşturup merge ederse kapanış koşulu sağlanır. Ajan PR/merge yapmaz; `main`, görev dalları, kod ve M0-02/DEV-02 değiştirilmez.
+
+## M0-02A güvenli taşıma sözleşmeleri devri — 2026-11-01 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-m0-02a-20261101` / `M0-02A` / `READY_FOR_REVIEW_LOCAL — NO PUSH`.
+- **Başlangıç/Git:** Temiz `main` ve `origin/main` `dc197f27f0642d9ac16ab6171639f0d5e5b03357`; geliştirme dalı `task/M0-02-safe-move`. `main` değiştirilmedi.
+- **Uygulanan kapsam:** Yalnız `:core:contracts` saf Kotlin sözleşmeleri ve JVM testleri. Aynı-volume/no-rename istek snapshot'ı; kaynak kimliği/revizyonu; operation/item scope; `undoOf`; uygulama onayı, yazma yetkisi, önkoşul ve journal kapıları; `PENDING/SUCCEEDED/FAILED/UNKNOWN` item sonuçları ile `PENDING/SUCCEEDED/PARTIAL/FAILED/UNKNOWN` operation özeti eklendi.
+- **Güvenlik garantisi:** Dispatch öncesi bütün kapılar sıralı ve zorunlu. `FAILED` yalnız no-mutation kanıtıyla; ambiguity `UNKNOWN`; UNKNOWN dahil tüm terminal sonuçlardan geçiş/retry reddedilir. Undo yeni operation id ve taze onayla başlar. Android, MediaStore ve dosya I/O API'si yok.
+- **Kanıt:** Yeni testler `13/13 PASS`; tüm contracts `16/16`, storage `12/12`, app `5/5`, toplam `33/33 PASS`. Dört modül build `PASS`; lint `0 error/6 warning`. İlk Java ortamı bulunmayan wrapper denemesi `FAIL`, yalnız komut kapsamındaki mevcut bundled JBR ile tekrar ve final kapılar `PASS`. GUI/emülatör/telefon/MediaStore/fiziksel taşıma `NOT RUN`.
+- **Değişiklikler:** `SafeMoveContract.kt`, `SafeMoveStateMachineTest.kt`, WORKLOG ve HANDOFF. Manifest/Gradle/izinler/app/storage/AI kodu değişmedi; yeni bağımlılık yok. 39 karar/P0 korundu, `AI-LANG-01` açık.
+- **Açık kararlar/risk:** Kalıcı journal teknolojisi, test-only fixture sahibi, Android `createWriteRequest` köprüsü, post-query reconciler ve fault injection henüz uygulanmadı. İki lifecycle lint denetiminin registry uyumsuzluğu sürüyor. M0-02B `READY`, fakat ayrı kullanıcı onayı gerekir; push/PR/merge yapılmaz.
+
+## M0-02B kalıcı journal ve kurtarma devri — 2026-11-01 (+03:00, Europe/Istanbul)
+
+- **Worker / görev / durum:** `codex-root-m0-02b-20261101` / `M0-02B` / `READY_FOR_REVIEW_LOCAL — REAL SQLITE NOT RUN — NO PUSH`.
+- **Başlangıç/Git:** `task/M0-02-safe-move`, başlangıç HEAD `af207d876571484853902dbd17be2ec425ada50a`; temiz. `main` `dc197f27f0642d9ac16ab6171639f0d5e5b03357`, değişmedi.
+- **Uygulama:** Saf `MoveJournalService` + record replay validator + recovery classifier; Android `SQLiteOpenHelper` app-private DB sürüm 1; ayrı operation/item tabloları; atomic insert/replace; operation PK, parent undo FK ve optimistic record version. Room/yeni dependency, izin token'ı ve medya binary'si yok. SQLite seçimi/migration/gizlilik ADR-0010'da.
+- **Fail-closed davranış:** Exact initial insert ve sıralı M0-02A olayları dışında kayıt reddi. Dispatch marker kalıcılaşmadan gelecek mutasyon yürütülemez. Dispatch/API gözlemi sonrası eksik terminal kanıt restart'ta `UNKNOWN / RECONCILIATION_REQUIRED`; otomatik retry/MediaStore query yok. Terminal state değişmez; undo yeni operation ve taze onay bekler. Şema bilinmiyorsa veya corruption varsa drop/delete/reset yok.
+- **Kanıt:** M0-02B saf journal/recovery `15/15`, ek invocation-state `1/1`; contracts toplam `32/32`, storage `12/12`, app `5/5`, toplam `49/49 PASS`. Dört modül build/APK `PASS`; lint `0 error/6 warning`. İlk compile enum inference `FAIL` ve ilk test `30/31` JUnit Int/Long beklenti `FAIL` düzeltildi; final kapılar PASS.
+- **Kanıt sınırı:** Fake store atomiklik/platform SQLite kanıtı değildir. Android SQLite create/read/constraint/rollback/restart/corruption/power-loss `NOT RUN`; GUI/emülatör/telefon/gerçek medya/MediaStore mutasyonu yok. `SQLiteMoveJournalStore` yalnız derleme+lint kanıtlıdır.
+- **Güvenlik/kararlar:** Yeni Gradle/manifest/izin/ağ/telemetri/UI/AI değişikliği yok; mevcut backup/D2D DB dışlaması korunur. 39 karar/P0 korundu, `AI-LANG-01` açık.
+- **Sonraki kapı:** Fiziksel yazma içeren M0-02C `BLOCKED`. Önce ayrı onayla API 35 emülatöründe gerçek platform SQLite instrumentation create/read/uniqueness/rollback/restart/corruption-safe-open testi gerekir. Push/PR/merge yok; bu paketin yerel commit'i sonrası kullanıcı incelemesi beklenir.
+
+## M0-02B-V Android 15 SQLite platform doğrulama devri — 2026-11-01 15:40 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-m0-02b-v-20261101` / `M0-02B-V` / `COMPLETED — API 35 SQLITE 13/13 PASS — LOCAL COMMIT — NO PUSH`.
+- **Başlangıç/Git:** `task/M0-02-safe-move`, HEAD `4ac3a387e97ee3643f01e5c150671ab0d6957aee`, temiz başlangıç; `main` `dc197f27f0642d9ac16ab6171639f0d5e5b03357` değişmedi.
+- **Platform kanıtı:** Kullanıcının açtığı Pixel 8 AVD, terminalden Android 15 / API 35 / QEMU olarak doğrulandı. Gerçek Android `SQLiteOpenHelper` instrumentation `13/13 PASS`: create/schema, round-trip, uniqueness, rollback, invalid transition, journal-failure dispatch gate, close/reopen, UNKNOWN recovery, terminal persistence, corruption fail-closed, unknown schema fail-closed ve undo persistence; ayrıca üretim DB adı test factory'sinde reddedildi.
+- **İzolasyon/güvenlik:** Yalnız app-private, benzersiz prefix'li test DB'leri; temizlik yalnız bu DB'lerde. `picadoosh_move_journal.db` açılmadı/değişmedi/silinmedi. MediaStore, ortak depolama, gerçek medya, telefon, ağ, izin veya mutasyon yok. GUI işlemi ajan tarafından yapılmadı.
+- **Regresyon:** JVM contracts `32/32`, storage `12/12`, app `5/5`, toplam `49/49 PASS`; dört modül build ve instrumentation APK `PASS`; lint `0 error/6 warning`; `git diff --check PASS`. İlk connected koşu eksik Gradle UTP önbelleği nedeniyle `FAIL`, izinli test-only indirme sonrası `PASS`.
+- **Değişiklik:** Test-only AndroidX runner `1.7.0` + ext JUnit `1.3.0`; test runner yapılandırması; 13 instrumentation testi. Üretim store'a yalnız `AutoCloseable`, prefix-gated internal test factory ve constraint sırasında fail-closed write-failure sınıflandırması eklendi; MediaStore/fiziksel taşıma yok.
+- **Kanıt sınırı:** Close/reopen platform kalıcılığıdır, gerçek process kill/power-loss değildir; gerçek process-death `NOT RUN`. 39 karar/P0 korundu; `AI-LANG-01` açık.
+- **Git/sonraki kapı:** Kod, test ve ilk kayıt paketi yerel `766a2f7` commit'inde; kapanış kaydı docs-only follow-up commit'inde tutulur. Push/PR/merge yok. M0-02C ayrı insan onayı için `READY`; bu görevde başlanmaz.
+
+## M0-02C salt-okunur preflight ve UNKNOWN uzlaştırma devri — 2026-11-01 15:52 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-m0-02c-20261101` / `M0-02C` / `READY_FOR_REVIEW_LOCAL — 74/74 JVM PASS — ANDROID ADAPTER NOT RUN — NO PUSH`.
+- **Başlangıç/Git:** `task/M0-02-safe-move`, başlangıç HEAD `6a26662e4a256fd220d876dac7aa0cd6ef8cc3f9`, temiz; `main` `dc197f27f0642d9ac16ab6171639f0d5e5b03357` değişmedi.
+- **Uygulama:** Saf Kotlin `MovePreflightEvaluator` ve `UnknownMoveReconciler`; yapılandırılabilir onaylı A/B target policy; path/traversal/kind/MIME/ID/volume/revizyon/collision/görünürlük/version+generation kapıları. Paralel durum makinesi yok; M0-02A `MovePreconditions` ve M0-02B journal scope/fazı yeniden kullanıldı.
+- **Fail-closed sonuçlar:** `READY` yazma izni/taşıma değildir ve update öncesi taze write check ister. Version değişimi eski generation'ı geçersiz kılar; eksik generation ve target görünürlük belirsizliği READY değildir. Uzlaştırma kesin target kanıtında success, yalnız `RETURNED/0` + değişmemiş kaynak + görünür boş hedefte no-effect; kalanlar UNKNOWN. Otomatik retry/journal yazısı/mutasyon yok.
+- **Android adaptörü:** Somut volume `getVersion/getGeneration` ve yalnız `query`; DATA/byte açma/update/insert/delete/trash/write request yok. Yeni izin, manifest, dependency veya UI yok. Gerçek Android adaptör testi `NOT RUN`; yalnız compile/lint.
+- **Kanıt:** Yeni test `25/25`; contracts `57/57`, storage `12/12`, app `5/5`, toplam `74/74 PASS`; dört modül build ve instrumentation APK `PASS`; lint `0 error/6 warning`; güvenlik/diff taraması `PASS`. İlk iki test koşusundaki 2 ve 1 fixture failure düzeltildi; final PASS.
+- **Kararlar:** 39 karar/P0 korundu; `AI-LANG-01` açık. M0-01 ve SQLite journal davranışı değişmedi; gerçek medya/MediaStore mutasyonu/GUI/cihaz yok.
+- **Git/risk/sonraki kapı:** Kod/test paketi yerel `f93760c` commit'inde; kapanış kaydı docs-only follow-up commit'inde tutulur, push/PR yok. Ek strong approval evidence (kind/MIME/MediaStore version/opsiyonel sentetik hash) henüz SQLite journal'da kalıcı değil; process-death sonrasında güvenilir kaynaktan yeniden kurulamazsa reconciler UNKNOWN'da kalır. Android adaptörünün kontrollü sentetik API 35 testi de eksik. Fiziksel yazma içeren `M0-02D BLOCKED`; önce persistence kararı ve read-only adapter instrumentation için ayrı onay gerekir.
+
+## M0-02D0 güçlü kanıt ve Android MediaStore doğrulama devri — 2026-11-01 16:30 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-m0-02d0-20261101` / `M0-02D0` / `READY_FOR_REVIEW_LOCAL — API 35 PASS — NO PUSH`.
+- **Git/kapsam:** `task/M0-02-safe-move`, başlangıç HEAD `c67c58df43fe0e38b94f90aa76f26d2e51664783`; `main` değişmedi. Yalnız güçlü evidence persistence, şema migration'ı ve salt-okunur Android adaptör doğrulaması yapıldı; fiziksel taşıma/yazma yok.
+- **Kalıcılık:** SQLite şema v2, onaylanan hedef kimliği, kind/MIME, request kaynak+revizyon+hedefi, volume version/generation, opsiyonel sentetik fingerprint durumu ve pre/postflight kanıtını korur. v1→v2 additive nullable migration eski kayda değer uydurmaz; kanıtsız legacy kayıt READY/kesin terminal üretemez. API 35 gerçek SQLite: yeni migration/evidence `3/3`, tüm SQLite `16/16 PASS`; ara migration hatası transaction rollback'i doğrulandı.
+- **MediaStore:** API 35'te `Files.MEDIA_TYPE` foto/video collection projeksiyonunun reddedildiği gerçek testle bulundu ve sütun kaldırıldı; tür doğrulanmış item URI koleksiyonundan alınır. Kullanıcı onaylı iki exact-name `Download/` fixture'ında salt-okunur gerçek MediaStore `4/4 PASS`; başka kayıtlar test hedefi olmadı. Ayrı fake-query error/cursor testleri `3/3 PASS` ve gerçek provider kanıtından ayrı tutuldu.
+- **Regresyon/build:** JVM contracts `60/60`, storage `12/12`, app `5/5`, toplam `77/77 PASS`; dört modül ve iki instrumentation APK build `PASS`; lint `0 error/6 warning`. İlk gerçek MediaStore koşusu adaptör projeksiyon hatasıyla `3 FAIL`; düzeltme sonrası Gradle reinstall izinleri sıfırladığı için `2 SKIPPED`; kullanıcı yeniden tam erişim verdikten sonra kurulu APK'larla doğrudan runner `4/4 PASS`. Gerçek process-death/power-loss `NOT RUN`.
+- **Güvenlik:** Yeni izin/manifest, MediaStore mutation, write request, retry, medya byte okuma, ağ/telemetri/UI/AI yok. Test DB'leri app-private ve benzersiz; üretim DB açılmadı. GUI kullanıcı tarafından yönetildi; ajan yalnız terminal testleri kullandı. 39 karar/P0 korundu; `AI-LANG-01` açık.
+- **Git / sonraki kapı:** Kod+test+ilk kayıt paketi yerel `10a7a91f8cf37cf5aa85ce8e17e80f0b01abd03d` commit'inde; bu kesin kayıt docs-only takip commit'inde tutulur. Push/PR yok. M0-02D için tasarım/uygulama değerlendirmesi `READY`, ancak `createWriteRequest` ve gerçek `RELATIVE_PATH` mutasyonunu içeren sonraki paket mutlaka ayrı açık kullanıcı onayı ister.
+
+## M0-02D hazırlık devri — 2026-11-01 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-m0-02d-prep-20261101` / `M0-02D-PREP` / `RESEARCH_PROPOSED — PHYSICAL MUTATION BLOCKED`.
+- **APK yaşam döngüsü:** AGP 9.5.0 source'ta `android.injected.androidTest.leaveApksInstalledAfterRun` stable/default-false ve UTP uninstall bağlantısı doğrulandı. Eski koşunun doğrudan uninstall log'u yok; varsayılan cleanup yalnız yüksek güvenli olası neden. Kalıcı ayar yerine görev komutunda `-P...=true`; izin hassas tekrar için tek install + kullanıcı grant + doğrudan runner önerildi.
+- **Fixture/taşıma planı:** Farklı UID için mevcut androidTest APK instrumentation context'i; test-only gömülü sentetik JPEG/MP4+SHA; disposable AVD; tek öğe/same-volume/no-rename. Picadoosh kullanıcı onayı ile exact-URI sistem `createWriteRequest` ayrı; onay sonrası yeniden preflight+journal, tek update, son-query/hash. Denial/crash/collision fail-closed; UNKNOWN retry yok; undo yeni operation+onay+preflight.
+- **Bu tur kanıtı/Git:** Yalnız belge ve AGP source incelemesi; Android/cihaz/MediaStore/Gradle testi `NOT RUN`. Kod, manifest, Gradle ve izin değişmedi. Hazırlık notu+ilk kayıt yerel `27486c1b` belge commit'inde; push yok. 39 karar/P0 korundu; `AI-LANG-01` açık.
+- **Sonraki adım:** Kullanıcı `docs/M0-02D_PREPARATION.md` içindeki altı kararı açıkça onaylarsa ayrı M0-02D uygulama paketi tanımlanabilir. Önce test-only fixture insert/finalize ve yaşam döngüsü, sonra write-request/update/fault/undo; bu devir kendisi mutasyon yetkisi vermez.
+
+## M0-02D1 fixture UID izolasyonu devri — 2026-11-01 16:53 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-m0-02d1-20261101` / `M0-02D1` / `READY_FOR_REVIEW_LOCAL — INSTALL/INSERT NOT RUN — NO PUSH`.
+- **Git başlangıcı:** `task/M0-02-safe-move`, HEAD `c856b95a1fb719bfccab6d44f41a3920517b107c`, temiz; `main` değişmedi. 39 karar/P0 korundu, `AI-LANG-01` açık.
+- **Düzeltilen varsayım:** Picadoosh'u hedefleyen androidTest kodu Picadoosh süreç UID'siyle çalışır; test `Context`i farklı paket gösterse bile Binder UID'sini değiştirmez. Bu nedenle mevcut `:app` androidTest APK fixture sahibi değildir. M0-02D hazırlık notu düzeltildi.
+- **Hazır altyapı:** Ayrı, test-only `:test-tools:fixture-owner` application (`io.github.kurdojotaro.picadoosh.fixtureowner`); üretim Picadoosh'a dependency değil; component/manifest izni/ağ/MediaStore çağrısı yok; backup/D2D kapalı. Self-instrumentation UID testi yalnız derlendi. Android kurulum/çalıştırma `NOT RUN`.
+- **Asset kanıtı:** Proje için yerel üretilmiş 230 B JPEG `0893A95C...D3F837` ve 948 B MP4 `7A6F4A6B...32DF9`; exact isim/path/hash katalogda kilitli. JVM hash/format testi `3/3 PASS`.
+- **Toplam doğrulama:** Çevrimdışı rerun helper + mevcut JVM `80/80 PASS`; helper APK ve helper test APK `PASS`; dört üretim modülü build `PASS`; helper lint `0 error/2` bilinçli API 35 warning. App runtime grafiğinde helper yok; helper main APK manifestinde izin yok. Fiziksel MediaStore, UID cihaz kanıtı, sistem prompt'u ve GUI `NOT RUN`.
+- **Git sonucu:** Kod/test/asset paketi yerel `6835999530f11dfa5caaf05f591d1a27a034813f` commit'inde; bu kapanış kaydı docs-only takip commit'inde tutulur. Push/PR/merge yok.
+- **Sonraki kapı:** Kullanıcı ayrı onay verirse önce helper/Picadoosh APK'ları API 35'e kurulur ve salt-okunur package UID + helper self-instrumentation doğrulanır. Bu başarılı olmadan insert yok. Ardından ayrıca onayla yalnız iki kilitli asset için helper insert/`IS_PENDING` finalize düşünülebilir. `OWNER_PACKAGE_NAME` tek kanıt değildir. Fiziksel `createWriteRequest`, `RELATIVE_PATH` taşıma ve undo hâlâ ayrı yetki gerektirir.
+
+## M0-02D entegre sentetik taşıma devri — 2026-11-01 21:18 (+03:00)
+
+- **Worker / görev / durum:** `codex-root-m0-02d-20261101` / `M0-02D` / `CODE_READY_LOCAL — REAL MUTATION NOT RUN — NO PUSH`.
+- **Kod hazır:** Ayrı fixture-owner helper yalnız iki kilitli asseti farklı UID kanıtı sonrası oluşturabilir; varsayılan instrumentation gate kapalıdır. Picadoosh exact owner+URI/ID/volume+snapshot+SHA doğrular, kullanıcıya tam A/B özetini gösterir, uygulama onayı ile Android `createWriteRequest` onayını ayırır, onaydan sonra yeniden preflight yapar, dispatch journal'ı kalıcılaşmadan update çağırmaz ve yalnız aynı-volume tek `RELATIVE_PATH` günceller. Son durum query+owner+hash ile doğrulanmazsa UNKNOWN; otomatik retry yok. Undo yeni operation/`undoOf`, yeni uygulama+OS onayı ve yeni snapshot/preflight ister.
+- **Kanıt/sınır:** JVM `94/94 PASS`; app/dört modül/helper ve üç androidTest APK build `PASS`; lint app `0 error/6 warning`, storage `0/1`, helper `0/2`. Secret/özel yol/büyük dosya, build artefaktı, AI mutasyon erişimi, delete/trash/copy-delete/ağ/telemetri yok. Yalnız mevcut READ_MEDIA izinleri korundu; helper manifest izinsizdir. 39 karar/P0 değişmedi, `AI-LANG-01` açık.
+- **NOT RUN / sonraki kapı:** Android 15'te ayrı UID/owner; gerçek fixture insert/finalize; sistem yazma prompt'u; fiziksel A/B move/undo; cleanup ve gerçek process death `NOT RUN`. Kullanıcı AVD'yi açıp önce APK kurulum+salt-okunur UID kanıtına, sonra tek fixture insertine ve daha sonra seçtiği A/B taşıma/undo deneyine ayrı açık onay vermeden hiçbir mutating instrumentation/komut çalıştırılmaz. Push/PR/merge yok; `main` değişmedi.
+
+## M0-02D ilk salt-okunur Android doğrulama devri — 2026-11-01 21:30 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-02d-android-ro-20261101` / `M0-02D-ANDROID-RO` / `PASS — JPEG INSERT APPROVAL PENDING`.
+- **Gerçek API 35 kanıtı:** Pixel 8 AVD `emulator-5554`, Android 15/API 35. Picadoosh yeniden kurulmadı; mevcut verisi ve READ_MEDIA izinleri korundu. Test-only helper `-t` ile ayrı paket olarak kuruldu. Picadoosh `io.github.kurdojotaro.picadoosh / UID 10216`; helper `io.github.kurdojotaro.picadoosh.fixtureowner / UID 10209`; farklı UID `PASS`. Helper yasak medya/ağ/geniş depolama izni `0`.
+- **Bütünlük/sınır:** Kaynak ve helper APK içindeki 230 B JPEG ile 948 B MP4, kilitli SHA-256 değerleriyle birebir `PASS`. Helper/instrumentation çalıştırılmadı; fixture ve MediaStore mutasyonu yok. `OWNER_PACKAGE_NAME`, insert/finalize, move, undo ve write-request `NOT RUN`.
+- **Sonraki kapı:** Yalnız ayrı kullanıcı onayıyla tek sentetik JPEG helper insert+finalize denenebilir. Başarıdan sonra exact URI/owner/hash salt-okunur doğrulanır; taşıma için ayrıca onay gerekir. Kod değişmedi; push/PR/merge yok.
+
+## M0-02D ilk sentetik JPEG fixture devri — 2026-11-01 21:36 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-02d-jpeg-fixture-20261101` / `M0-02D-JPEG-FIXTURE` / `PASS — MOVE/UNDO APPROVAL PENDING`.
+- **Gerçek API 35 sonucu:** Exact ad+path ön sorgusunda kayıt yoktu. Helper'ın kapalı mutasyon kapısı yalnız `IMAGE` için açılarak tek test metodu bir kez çalıştırıldı; insert+`IS_PENDING` finalize `1/1 PASS`. Otomatik retry veya ikinci fixture yok.
+- **Fixture kimliği:** `content://media/external_primary/images/media/1000000024`; volume `external_primary`; `Pictures/PicadooshM0FixtureSource/PICADOOSH_M0_02D1_FIXTURE_IMAGE.jpg`; MIME `image/jpeg`; owner `io.github.kurdojotaro.picadoosh.fixtureowner`; `230 B`; SHA-256 `0893A95C6D8FF3ABCAB02C54E6334D556112C79EECCA27A38086E32CA8D3F837`; `is_pending=0`. Exact URI üzerinden metadata ve byte hash `PASS`.
+- **Kimlik/sınır:** Picadoosh UID `10216`, helper UID `10209`, ayrılık korundu. Video, genel medya taraması, taşıma/`RELATIVE_PATH` update, write request, undo, silme/trash/cleanup ve GUI `NOT RUN`. Kod/yapılandırma değişmedi; yalnız WORKLOG/HANDOFF kaydı var; push/PR/merge yok.
+- **Sonraki kapı:** Sentetik fixture'ın A→B taşınması ve geri alınması için yeni, açık kullanıcı onayı gerekir. Bu devir fiziksel taşıma yetkisi vermez.
+
+## M0-02D gerçek sentetik taşıma ve undo devri — 2026-11-01 21:44 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-02d-move-undo-20261101` / `M0-02D-MOVE-UNDO` / `PASS — LOCAL COMMIT — NO PUSH`.
+- **A→B:** API 35 Pixel 8 AVD'de yalnız exact fixture URI `content://media/external_primary/images/media/1000000024`, açık uygulama+Android sistem onayıyla `Pictures/PicadooshM0FixtureSource/ → Pictures/Silinecekler/`. Journal dispatch-before-update, `RETURNED/1`, postflight/hash/owner `PASS`; generation `125→131`; operation `d21fbb12-31b8-4a47-8fb9-ce9682833843` `SUCCEEDED`.
+- **Undo:** Yeni uygulama+sistem onayı ve yeni operation `647ea7d8-5210-4120-839d-fdfe9c4209e1`, doğru `undoOf` bağlantısıyla `Pictures/Silinecekler/ → Pictures/PicadooshM0FixtureSource/`. `RETURNED/1`, postflight/hash/owner `PASS`; generation `133`; özgün A yolu geri geldi, B boşaldı, aynı URI/ID ve SHA-256 korundu.
+- **Düzeltme/kanıt:** Başarıdan sonra eski onay düğmesinin görünmesini önlemek için `canConfirm`, undo hazırken kapatıldı; test eklendi. JVM toplam `95/95 PASS`; app APK build `PASS`; lint `0 error/6 warning`. Kullanıcı GUI onayları ve sonuçları `USER-VERIFIED`; exact metadata/hash/journal terminalden doğrulandı.
+- **Sınır/Git:** Başka URI/medya, video, delete/trash/copy-delete/overwrite/cleanup/retry yok; gerçek medya kullanılmadı. 39 karar/P0 korundu, `AI-LANG-01` açık. Aynı görev dalında yerel commit; `main`, push/PR/merge yok. M0-02D gerçek tek-JPEG A→B+undo başarı kanıtı tamamlandı; sonraki görev için ayrı kullanıcı talimatı beklenir.
+
+## M0-02 PR hazırlık devri — 2026-11-01 21:54 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-02-pr-prep-20261101` / `M0-02-PR-PREP` / `READY_TO_PR — LOCAL COMMIT — NO PUSH`.
+- **Gerçek sonuçlar:** JPEG B taşıma+undo önceki kanıtla `PASS`. MP4 helper insert/finalize `1/1 PASS`; exact URI `content://media/external_primary/video/media/1000000026`, 948 B, kilitli SHA-256 ve farklı owner UID. Kullanıcının ayrı uygulama+Android onaylarıyla `Movies/PicadooshM0FixtureSource/ ↔ Movies/Silinecekler/` taşıma+undo `PASS`; aynı URI/ID/owner/hash korundu. Journal forward `0e5060b7-c738-44ed-a8dd-ab9dbad2d999`, undo `65daf792-6aed-47fc-b786-185f8b3c7a6a`, doğru `undoOf`, ikisi `RETURNED/1 / SUCCEEDED`.
+- **Olumsuz/güvenlik:** Reddetme, çakışma, izin/stale kaynak, journal failure, geç callback, update 0/throw/many, restart UNKNOWN/no-retry ve taze undo onayı deterministik testlerle `PASS`; undo sonrası kaynak revizyonu/hedef çakışması explicit test edildi. Gerçek process-death/power-loss ve tehlikeli provider fault injection `NOT RUN`. Delete/trash/copy-delete/overwrite/cross-volume/retry/ağ/telemetri/AI medya erişimi yok; gerçek medya kullanılmadı.
+- **PR düzeltmesi:** Sentetik deney paneli ve recovery/controller başlatması yalnız debuggable build'e kapatıldı; release manifest debuggable değil. Video policy B/undo ve değişmiş undo kaynak/hedef testleri eklendi. İlk BuildConfig yaklaşımı compile `FAIL`, platform debuggable flag ile düzeltildi.
+- **Final kanıt:** JVM `97/97 PASS`; debug+unsigned release APK, dört modül/helper ve üç androidTest APK build `PASS`; lint app `0/6`, storage `0/1`, helper `0/2`. M0-01 katalog regresyonları geçti. 39 karar/P0 korundu, `AI-LANG-01` açık; `main` değişmedi.
+- **Açık sınırlar/sonraki adım:** Kanıt Pixel 8 AVD/API35 ile sınırlı; Xiaomi/OEM taşınabilirliği, ST-01 nihai hedef seçimi, gerçek process-death ve power-loss açık. `docs/M0-02_SAFE_MOVE_DESIGN.md` depoda bulunmuyor; mevcut kanonik kaynaklarla çalışıldı. Görev dalı PR incelemesine hazır; kullanıcı ayrıca izin vermeden push/PR/merge yapılmaz.
+
+## M0-02 son inceleme devri — 2026-11-02 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-02-final-review-20261102` / `M0-02-FINAL-REVIEW` / `READY_TO_PUSH — BLOCKER NONE — PR NOT CREATED`.
+- **İnceleme sonucu:** Exact sentetik fixture allowlist'i; ayrı uygulama+sistem onayı; onay sonrası preflight; dispatch-before-update journal; tek same-volume `RELATIVE_PATH` update; postflight; `UNKNOWN/no-retry`; stale callback ve restart kapıları doğru bağlıdır. Başka URI/gerçek medya, delete/trash/copy-delete/overwrite/cross-volume, ağ/telemetri veya AI medya mutasyon yolu bulunmadı. M0-01 ve dört üretim modülü sınırı korunur.
+- **Release düzeltmesi:** Fixture-helper package visibility sorgusu ana manifestten debug manifestine taşındı. Debug APK helper sorgusu ve debuggable flag taşır; release APK ikisini de taşımaz. Helper test-only, izinsiz ve üretim dependency'si değildir; sentetik deney UI/controller release başlangıcında erişilebilir değildir.
+- **Kanıt:** Önceki `97/97 JVM`, debug/release ve tüm modül/helper/androidTest build, lint `0 error/9 warning` kanıtı geçerli. Manifest değişikliği sonrası app unit/build/release/lint `PASS`; APK manifest ayrımı `PASS`. Gerçek mutasyon yeniden çalıştırılmadı. Gerçek process-death/power-loss, Xiaomi/OEM ve riskli provider fault injection `NOT RUN`.
+- **Git/sonraki kapı:** Başlangıç HEAD `3cc71decacdf423aa17ea253fad9257618ba7515`; `origin/main=dc197f27f0642d9ac16ab6171639f0d5e5b03357`. Final diff/güvenlik taraması, private repo ve Actions-disabled kontrolü geçerse yalnız `task/M0-02-safe-move` push edilir. PR/merge/main değişikliği yapılmaz; push sonucu aynı dalda kapanış kaydıyla senkronize edilir.
+
+## M0-02 final görev dalı senkronizasyonu — 2026-11-02 (+03:00)
+
+- **Durum:** `PUSH PASS — READY_TO_PR — PR NOT CREATED`. GitHub API ile `KurdoJotaro/picadoosh` Private ve Actions disabled doğrulandı.
+- **Commit/push:** Release helper görünürlük düzeltmesi ve inceleme kaydı `51b41a7212ab9c781c19a44ce4aa4fd523ea9446` olarak yalnız `task/M0-02-safe-move` dalına normal push edildi. Final secret/path/media/model/build-output/diff taraması `PASS`; yalnız hash-kilitli iki küçük sentetik fixture beklenen binary dosyalardır.
+- **Sınır/sonraki kapı:** Bu kapanış kaydı docs-only commit ile aynı görev dalına senkronize edilir ve yerel/uzak HEAD eşliği doğrulanır. `main` değişmedi; PR/merge/force-push yapılmadı. PR oluşturma ve merge kullanıcıya aittir; gerçek process-death/power-loss ve Xiaomi/OEM kontrolleri `NOT RUN` kalır.

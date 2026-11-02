@@ -1,0 +1,256 @@
+package io.github.kurdojotaro.picadoosh.core.contracts
+
+fun interface MoveWriteAccessChecker {
+    fun hasExactWriteAccess(contentUri: String): Boolean
+}
+
+fun interface ExactRelativePathUpdater {
+    fun update(approval: MoveApprovalEvidence): ExactUpdateResult
+}
+
+sealed interface ExactUpdateResult {
+    data class Returned(val affectedRows: Int) : ExactUpdateResult {
+        init {
+            require(affectedRows >= 0)
+        }
+    }
+
+    data object Threw : ExactUpdateResult
+}
+
+sealed interface MoveCoordinatorResult {
+    data class AwaitingSystemAuthorization(
+        val record: MoveJournalRecord,
+    ) : MoveCoordinatorResult
+
+    data class UserDeclined(val record: MoveJournalRecord) : MoveCoordinatorResult
+
+    data class SystemAuthorizationDenied(val record: MoveJournalRecord) : MoveCoordinatorResult
+
+    data class ReadyToExecute(val record: MoveJournalRecord) : MoveCoordinatorResult
+
+    data class Succeeded(val record: MoveJournalRecord) : MoveCoordinatorResult
+
+    data class FailedNoMutation(val record: MoveJournalRecord) : MoveCoordinatorResult
+
+    data class Unknown(val record: MoveJournalRecord?) : MoveCoordinatorResult
+
+    data class Blocked(val reason: String, val record: MoveJournalRecord? = null) :
+        MoveCoordinatorResult
+}
+
+/**
+ * Coordinates one exact item. It never retries and it cannot dispatch before the durable
+ * UPDATE_DISPATCHED transition is committed.
+ */
+class SingleItemMoveCoordinator(
+    private val journal: MoveJournalService,
+    private val metadataSource: ReadOnlyMoveMetadataSource,
+    private val writeAccessChecker: MoveWriteAccessChecker,
+    private val updater: ExactRelativePathUpdater,
+    private val nowEpochMillis: () -> Long,
+    private val processSessionId: String,
+) {
+    init {
+        require(processSessionId.isNotBlank())
+    }
+
+    fun recordUserDecision(
+        approval: MoveApprovalEvidence,
+        approved: Boolean,
+    ): MoveCoordinatorResult {
+        if (!M0SyntheticMovePolicy.isAllowed(approval)) {
+            return MoveCoordinatorResult.Blocked("Fixture approval is outside the M0 allowlist")
+        }
+        val created = journal.create(
+            request = approval.request,
+            nowEpochMillis = now(),
+            processSessionId = processSessionId,
+            approvalEvidence = approval,
+        ) as? MoveJournalMutationResult.Applied
+            ?: return MoveCoordinatorResult.Blocked("Move journal create failed")
+        val transitioned = transition(
+            created.record,
+            MoveEvent.UserApprovalRecorded(created.record.scope, approved),
+        ) ?: return MoveCoordinatorResult.Blocked("User decision could not be persisted")
+        return if (approved) {
+            MoveCoordinatorResult.AwaitingSystemAuthorization(transitioned)
+        } else {
+            MoveCoordinatorResult.UserDeclined(transitioned)
+        }
+    }
+
+    fun recordSystemAuthorization(
+        scope: MoveScope,
+        granted: Boolean,
+    ): MoveCoordinatorResult {
+        val current = read(scope)
+            ?: return MoveCoordinatorResult.Blocked("Move journal record is unavailable")
+        val transitioned = transition(
+            current,
+            MoveEvent.WriteAuthorizationRecorded(scope, granted),
+        ) ?: return MoveCoordinatorResult.Blocked("System authorization result was stale", current)
+        return if (granted) {
+            MoveCoordinatorResult.ReadyToExecute(transitioned)
+        } else {
+            MoveCoordinatorResult.SystemAuthorizationDenied(transitioned)
+        }
+    }
+
+    fun executeAuthorized(
+        scope: MoveScope,
+        permission: MediaPermissionSnapshot,
+    ): MoveCoordinatorResult {
+        var record = read(scope)
+            ?: return MoveCoordinatorResult.Blocked("Move journal record is unavailable")
+        val approval = record.approvalEvidence
+            ?: return MoveCoordinatorResult.Blocked("Approval evidence is missing", record)
+        val policy = M0SyntheticMovePolicy.policyFor(approval)
+            ?: return MoveCoordinatorResult.Blocked("Fixture approval is outside the M0 allowlist", record)
+
+        val preflight = MovePreflightEvaluator(metadataSource).evaluate(
+            MovePreflightContext(record, approval, permission, policy),
+        )
+        if (preflight !is MovePreflightResult.Ready) {
+            val stopped = transition(
+                record,
+                MoveEvent.PreconditionsChecked(scope, FAILED_PRECONDITIONS),
+            )
+            return MoveCoordinatorResult.Blocked(
+                reason = "Preflight blocked: $preflight",
+                record = stopped ?: record,
+            )
+        }
+
+        val evidence = preflight.toDurableEvidence(approval, now())
+        val exactWriteAccess = writeAccessChecker.hasExactWriteAccess(
+            approval.request.source.contentUri,
+        )
+        record = transition(
+            record,
+            MoveEvent.PreconditionsChecked(
+                scope = scope,
+                preconditions = preflight.asMovePreconditions(exactWriteAccess),
+                evidence = evidence,
+            ),
+        ) ?: return MoveCoordinatorResult.Blocked("Preflight journal write failed", record)
+        if (!exactWriteAccess) {
+            return MoveCoordinatorResult.FailedNoMutation(record)
+        }
+
+        record = transition(record, MoveEvent.JournalPersisted(scope))
+            ?: return MoveCoordinatorResult.Blocked("Pre-update journal marker failed", record)
+        record = transition(record, MoveEvent.UpdateDispatched(scope))
+            ?: return MoveCoordinatorResult.Blocked("Dispatch marker failed", record)
+
+        val updateResult = try {
+            updater.update(approval)
+        } catch (_: RuntimeException) {
+            ExactUpdateResult.Threw
+        }
+        record = when (updateResult) {
+            is ExactUpdateResult.Returned -> transition(
+                record,
+                MoveEvent.UpdateInvocationObserved(
+                    scope,
+                    UpdateInvocationObservation.RETURNED,
+                    updateResult.affectedRows,
+                ),
+            )
+            ExactUpdateResult.Threw -> transition(
+                record,
+                MoveEvent.UpdateInvocationObserved(scope, UpdateInvocationObservation.THREW),
+            )
+        } ?: return MoveCoordinatorResult.Unknown(read(scope))
+
+        if (updateResult is ExactUpdateResult.Returned && updateResult.affectedRows > 1) {
+            return finishAmbiguous(record)
+        }
+        return reconcileRecord(record, permission, policy)
+    }
+
+    fun reconcilePending(
+        scope: MoveScope,
+        permission: MediaPermissionSnapshot,
+    ): MoveCoordinatorResult {
+        val record = read(scope) ?: return MoveCoordinatorResult.Unknown(null)
+        val approval = record.approvalEvidence ?: return MoveCoordinatorResult.Unknown(record)
+        val policy = M0SyntheticMovePolicy.policyFor(approval)
+            ?: return MoveCoordinatorResult.Unknown(record)
+        return reconcileRecord(record, permission, policy)
+    }
+
+    fun recoveryStatus(): MoveRecoveryScanResult = journal.classifyRecovery(processSessionId)
+
+    private fun reconcileRecord(
+        record: MoveJournalRecord,
+        permission: MediaPermissionSnapshot,
+        policy: ApprovedMoveTargetPolicy,
+    ): MoveCoordinatorResult {
+        val approval = record.approvalEvidence ?: return MoveCoordinatorResult.Unknown(record)
+        val result = UnknownMoveReconciler(metadataSource).reconcile(
+            MoveReconciliationContext(
+                journalRecord = record,
+                approval = approval,
+                permission = permission,
+                targetPolicy = policy,
+                checkedAtEpochMillis = now(),
+            ),
+        )
+        val resolution = result.recommendedJournalResolutionFor(record.scope)
+            ?: return MoveCoordinatorResult.Unknown(record)
+        val evidence = when (result) {
+            is MoveReconciliationResult.Succeeded -> result.evidence
+            is MoveReconciliationResult.FailedNoEffect -> result.evidence
+            is MoveReconciliationResult.Unknown,
+            is MoveReconciliationResult.Rejected,
+            -> null
+        }
+        val final = transition(
+            record,
+            MoveEvent.PostUpdateResolved(record.scope, resolution, evidence),
+        ) ?: return MoveCoordinatorResult.Unknown(read(record.scope))
+        return when (final.itemOutcome) {
+            MoveItemOutcome.SUCCEEDED -> MoveCoordinatorResult.Succeeded(final)
+            MoveItemOutcome.FAILED -> MoveCoordinatorResult.FailedNoMutation(final)
+            MoveItemOutcome.UNKNOWN -> MoveCoordinatorResult.Unknown(final)
+            MoveItemOutcome.PENDING -> MoveCoordinatorResult.Unknown(final)
+        }
+    }
+
+    private fun finishAmbiguous(record: MoveJournalRecord): MoveCoordinatorResult {
+        val final = transition(
+            record,
+            MoveEvent.PostUpdateResolved(record.scope, PostUpdateResolution.AMBIGUOUS),
+        )
+        return MoveCoordinatorResult.Unknown(final ?: read(record.scope))
+    }
+
+    private fun transition(record: MoveJournalRecord, event: MoveEvent): MoveJournalRecord? =
+        (journal.transition(
+            scope = record.scope,
+            expectedVersion = record.recordVersion,
+            event = event,
+            nowEpochMillis = now(),
+            processSessionId = processSessionId,
+        ) as? MoveJournalMutationResult.Applied)?.record
+
+    private fun read(scope: MoveScope): MoveJournalRecord? =
+        (journal.read(scope) as? MoveJournalLookupResult.Found)?.record
+
+    private fun now(): Long = nowEpochMillis().also {
+        require(it >= 0) { "Move clock must not return a negative value" }
+    }
+
+    private companion object {
+        val FAILED_PRECONDITIONS = MovePreconditions(
+            writeAccessStillValid = false,
+            sourceIsReadable = false,
+            sourceIdentityMatches = false,
+            sourceRevisionMatches = false,
+            sourceAndTargetShareVolume = false,
+            targetPathIsCompatible = false,
+            targetNameIsAvailable = false,
+        )
+    }
+}

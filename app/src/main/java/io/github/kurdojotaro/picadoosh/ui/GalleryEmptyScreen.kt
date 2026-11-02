@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.R
+import io.github.kurdojotaro.picadoosh.MoveExperimentUiState
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
@@ -33,6 +34,14 @@ fun GalleryEmptyScreen(
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     modifier: Modifier = Modifier,
+    showSyntheticMoveExperiment: Boolean = false,
+    moveExperiment: MoveExperimentUiState = MoveExperimentUiState(),
+    onDiscoverFixtureImage: () -> Unit = {},
+    onDiscoverFixtureVideo: () -> Unit = {},
+    onSelectMoveTarget: (String) -> Unit = {},
+    onConfirmMove: () -> Unit = {},
+    onPrepareUndo: () -> Unit = {},
+    onReconcileMove: () -> Unit = {},
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
@@ -89,8 +98,88 @@ fun GalleryEmptyScreen(
                 Text(stringResource(R.string.media_catalog_loading))
             }
             CatalogResultContent(catalogResult)
+            if (showSyntheticMoveExperiment) {
+                SyntheticMoveExperimentContent(
+                    state = moveExperiment,
+                    onDiscoverFixtureImage = onDiscoverFixtureImage,
+                    onDiscoverFixtureVideo = onDiscoverFixtureVideo,
+                    onSelectMoveTarget = onSelectMoveTarget,
+                    onConfirmMove = onConfirmMove,
+                    onPrepareUndo = onPrepareUndo,
+                    onReconcileMove = onReconcileMove,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun SyntheticMoveExperimentContent(
+    state: MoveExperimentUiState,
+    onDiscoverFixtureImage: () -> Unit,
+    onDiscoverFixtureVideo: () -> Unit,
+    onSelectMoveTarget: (String) -> Unit,
+    onConfirmMove: () -> Unit,
+    onPrepareUndo: () -> Unit,
+    onReconcileMove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        "M0-02 sentetik taşıma deneyi",
+        modifier = modifier,
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Text(
+        "Yalnız ayrı fixture uygulamasının doğrulanmış sentetik öğeleri kullanılabilir. " +
+            "Hedef varsayılan seçilmez; uygulama ve Android onayı ayrıdır.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Button(
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        onClick = onDiscoverFixtureImage,
+    ) { Text("Sentetik fotoğrafı doğrula") }
+    Button(
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        onClick = onDiscoverFixtureVideo,
+    ) { Text("Sentetik videoyu doğrula") }
+    state.sourceSummary?.let { Text("Kaynak: $it", style = MaterialTheme.typography.bodySmall) }
+    if (state.sourceSummary != null && !state.canPrepareUndo) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = { onSelectMoveTarget("ST-01-A") },
+        ) { Text("A: DCIM/Silinecekler/") }
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = { onSelectMoveTarget("ST-01-B") },
+        ) { Text("B: medya türü/Silinecekler/") }
+    }
+    state.targetSummary?.let { Text("Hedef: $it", style = MaterialTheme.typography.bodySmall) }
+    if (state.canConfirm) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onConfirmMove,
+        ) { Text("Bu tek öğe işlemini açıkça onayla") }
+    }
+    if (state.canPrepareUndo) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = onPrepareUndo,
+        ) { Text("Geri alma özetini hazırla") }
+    }
+    if (state.canReconcile) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = onReconcileMove,
+        ) { Text("Belirsiz işlemi salt-okunur uzlaştır") }
+    }
+    if (state.busy) CircularProgressIndicator()
+    Text(state.status, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
