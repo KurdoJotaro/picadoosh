@@ -405,3 +405,9 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Release düzeltmesi:** Fixture-helper package visibility sorgusu ana manifestten debug manifestine taşındı. Debug APK helper sorgusu ve debuggable flag taşır; release APK ikisini de taşımaz. Helper test-only, izinsiz ve üretim dependency'si değildir; sentetik deney UI/controller release başlangıcında erişilebilir değildir.
 - **Kanıt:** Önceki `97/97 JVM`, debug/release ve tüm modül/helper/androidTest build, lint `0 error/9 warning` kanıtı geçerli. Manifest değişikliği sonrası app unit/build/release/lint `PASS`; APK manifest ayrımı `PASS`. Gerçek mutasyon yeniden çalıştırılmadı. Gerçek process-death/power-loss, Xiaomi/OEM ve riskli provider fault injection `NOT RUN`.
 - **Git/sonraki kapı:** Başlangıç HEAD `3cc71decacdf423aa17ea253fad9257618ba7515`; `origin/main=dc197f27f0642d9ac16ab6171639f0d5e5b03357`. Final diff/güvenlik taraması, private repo ve Actions-disabled kontrolü geçerse yalnız `task/M0-02-safe-move` push edilir. PR/merge/main değişikliği yapılmaz; push sonucu aynı dalda kapanış kaydıyla senkronize edilir.
+
+## M0-02 final görev dalı senkronizasyonu — 2026-11-02 (+03:00)
+
+- **Durum:** `PUSH PASS — READY_TO_PR — PR NOT CREATED`. GitHub API ile `KurdoJotaro/picadoosh` Private ve Actions disabled doğrulandı.
+- **Commit/push:** Release helper görünürlük düzeltmesi ve inceleme kaydı `51b41a7212ab9c781c19a44ce4aa4fd523ea9446` olarak yalnız `task/M0-02-safe-move` dalına normal push edildi. Final secret/path/media/model/build-output/diff taraması `PASS`; yalnız hash-kilitli iki küçük sentetik fixture beklenen binary dosyalardır.
+- **Sınır/sonraki kapı:** Bu kapanış kaydı docs-only commit ile aynı görev dalına senkronize edilir ve yerel/uzak HEAD eşliği doğrulanır. `main` değişmedi; PR/merge/force-push yapılmadı. PR oluşturma ve merge kullanıcıya aittir; gerçek process-death/power-loss ve Xiaomi/OEM kontrolleri `NOT RUN` kalır.
