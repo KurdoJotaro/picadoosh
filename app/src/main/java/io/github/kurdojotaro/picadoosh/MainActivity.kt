@@ -13,13 +13,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.SyntheticFixtureKey
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidReadOnlyMediaCatalog
-import io.github.kurdojotaro.picadoosh.ui.GalleryEmptyScreen
+import io.github.kurdojotaro.picadoosh.ui.GalleryScreen
 import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
 import java.util.concurrent.Executors
 
@@ -28,6 +29,8 @@ class MainActivity : ComponentActivity() {
     private val catalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(contentResolver) }
+    private val thumbnailLoaderDelegate = lazy { MediaThumbnailLoader(contentResolver) }
+    private val thumbnailLoader by thumbnailLoaderDelegate
     private val moveControllerDelegate: Lazy<SyntheticMoveExperimentController> = lazy {
         SyntheticMoveExperimentController(
             context = this,
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
     private var catalogResult by mutableStateOf<MediaCatalogResult?>(null)
     private var catalogLoading by mutableStateOf(false)
+    private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var moveExperiment by mutableStateOf(MoveExperimentUiState())
 
     private val permissionLauncher = registerForActivityResult(
@@ -71,13 +75,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             PicadooshTheme {
                 when (AppLaunchContract.initialDestination) {
-                    AppDestination.GALLERY -> GalleryEmptyScreen(
+                    AppDestination.GALLERY -> GalleryScreen(
                         permission = permission,
                         permissionChange = permissionChange,
                         catalogResult = catalogResult,
                         catalogLoading = catalogLoading,
+                        selectedItem = GalleryPresentation.retainSelection(
+                            selectedMedia,
+                            permission,
+                            catalogResult,
+                        ),
+                        thumbnailLoader = thumbnailLoader,
+                        catalogLimit = CATALOG_LIMIT,
                         onRequestPermission = ::requestMediaPermission,
                         onRefreshCatalog = ::refreshCatalog,
+                        onSelectItem = { selectedMedia = it },
+                        onCloseViewer = { selectedMedia = null },
                         showSyntheticMoveExperiment = isDebuggableBuild,
                         moveExperiment = moveExperiment,
                         onDiscoverFixtureImage = {
@@ -105,6 +118,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         catalogRequestGate.invalidate()
         backgroundExecutor.shutdownNow()
+        if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.close()
         if (moveControllerDelegate.isInitialized()) moveController.close()
         super.onDestroy()
     }
@@ -123,6 +137,8 @@ class MainActivity : ComponentActivity() {
     private fun invalidateCatalogRequests() {
         catalogRequestGate.invalidate()
         catalogLoading = false
+        selectedMedia = null
+        if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.invalidate()
         if (catalogResult is MediaCatalogResult.Available) {
             catalogResult = MediaCatalogResult.RefreshRequired
         }
@@ -173,6 +189,6 @@ class MainActivity : ComponentActivity() {
         get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     private companion object {
-        const val CATALOG_LIMIT = 100
+        const val CATALOG_LIMIT = 500
     }
 }

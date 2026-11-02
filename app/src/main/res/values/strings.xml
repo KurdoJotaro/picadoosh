@@ -2,12 +2,6 @@
 <resources>
     <string name="app_name">Picadoosh</string>
     <string name="gallery_title">Galeri</string>
-    <string name="media_scope_none">Medya izni yok</string>
-    <string name="media_scope_selected">Yalnız seçili fotoğraf/video erişimi</string>
-    <string name="media_scope_images">Tam fotoğraf erişimi, video erişimi yok</string>
-    <string name="media_scope_videos">Tam video erişimi, fotoğraf erişimi yok</string>
-    <string name="media_scope_mixed">Tam ve seçili medya erişimi birlikte etkin</string>
-    <string name="media_scope_full">Tam fotoğraf ve video erişimi</string>
     <string name="media_scope_detail">Fotoğraflar: %1$s • Videolar: %2$s • Seçili medya: %3$s</string>
     <string name="media_permission_rationale">Bu deney yalnız erişilebilir fotoğraf/video katalog kimliklerini ve depolama hacmini okur. Medya içeriğini değiştirmez; izin ve tarama yalnız aşağıdaki açık eylemlerle başlar.</string>
     <string name="media_permission_manage">Medya erişimini seç</string>
@@ -19,12 +13,27 @@
     <string name="media_catalog_refresh_required">Uygulama yeniden öne geldi. Erişim kapsamı değişmiş olabileceğinden kataloğu açıkça yeniden tarayın.</string>
     <string name="media_catalog_failed">Katalog okunamadı. Hiçbir medya değiştirilmedi.</string>
     <string name="media_catalog_empty">Erişilebilir medya koleksiyonu boş.</string>
-    <string name="media_catalog_count">Görünen medya: %1$d (en fazla 100)</string>
-    <string name="media_kind_image">Fotoğraf</string>
-    <string name="media_kind_video">Video</string>
+    <string name="media_catalog_count">Görünen: %1$d (en fazla %2$d)</string>
     <string name="media_permission_granted">Medya erişimi verildi.</string>
     <string name="media_permission_revoked">Medya erişimi kaldırıldı; önceki katalog temizlendi.</string>
     <string name="media_permission_changed">Medya erişim kapsamı değişti; katalog yeniden sorgulanmalıdır.</string>
     <string name="yes">evet</string>
     <string name="no">hayır</string>
+    <string name="media_scope_none_short">İzin yok</string>
+    <string name="media_scope_selected_short">Seçili</string>
+    <string name="media_scope_images_short">Fotoğraflar</string>
+    <string name="media_scope_videos_short">Videolar</string>
+    <string name="media_scope_mixed_short">Kısmi</string>
+    <string name="media_scope_full_short">Tam erişim</string>
+    <string name="media_partial_access_banner">Yalnız Android’in erişime açtığı seçili medya gösterilir.</string>
+    <string name="gallery_filter_all">Tümü</string>
+    <string name="gallery_filter_images">Fotoğraf</string>
+    <string name="gallery_filter_videos">Video</string>
+    <string name="gallery_sort_newest">Yeniden eskiye</string>
+    <string name="gallery_sort_oldest">Eskiden yeniye</string>
+    <string name="gallery_filter_empty">Bu filtrede erişilebilir medya yok.</string>
+    <string name="gallery_back">Geri</string>
+    <string name="gallery_thumbnail_unavailable">Önizleme yok</string>
+    <string name="gallery_media_unavailable">Medya artık erişilebilir değil. Silinmiş kabul edilmedi.</string>
+    <string name="synthetic_tools_toggle">M0–02 test araçları</string>
 </resources>

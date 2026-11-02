@@ -1,0 +1,86 @@
+package io.github.kurdojotaro.picadoosh
+
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class GalleryPresentationTest {
+    @Test
+    fun `filter and date ordering are deterministic`() {
+        val oldestImage = item(1, MediaKind.IMAGE, 10)
+        val video = item(2, MediaKind.VIDEO, 20)
+        val newestImage = item(3, MediaKind.IMAGE, 30)
+        val items = listOf(video, oldestImage, newestImage)
+
+        assertEquals(
+            listOf(newestImage, oldestImage),
+            GalleryPresentation.visibleItems(
+                items,
+                GalleryFilter.IMAGES,
+                GallerySort.NEWEST_FIRST,
+            ),
+        )
+        assertEquals(
+            listOf(oldestImage, video, newestImage),
+            GalleryPresentation.visibleItems(items, GalleryFilter.ALL, GallerySort.OLDEST_FIRST),
+        )
+    }
+
+    @Test
+    fun `permission or catalog invalidation clears selected content`() {
+        val selected = item(1, MediaKind.IMAGE, 10)
+        val permission = MediaPermissionSnapshot(fullImageAccess = true)
+
+        assertEquals(
+            selected,
+            GalleryPresentation.retainSelection(
+                selected,
+                permission,
+                MediaCatalogResult.Available(listOf(selected)),
+            ),
+        )
+        assertNull(
+            GalleryPresentation.retainSelection(
+                selected,
+                permission,
+                MediaCatalogResult.RefreshRequired,
+            ),
+        )
+        assertNull(
+            GalleryPresentation.retainSelection(
+                selected,
+                MediaPermissionSnapshot(),
+                MediaCatalogResult.Available(listOf(selected)),
+            ),
+        )
+    }
+
+    @Test
+    fun `selection is not rebound to a different item`() {
+        val selected = item(1, MediaKind.IMAGE, 10)
+        val replacement = item(2, MediaKind.IMAGE, 10)
+
+        assertNull(
+            GalleryPresentation.retainSelection(
+                selected,
+                MediaPermissionSnapshot(fullImageAccess = true),
+                MediaCatalogResult.Available(listOf(replacement)),
+            ),
+        )
+    }
+
+    private fun item(id: Long, kind: MediaKind, modified: Long) = MediaCatalogItem(
+        mediaStoreId = id,
+        volumeName = "external_primary",
+        contentUri = "content://media/$kind/$id",
+        kind = kind,
+        displayName = "item-$id",
+        mimeType = if (kind == MediaKind.IMAGE) "image/jpeg" else "video/mp4",
+        sizeBytes = 100,
+        modifiedEpochSeconds = modified,
+    )
+}

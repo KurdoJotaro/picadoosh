@@ -1,0 +1,729 @@
+package io.github.kurdojotaro.picadoosh.ui
+
+import android.annotation.SuppressLint
+import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.github.kurdojotaro.picadoosh.GalleryFilter
+import io.github.kurdojotaro.picadoosh.GalleryPresentation
+import io.github.kurdojotaro.picadoosh.GallerySort
+import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
+import io.github.kurdojotaro.picadoosh.MoveExperimentUiState
+import io.github.kurdojotaro.picadoosh.R
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionScope
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun GalleryScreen(
+    permission: MediaPermissionSnapshot,
+    permissionChange: MediaPermissionChange,
+    catalogResult: MediaCatalogResult?,
+    catalogLoading: Boolean,
+    selectedItem: MediaCatalogItem?,
+    thumbnailLoader: MediaThumbnailLoader,
+    onRequestPermission: () -> Unit,
+    onRefreshCatalog: () -> Unit,
+    onSelectItem: (MediaCatalogItem) -> Unit,
+    onCloseViewer: () -> Unit,
+    modifier: Modifier = Modifier,
+    catalogLimit: Int = 500,
+    showSyntheticMoveExperiment: Boolean = false,
+    moveExperiment: MoveExperimentUiState = MoveExperimentUiState(),
+    onDiscoverFixtureImage: () -> Unit = {},
+    onDiscoverFixtureVideo: () -> Unit = {},
+    onSelectMoveTarget: (String) -> Unit = {},
+    onConfirmMove: () -> Unit = {},
+    onPrepareUndo: () -> Unit = {},
+    onReconcileMove: () -> Unit = {},
+) {
+    val gridState = rememberLazyGridState()
+    BackHandler(enabled = selectedItem != null, onBack = onCloseViewer)
+    Surface(modifier = modifier.fillMaxSize()) {
+        if (selectedItem != null) {
+            MediaViewer(
+                item = selectedItem,
+                thumbnailLoader = thumbnailLoader,
+                onBack = onCloseViewer,
+            )
+        } else {
+            GalleryCatalog(
+                permission = permission,
+                permissionChange = permissionChange,
+                catalogResult = catalogResult,
+                catalogLoading = catalogLoading,
+                thumbnailLoader = thumbnailLoader,
+                catalogLimit = catalogLimit,
+                onRequestPermission = onRequestPermission,
+                onRefreshCatalog = onRefreshCatalog,
+                onSelectItem = onSelectItem,
+                gridState = gridState,
+                showSyntheticMoveExperiment = showSyntheticMoveExperiment,
+                moveExperiment = moveExperiment,
+                onDiscoverFixtureImage = onDiscoverFixtureImage,
+                onDiscoverFixtureVideo = onDiscoverFixtureVideo,
+                onSelectMoveTarget = onSelectMoveTarget,
+                onConfirmMove = onConfirmMove,
+                onPrepareUndo = onPrepareUndo,
+                onReconcileMove = onReconcileMove,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GalleryCatalog(
+    permission: MediaPermissionSnapshot,
+    permissionChange: MediaPermissionChange,
+    catalogResult: MediaCatalogResult?,
+    catalogLoading: Boolean,
+    thumbnailLoader: MediaThumbnailLoader,
+    catalogLimit: Int,
+    onRequestPermission: () -> Unit,
+    onRefreshCatalog: () -> Unit,
+    onSelectItem: (MediaCatalogItem) -> Unit,
+    gridState: LazyGridState,
+    showSyntheticMoveExperiment: Boolean,
+    moveExperiment: MoveExperimentUiState,
+    onDiscoverFixtureImage: () -> Unit,
+    onDiscoverFixtureVideo: () -> Unit,
+    onSelectMoveTarget: (String) -> Unit,
+    onConfirmMove: () -> Unit,
+    onPrepareUndo: () -> Unit,
+    onReconcileMove: () -> Unit,
+) {
+    var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
+    var showDebugTools by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(stringResource(R.string.gallery_title), style = MaterialTheme.typography.headlineMedium)
+                TextButton(onClick = { showPermissionDetails = !showPermissionDetails }) {
+                    Text(permission.shortScopeText())
+                }
+            }
+            if (showPermissionDetails) {
+                Text(permission.detailText(), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.media_permission_rationale),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (permission.scope == MediaPermissionScope.SELECTED ||
+                permission.scope == MediaPermissionScope.MIXED
+            ) {
+                StatusMessage(
+                    text = stringResource(R.string.media_partial_access_banner),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                )
+            }
+            if (permissionChange != MediaPermissionChange.INITIAL &&
+                permissionChange != MediaPermissionChange.UNCHANGED
+            ) {
+                StatusMessage(
+                    text = permissionChange.messageText(),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    modifier = Modifier.weight(1f),
+                    onClick = onRequestPermission,
+                ) { Text(stringResource(R.string.media_permission_manage)) }
+                Button(
+                    modifier = Modifier.weight(1f),
+                    enabled = permission.canReadVisualMedia && !catalogLoading,
+                    onClick = onRefreshCatalog,
+                ) { Text(stringResource(R.string.media_catalog_refresh)) }
+            }
+            if (showSyntheticMoveExperiment) {
+                TextButton(onClick = { showDebugTools = !showDebugTools }) {
+                    Text(stringResource(R.string.synthetic_tools_toggle))
+                }
+            }
+        }
+
+        if (showDebugTools && showSyntheticMoveExperiment) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SyntheticMoveExperimentContent(
+                    state = moveExperiment,
+                    onDiscoverFixtureImage = onDiscoverFixtureImage,
+                    onDiscoverFixtureVideo = onDiscoverFixtureVideo,
+                    onSelectMoveTarget = onSelectMoveTarget,
+                    onConfirmMove = onConfirmMove,
+                    onPrepareUndo = onPrepareUndo,
+                    onReconcileMove = onReconcileMove,
+                )
+            }
+        } else {
+            GalleryResultContent(
+                result = catalogResult,
+                loading = catalogLoading,
+                thumbnailLoader = thumbnailLoader,
+                catalogLimit = catalogLimit,
+                onSelectItem = onSelectItem,
+                gridState = gridState,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GalleryResultContent(
+    result: MediaCatalogResult?,
+    loading: Boolean,
+    thumbnailLoader: MediaThumbnailLoader,
+    catalogLimit: Int,
+    onSelectItem: (MediaCatalogItem) -> Unit,
+    gridState: LazyGridState,
+    modifier: Modifier = Modifier,
+) {
+    if (loading) {
+        CenteredState(modifier) {
+            CircularProgressIndicator()
+            Text(stringResource(R.string.media_catalog_loading))
+        }
+        return
+    }
+    when (result) {
+        null -> CenteredState(modifier) { Text(stringResource(R.string.media_catalog_not_started)) }
+        MediaCatalogResult.PermissionRequired -> CenteredState(modifier) {
+            Text(stringResource(R.string.media_permission_required))
+        }
+        MediaCatalogResult.AccessRevokedOrMissing -> CenteredState(modifier) {
+            Text(
+                stringResource(R.string.media_access_revoked_or_missing),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        MediaCatalogResult.RefreshRequired -> CenteredState(modifier) {
+            Text(
+                stringResource(R.string.media_catalog_refresh_required),
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        MediaCatalogResult.QueryFailed -> CenteredState(modifier) {
+            Text(
+                stringResource(R.string.media_catalog_failed),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        is MediaCatalogResult.Available -> {
+            if (result.items.isEmpty()) {
+                CenteredState(modifier) { Text(stringResource(R.string.media_catalog_empty)) }
+            } else {
+                MediaGrid(
+                    items = result.items,
+                    thumbnailLoader = thumbnailLoader,
+                    catalogLimit = catalogLimit,
+                    onSelectItem = onSelectItem,
+                    gridState = gridState,
+                    modifier = modifier,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaGrid(
+    items: List<MediaCatalogItem>,
+    thumbnailLoader: MediaThumbnailLoader,
+    catalogLimit: Int,
+    onSelectItem: (MediaCatalogItem) -> Unit,
+    gridState: LazyGridState,
+    modifier: Modifier = Modifier,
+) {
+    var filterName by rememberSaveable { mutableStateOf(GalleryFilter.ALL.name) }
+    var sortName by rememberSaveable { mutableStateOf(GallerySort.NEWEST_FIRST.name) }
+    val filter = GalleryFilter.valueOf(filterName)
+    val sort = GallerySort.valueOf(sortName)
+    val visibleItems = remember(items, filter, sort) {
+        GalleryPresentation.visibleItems(items, filter, sort)
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GalleryFilter.entries.forEach { option ->
+                FilterChip(
+                    modifier = Modifier.weight(1f),
+                    selected = filter == option,
+                    onClick = { filterName = option.name },
+                    label = {
+                        Text(
+                            when (option) {
+                                GalleryFilter.ALL -> stringResource(R.string.gallery_filter_all)
+                                GalleryFilter.IMAGES -> stringResource(R.string.gallery_filter_images)
+                                GalleryFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                stringResource(R.string.media_catalog_count, visibleItems.size, catalogLimit),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(
+                onClick = {
+                    sortName = if (sort == GallerySort.NEWEST_FIRST) {
+                        GallerySort.OLDEST_FIRST.name
+                    } else {
+                        GallerySort.NEWEST_FIRST.name
+                    }
+                },
+            ) {
+                Text(
+                    if (sort == GallerySort.NEWEST_FIRST) {
+                        stringResource(R.string.gallery_sort_newest)
+                    } else {
+                        stringResource(R.string.gallery_sort_oldest)
+                    },
+                )
+            }
+        }
+        if (visibleItems.isEmpty()) {
+            CenteredState(Modifier.weight(1f)) {
+                Text(stringResource(R.string.gallery_filter_empty))
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 104.dp),
+                modifier = Modifier.fillMaxSize(),
+                state = gridState,
+                contentPadding = PaddingValues(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(visibleItems, key = { it.contentUri }) { item ->
+                    MediaGridCell(item, thumbnailLoader, onSelectItem)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaGridCell(
+    item: MediaCatalogItem,
+    thumbnailLoader: MediaThumbnailLoader,
+    onSelectItem: (MediaCatalogItem) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable { onSelectItem(item) },
+    ) {
+        AsyncThumbnail(
+            contentUri = item.contentUri,
+            loader = thumbnailLoader,
+            requestedEdge = GRID_THUMBNAIL_EDGE,
+            contentDescription = item.displayName,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (item.kind == MediaKind.VIDEO) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp),
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.65f),
+            ) {
+                Text(
+                    text = "▶",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = Color.White,
+                )
+            }
+        }
+        Text(
+            text = item.displayName,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MediaViewer(
+    item: MediaCatalogItem,
+    thumbnailLoader: MediaThumbnailLoader,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onBack) {
+                Text(stringResource(R.string.gallery_back), color = Color.White)
+            }
+            Text(
+                text = item.displayName,
+                modifier = Modifier.weight(1f),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.kind == MediaKind.IMAGE) {
+                AsyncThumbnail(
+                    contentUri = item.contentUri,
+                    loader = thumbnailLoader,
+                    requestedEdge = VIEWER_THUMBNAIL_EDGE,
+                    contentDescription = item.displayName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    showFailureText = true,
+                )
+            } else {
+                ReadOnlyVideoPlayer(item)
+            }
+        }
+        Text(
+            text = item.modifiedDateText(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun AsyncThumbnail(
+    contentUri: String,
+    loader: MediaThumbnailLoader,
+    requestedEdge: Int,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    showFailureText: Boolean = false,
+) {
+    var bitmap by remember(contentUri, requestedEdge) { mutableStateOf<Bitmap?>(null) }
+    var finished by remember(contentUri, requestedEdge) { mutableStateOf(false) }
+    DisposableEffect(loader, contentUri, requestedEdge) {
+        bitmap = null
+        finished = false
+        val request = loader.load(contentUri, requestedEdge, requestedEdge) { loaded ->
+            bitmap = loaded
+            finished = true
+        }
+        onDispose { request.cancel() }
+    }
+    val loaded = bitmap
+    if (loaded != null) {
+        Image(
+            bitmap = loaded.asImageBitmap(),
+            contentDescription = contentDescription,
+            modifier = modifier,
+            contentScale = contentScale,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                !finished -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                showFailureText -> Text(
+                    stringResource(R.string.gallery_media_unavailable),
+                    modifier = Modifier.padding(16.dp),
+                    textAlign = TextAlign.Center,
+                )
+                else -> Text(
+                    stringResource(R.string.gallery_thumbnail_unavailable),
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@SuppressLint("UseKtx") // The project intentionally has no direct core-ktx dependency.
+private fun ReadOnlyVideoPlayer(item: MediaCatalogItem) {
+    val uri = remember(item.contentUri) { Uri.parse(item.contentUri) }
+    var failed by remember(item.contentUri) { mutableStateOf(false) }
+    if (uri.scheme != ContentResolver.SCHEME_CONTENT || failed) {
+        Text(
+            stringResource(R.string.gallery_media_unavailable),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+        return
+    }
+    val context = LocalContext.current
+    val videoView = remember(item.contentUri) {
+        VideoView(context).apply {
+            val controls = MediaController(context)
+            controls.setAnchorView(this)
+            setMediaController(controls)
+            setOnPreparedListener { player ->
+                player.isLooping = false
+                seekTo(1)
+            }
+            setOnErrorListener { _, _, _ ->
+                failed = true
+                true
+            }
+            setVideoURI(uri)
+        }
+    }
+    DisposableEffect(videoView) {
+        onDispose { videoView.stopPlayback() }
+    }
+    AndroidView(
+        factory = { videoView },
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
+    )
+}
+
+@Composable
+private fun CenteredState(
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        content = content,
+    )
+}
+
+@Composable
+private fun StatusMessage(text: String, color: Color) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = color,
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        Text(text, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun SyntheticMoveExperimentContent(
+    state: MoveExperimentUiState,
+    onDiscoverFixtureImage: () -> Unit,
+    onDiscoverFixtureVideo: () -> Unit,
+    onSelectMoveTarget: (String) -> Unit,
+    onConfirmMove: () -> Unit,
+    onPrepareUndo: () -> Unit,
+    onReconcileMove: () -> Unit,
+) {
+    Text("M0-02 sentetik taşıma deneyi", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Yalnız ayrı fixture uygulamasının doğrulanmış sentetik öğeleri kullanılabilir. " +
+            "Hedef varsayılan seçilmez; uygulama ve Android onayı ayrıdır.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Button(
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        onClick = onDiscoverFixtureImage,
+    ) { Text("Sentetik fotoğrafı doğrula") }
+    Button(
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        onClick = onDiscoverFixtureVideo,
+    ) { Text("Sentetik videoyu doğrula") }
+    state.sourceSummary?.let { Text("Kaynak: $it", style = MaterialTheme.typography.bodySmall) }
+    if (state.sourceSummary != null && !state.canPrepareUndo) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = { onSelectMoveTarget("ST-01-A") },
+        ) { Text("A: DCIM/Silinecekler/") }
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = { onSelectMoveTarget("ST-01-B") },
+        ) { Text("B: medya türü/Silinecekler/") }
+    }
+    state.targetSummary?.let { Text("Hedef: $it", style = MaterialTheme.typography.bodySmall) }
+    if (state.canConfirm) {
+        Button(modifier = Modifier.fillMaxWidth(), onClick = onConfirmMove) {
+            Text("Bu tek öğe işlemini açıkça onayla")
+        }
+    }
+    if (state.canPrepareUndo) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = onPrepareUndo,
+        ) { Text("Geri alma özetini hazırla") }
+    }
+    if (state.canReconcile) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = onReconcileMove,
+        ) { Text("Belirsiz işlemi salt-okunur uzlaştır") }
+    }
+    if (state.busy) CircularProgressIndicator()
+    Text(state.status, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun MediaPermissionSnapshot.shortScopeText(): String = when (scope) {
+    MediaPermissionScope.NONE -> stringResource(R.string.media_scope_none_short)
+    MediaPermissionScope.SELECTED -> stringResource(R.string.media_scope_selected_short)
+    MediaPermissionScope.IMAGES_ONLY -> stringResource(R.string.media_scope_images_short)
+    MediaPermissionScope.VIDEOS_ONLY -> stringResource(R.string.media_scope_videos_short)
+    MediaPermissionScope.MIXED -> stringResource(R.string.media_scope_mixed_short)
+    MediaPermissionScope.FULL -> stringResource(R.string.media_scope_full_short)
+}
+
+@Composable
+private fun MediaPermissionSnapshot.detailText(): String = stringResource(
+    R.string.media_scope_detail,
+    fullImageAccess.yesNoText(),
+    fullVideoAccess.yesNoText(),
+    selectedVisualAccess.yesNoText(),
+)
+
+@Composable
+private fun Boolean.yesNoText(): String = if (this) {
+    stringResource(R.string.yes)
+} else {
+    stringResource(R.string.no)
+}
+
+@Composable
+private fun MediaPermissionChange.messageText(): String = when (this) {
+    MediaPermissionChange.INITIAL,
+    MediaPermissionChange.UNCHANGED,
+    -> ""
+    MediaPermissionChange.GRANTED -> stringResource(R.string.media_permission_granted)
+    MediaPermissionChange.REVOKED -> stringResource(R.string.media_permission_revoked)
+    MediaPermissionChange.SCOPE_CHANGED -> stringResource(R.string.media_permission_changed)
+}
+
+private fun MediaCatalogItem.modifiedDateText(): String = DateFormat.getDateTimeInstance(
+    DateFormat.MEDIUM,
+    DateFormat.SHORT,
+).format(Date(modifiedEpochSeconds * 1_000))
+
+private const val GRID_THUMBNAIL_EDGE = 320
+private const val VIEWER_THUMBNAIL_EDGE = 1_600
