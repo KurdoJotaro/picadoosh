@@ -466,3 +466,9 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - LiteRT-LM `v0.18.1` resmî kaynak ağacında ağ/telemetri gönderim yolu bulunmadı; metrics bileşenleri yalnız yerel benchmark verisidir. Bu yalnız kaynak düzeyi `PASS`; indirilen AAR ve gerçek dependency grafiği görülmeden binary/runtime sıfır-ağ kararı `NOT VERIFIED`.
 - Sentetik ölçüm için geçici kapı kaydedildi: Türkçe `Recall@5 >= 0,70`, `Recall@10 >= 0,85`, ana gruplarda `Recall@5 >= 0,50`, ayrıca finite/doğru boyut/normalize vektör zorunluluğu. Eşik gerçek fotoğraf ürün kalitesi garantisi değildir.
 - Sonraki güvenli adım değişmedi: kullanıcı yaklaşık 409 MB resmî AAR+model indirmesini açıkça onaylar; artefaktlar ignored `models/` alanında exact hash/binary yüzey denetiminden geçer; ardından test-only Java izolasyonuyla Pixel 8/API35 ölçümü hazırlanır. Onay olmadan indirme veya dependency eklenmez.
+
+### M0-04 Java benchmark izolasyonu — 2026-11-02 23:38 (+03:00)
+
+- `:test-tools:ai-benchmark` ayrı, izinsiz, backup/D2D kapalı `testOnly` uygulama olarak hazır. AGP `enableKotlin=false` ile Java-only tutulur; proje Kotlin/Compose 2.2.10 değişmedi. Üretim `:app` runtime graph'ında benchmark, fixture-owner veya LiteRT yoktur.
+- Exact EmbeddingGemma 2 dosya adı/boyutu/SHA ve yalnız benchmark app-private external model dizini kodla kilitlidir; indirme/üretme yolu yok. Model/runtime olmadan benchmark APK+test APK build, lint, mevcut JVM ve app debug/release kapıları `PASS`. İlk lint asset-task bağı hatası düzeltildi.
+- Gerçek isolation instrumentation, AAR binary yüzeyi, model hash, Pixel 8 load/inference/kalite/gecikme/RAM ve ürün entegrasyonu `NOT RUN`. Kullanıcının yaklaşık 409 MB resmî indirmeye açık onayı hâlâ zorunlu; onay olmadan dependency/model edinimi yapılmaz.

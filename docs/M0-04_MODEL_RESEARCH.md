@@ -41,6 +41,12 @@ Bu sonuç yalnız **kaynak ön denetimi PASS** anlamına gelir. İndirilmiş Goo
 
 İlk Android koşusu ürün seçimi değil, kontrollü aday ölçümüdür. Aynı 36 sahne ve 60 gold sorguda Türkçe toplam için geçici yeterlilik kapısı `Recall@5 >= 0,70` ve `Recall@10 >= 0,85`; her ana sorgu grubunda `Recall@5 >= 0,50`; tüm vektörler finite, doğru boyutlu ve yeniden normalize edilmiş olmalıdır. Recall@1, MRR, nDCG@10, yükleme/gecikme ve PSS ayrıca ham değerleriyle raporlanır. Bu eşikler sentetik setin gerçek fotoğraf dağılımını temsil ettiği iddiası değildir; kapı geçilse bile otomatik kişisel medya indeksleme yetkisi vermez. Kapı geçilmezse galeri arama UI'si ve kalıcı ürün runtime'ı eklenmez.
 
+### Android benchmark izolasyonu
+
+`test-tools:ai-benchmark`, ayrı `testOnly` application ID ile ve AGP 9.5'in modül düzeyi `enableKotlin = false` kapısıyla hazırlandı. Bu modül üretim `:app` dependency grafiğinde değildir ve izni yoktur; mevcut Kotlin/Compose `2.2.10` sürümünü değiştirmez. LiteRT-LM daha yeni Kotlin metadata taşısa bile aday runtime yalnız Java instrumentation kodundan ölçülebilir. Model için kabul edilen tek konum benchmark uygulamasının app-private external `models/` dizini, tek dosya adı, tam boyut ve tam SHA-256'dır. İndirme veya dosya oluşturma davranışı modülde bulunmaz.
+
+İzolasyon APK ve test APK'sı model/runtime dependency'si olmadan çevrimdışı derlendi. Gerçek cihaz testi, model dosyası ve LiteRT bağımlılığı henüz eklenmediğinden `NOT RUN`; bu iskelet tek başına runtime uyumluluğu veya inference başarısı kanıtı değildir.
+
 ## Benchmark veri sınırı
 
 `M0-04_BENCHMARK_SCENES.tsv` ve `M0-04_BENCHMARK_QUERIES.tsv`, Picadoosh için sıfırdan tanımlanmış sentetik test setidir. Üretilen raster görseller yalnız test/benchmark alanında oluşturulur; release APK'ya ve Git'e görüntü olarak eklenmez. Bu çizim seti kişisel veri içermez fakat gerçek fotoğraf dağılımını temsil etmez; cihaz üzerinde gerçek ürün kalitesi iddiası için tek başına yeterli değildir.
