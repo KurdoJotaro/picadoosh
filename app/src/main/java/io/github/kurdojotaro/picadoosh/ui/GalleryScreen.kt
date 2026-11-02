@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -96,34 +99,43 @@ fun GalleryScreen(
 ) {
     val gridState = rememberLazyGridState()
     BackHandler(enabled = selectedItem != null, onBack = onCloseViewer)
-    Surface(modifier = modifier.fillMaxSize()) {
-        if (selectedItem != null) {
-            MediaViewer(
-                item = selectedItem,
-                thumbnailLoader = thumbnailLoader,
-                onBack = onCloseViewer,
-            )
-        } else {
-            GalleryCatalog(
-                permission = permission,
-                permissionChange = permissionChange,
-                catalogResult = catalogResult,
-                catalogLoading = catalogLoading,
-                thumbnailLoader = thumbnailLoader,
-                catalogLimit = catalogLimit,
-                onRequestPermission = onRequestPermission,
-                onRefreshCatalog = onRefreshCatalog,
-                onSelectItem = onSelectItem,
-                gridState = gridState,
-                showSyntheticMoveExperiment = showSyntheticMoveExperiment,
-                moveExperiment = moveExperiment,
-                onDiscoverFixtureImage = onDiscoverFixtureImage,
-                onDiscoverFixtureVideo = onDiscoverFixtureVideo,
-                onSelectMoveTarget = onSelectMoveTarget,
-                onConfirmMove = onConfirmMove,
-                onPrepareUndo = onPrepareUndo,
-                onReconcileMove = onReconcileMove,
-            )
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = if (selectedItem == null) MaterialTheme.colorScheme.background else Color.Black,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            if (selectedItem != null) {
+                MediaViewer(
+                    item = selectedItem,
+                    thumbnailLoader = thumbnailLoader,
+                    onBack = onCloseViewer,
+                )
+            } else {
+                GalleryCatalog(
+                    permission = permission,
+                    permissionChange = permissionChange,
+                    catalogResult = catalogResult,
+                    catalogLoading = catalogLoading,
+                    thumbnailLoader = thumbnailLoader,
+                    catalogLimit = catalogLimit,
+                    onRequestPermission = onRequestPermission,
+                    onRefreshCatalog = onRefreshCatalog,
+                    onSelectItem = onSelectItem,
+                    gridState = gridState,
+                    showSyntheticMoveExperiment = showSyntheticMoveExperiment,
+                    moveExperiment = moveExperiment,
+                    onDiscoverFixtureImage = onDiscoverFixtureImage,
+                    onDiscoverFixtureVideo = onDiscoverFixtureVideo,
+                    onSelectMoveTarget = onSelectMoveTarget,
+                    onConfirmMove = onConfirmMove,
+                    onPrepareUndo = onPrepareUndo,
+                    onReconcileMove = onReconcileMove,
+                )
+            }
         }
     }
 }

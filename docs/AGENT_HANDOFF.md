@@ -430,3 +430,10 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **APK:** Debug `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `21FD5EFC7A41572086C18260C795F43255FA62D1C4943E8F1257F8D8E56A70CF`. Unsigned release `app/build/outputs/apk/release/app-release-unsigned.apk`, SHA-256 `BF2B48733F667D5B15C1F85B9ADDECA217A5E51743A905E27F0FF7B14AB064AF`.
 - **Güvenlik:** 39 karar/P0 korunur, `AI-LANG-01` açık. Yeni dependency/izin/ağ/telemetri/AI veya medya mutasyonu yok; M0-02 sentetik mutation sınırı genişletilmedi.
 - **Bekleyen kullanıcı kanıtı:** Pixel 8/API35'te yeni debug APK'yı kullanıcı Android Studio ile çalıştırıp yalnız sentetik fixture'larla grid, filtre/sort, foto viewer, video kontrolleri, geri+scroll ve kısmi/revoked izin sonrası stale-content temizliğini doğrular. Bu GUI smoke tamamlanana kadar bu davranışlar `NOT RUN (USER GUI)`; ajan PASS yazmaz.
+
+## Galeri v1 kullanıcı smoke ve safe-insets düzeltmesi — 2026-11-02 19:00 (+03:00)
+
+- **Kullanıcı kanıtı:** Pixel 8/API35'te Galeri açılışı, grid, foto/video viewer, filtre, tarih sırası ve medya erişimi `PASS (USER-VERIFIED)`. Ekrandaki `Geri` düğmesi `FAIL`; screenshot düğme/başlığın status bar ve cutout alanıyla çakıştığını gösterdi. Sistem geri hareketi `NOT VERIFIED`.
+- **Düzeltme:** Galeri/viewer etkileşimli içeriğine `WindowInsets.safeDrawing` uygulandı; Android 15 edge-to-edge altında üst düğme artık sistem dokunma alanının altına yerleşir. Yalnız `GalleryScreen.kt`; izin, katalog, thumbnail, video veya medya mutasyonu değişmedi.
+- **Otomasyon:** App unit `12/12 PASS`; debug/release build `PASS`; lint `0 error/4 warning`; diff check `PASS`. Debug SHA-256 `13798B1D25AA697C3FD5D21766B552A509CFF858C05CF48BC64BE561D9CC3DC7`.
+- **Bekleyen tek smoke:** Kullanıcı yeni APK'yı Run ile yükleyip foto/video viewer'da ekrandaki `Geri`ye basmalı; grid'e ve önceki scroll konumuna dönüş `USER RETEST NOT RUN`. Push/PR/main değişikliği yok.
