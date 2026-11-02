@@ -411,3 +411,12 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Durum:** `PUSH PASS — READY_TO_PR — PR NOT CREATED`. GitHub API ile `KurdoJotaro/picadoosh` Private ve Actions disabled doğrulandı.
 - **Commit/push:** Release helper görünürlük düzeltmesi ve inceleme kaydı `51b41a7212ab9c781c19a44ce4aa4fd523ea9446` olarak yalnız `task/M0-02-safe-move` dalına normal push edildi. Final secret/path/media/model/build-output/diff taraması `PASS`; yalnız hash-kilitli iki küçük sentetik fixture beklenen binary dosyalardır.
 - **Sınır/sonraki kapı:** Bu kapanış kaydı docs-only commit ile aynı görev dalına senkronize edilir ve yerel/uzak HEAD eşliği doğrulanır. `main` değişmedi; PR/merge/force-push yapılmadı. PR oluşturma ve merge kullanıcıya aittir; gerçek process-death/power-loss ve Xiaomi/OEM kontrolleri `NOT RUN` kalır.
+
+## M0-03 şifreli metadata snapshot/restore devri — 2026-11-02 18:25 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-03-gallery-v1-20261102` / `M0-03-GALLERY-V1` / `M0-03 ACCEPTANCE PASS — GALLERY V1 IN PROGRESS`.
+- **Git/kapsam:** `task/M0-03-gallery-v1`, başlangıç `main=3402c86408edeca2dad2271db215371717573ea0`; `main` değişmedi. 39 karar/P0 ve açık `AI-LANG-01` korundu.
+- **Uygulama:** Versioned metadata zarfı, AES-256-GCM, PBKDF2-HMAC-SHA256/600000, ayrı salt/nonces ve parola-sarmalı rastgele veri anahtarı; atomic verified staging; fail-closed preview/restore; exact move-journal portable codec ve transactional SQLite restore; 3/7/4 retention seçicisi. Restore medya mutasyonu, retry veya hedef overwrite yapmaz.
+- **Kanıt:** Hedefli contracts/storage JVM testleri `PASS`; API 35 gerçek JCA+izole SQLite instrumentation dahil storage `24/24 PASS` ve yeni M0-03 `4/4 PASS`. Yanlış parola, tamper, truncation, format/şema, partial write, conflict, kimlik belirsizliği, undo dependency ve close/reopen kapsandı. Üretim DB ve MediaStore kullanılmadı.
+- **Sınır:** Gerçek process-death/power-loss ve uninstall/reinstall + SAF + yalnız parola kurtarma `NOT RUN`; bu nedenle cihaz-bağımsız son ürün garantisi verilmez. Yeni izin/ağ/telemetri/üçüncü taraf kripto/medya mutasyonu yok.
+- **Sonraki iş:** M0-03 kapısı geçti. Aynı dalda mevcut salt-okunur MediaStore altyapısıyla Galeri v1 ızgara/viewer/video/filter/state/memory-cancellation uygulaması ve final debug/release/lint/regresyon kapısı tamamlanacak; push/PR yok.

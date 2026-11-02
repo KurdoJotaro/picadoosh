@@ -123,6 +123,24 @@ interface MoveJournalStore {
     fun readAll(): JournalStoreListResult
 }
 
+sealed interface MoveJournalAtomicRestoreResult {
+    data object Applied : MoveJournalAtomicRestoreResult
+
+    data object NoChanges : MoveJournalAtomicRestoreResult
+
+    data object Conflict : MoveJournalAtomicRestoreResult
+
+    data object Failure : MoveJournalAtomicRestoreResult
+}
+
+/** Restore implementations must compare and replace all journal rows in one transaction. */
+interface MoveJournalAtomicRestoreTarget {
+    fun restoreAllAtomically(
+        expectedCurrent: List<MoveJournalRecord>,
+        replacement: List<MoveJournalRecord>,
+    ): MoveJournalAtomicRestoreResult
+}
+
 sealed interface MoveJournalMutationResult {
     data class Applied(val record: MoveJournalRecord) : MoveJournalMutationResult
 

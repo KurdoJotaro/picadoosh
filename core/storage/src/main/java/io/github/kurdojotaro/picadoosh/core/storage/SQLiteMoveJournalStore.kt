@@ -24,6 +24,8 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemOutcome
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemPhase
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalRecord
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalRecordValidator
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalAtomicRestoreResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalAtomicRestoreTarget
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalStore
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationId
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationLink
@@ -50,7 +52,7 @@ class SQLiteMoveJournalStore private constructor(
     context: Context,
     databaseName: String,
     databaseVersion: Int,
-) : MoveJournalStore, AutoCloseable {
+) : MoveJournalStore, MoveJournalAtomicRestoreTarget, AutoCloseable {
     private val helper = MoveJournalOpenHelper(
         context = context.applicationContext,
         databaseName = databaseName,
@@ -261,6 +263,104 @@ class SQLiteMoveJournalStore private constructor(
         } catch (_: RuntimeException) {
             JournalStoreListResult.Corrupt
         }
+    }
+
+    override fun restoreAllAtomically(
+        expectedCurrent: List<MoveJournalRecord>,
+        replacement: List<MoveJournalRecord>,
+    ): MoveJournalAtomicRestoreResult {
+        if (!recordsAreRestorable(expectedCurrent) || !recordsAreRestorable(replacement)) {
+            return MoveJournalAtomicRestoreResult.Failure
+        }
+        val expected = expectedCurrent.sortedForRestore()
+        val incoming = replacement.sortedForRestore()
+        val database = try {
+            helper.writableDatabase
+        } catch (_: SQLiteException) {
+            return MoveJournalAtomicRestoreResult.Failure
+        }
+        var result: MoveJournalAtomicRestoreResult = MoveJournalAtomicRestoreResult.Failure
+        var transactionStarted = false
+        try {
+            database.beginTransaction()
+            transactionStarted = true
+            val actual = database.readAllRecords().sortedForRestore()
+            result = when {
+                actual != expected -> MoveJournalAtomicRestoreResult.Conflict
+                actual == incoming -> MoveJournalAtomicRestoreResult.NoChanges
+                actual.isNotEmpty() -> MoveJournalAtomicRestoreResult.Conflict
+                else -> {
+                    val insertionOrder = incoming.restoreInsertionOrder()
+                    insertionOrder.forEach { record ->
+                        database.insertOrThrow(OPERATION_TABLE, null, record.operationValues())
+                    }
+                    insertionOrder.forEach { record ->
+                        database.insertOrThrow(ITEM_TABLE, null, record.itemValues())
+                    }
+                    database.setTransactionSuccessful()
+                    MoveJournalAtomicRestoreResult.Applied
+                }
+            }
+        } catch (_: SQLiteConstraintException) {
+            result = MoveJournalAtomicRestoreResult.Conflict
+        } catch (_: SQLiteException) {
+            result = MoveJournalAtomicRestoreResult.Failure
+        } catch (_: RuntimeException) {
+            result = MoveJournalAtomicRestoreResult.Failure
+        } finally {
+            if (transactionStarted) {
+                try {
+                    database.endTransaction()
+                } catch (_: SQLiteException) {
+                    result = MoveJournalAtomicRestoreResult.Failure
+                }
+            }
+        }
+        return result
+    }
+
+    private fun SQLiteDatabase.readAllRecords(): List<MoveJournalRecord> =
+        rawQuery(selectRecord + " ORDER BY o.created_at, i.item_id", null).use { cursor ->
+            buildList(cursor.count) {
+                while (cursor.moveToNext()) add(cursor.toRecord())
+            }
+        }
+
+    private fun recordsAreRestorable(records: List<MoveJournalRecord>): Boolean {
+        return try {
+            records.forEach(MoveJournalRecordValidator::validate)
+            val operationIds = records.map { it.request.operation.operationId.value }
+            if (operationIds.distinct().size != operationIds.size) return false
+            val availableOperations = operationIds.toSet()
+            val allReferencesExist = records.all { record ->
+                record.request.operation.undoOf?.value?.let(availableOperations::contains) != false
+            }
+            allReferencesExist && records.restoreInsertionOrder().size == records.size
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    private fun List<MoveJournalRecord>.sortedForRestore(): List<MoveJournalRecord> = sortedWith(
+        compareBy<MoveJournalRecord> { it.scope.operationId.value }
+            .thenBy { it.scope.itemId.value },
+    )
+
+    private fun List<MoveJournalRecord>.restoreInsertionOrder(): List<MoveJournalRecord> {
+        val remaining = toMutableList()
+        val inserted = mutableSetOf<String>()
+        val ordered = ArrayList<MoveJournalRecord>(size)
+        while (remaining.isNotEmpty()) {
+            val readyIndex = remaining.indexOfFirst { record ->
+                val undoOf = record.request.operation.undoOf?.value
+                undoOf == null || undoOf in inserted
+            }
+            require(readyIndex >= 0) { "Move journal undo graph contains a cycle" }
+            val record = remaining.removeAt(readyIndex)
+            ordered += record
+            inserted += record.request.operation.operationId.value
+        }
+        return ordered
     }
 
     private val selectRecord = """
