@@ -2,7 +2,7 @@
 
 **Tarih:** 2026-11-02
 **Worker:** `codex-root-m0-04-20261102`
-**Durum:** sentetik kalite kapısı ve Pixel 8/API 35 x86_64 CPU ölçümü geçti; EmbeddingGemma 2 yerel ürün prototipine bağlandı. Kalıcı ürün/dağıtım kararı ve `AI-LANG-01` insan kararı hâlâ açık.
+**Durum (2026-11-03):** M0-04 uygulama/prototip geliştirmesi kullanıcı kabulüyle `CLOSED (USER-VERIFIED PASS)`. EmbeddingGemma 2 hâlâ ölçümden geçmiş yerel prototip adayıdır; nihai ürün/dağıtım kararı ve `AI-LANG-01` insan kararı açık. Gerçek fotoğraf arşivi kalitesi, Xiaomi 14T performansı ve API 35 instrumentation yürütmesi doğrulanmış değildir.
 
 ## Kısa karar özeti
 
@@ -81,6 +81,15 @@ Kullanıcı Galeri smoke'unda mor sentetik fixture `mor renkli görsel` sorgusun
 ## Benchmark veri sınırı
 
 `M0-04_BENCHMARK_SCENES.tsv` ve `M0-04_BENCHMARK_QUERIES.tsv`, Picadoosh için sıfırdan tanımlanmış sentetik test setidir. Üretilen raster görseller yalnız benchmark app-cache içinde oluşturulup test sonunda silinir; release APK'ya ve Git'e görüntü olarak eklenmez. Bu çizim seti kişisel veri içermez fakat gerçek fotoğraf dağılımını temsil etmez; cihaz üzerinde nihai ürün kalitesi iddiası için tek başına yeterli değildir.
+
+## M0-04 uygulama/prototip kapanış kaydı — 2026-11-03
+
+- **Kapanış kapsamı:** Yerel çok kipli runtime benchmark prototipi ve Galeri'deki AI arama deneyimi uygulama düzeyinde tamamlandı. Kullanıcı son sürümde arama sonuçlarının görünmesini, fotoğrafın açılmasını ve Galeri'ye dönülmesini `USER-VERIFIED PASS` olarak bildirdi. Bu kabul arşiv genelindeki alaka/başarı oranını ölçmez.
+- **Test araçlarının ayrımı:** M0-02 sentetik taşıma deney ekranı normal Galeri'den kaldırıldı. Deney controller/screen ayrı debug source set ve launcher etkinliğindedir. Debug/release build ve release manifest/sınıf dışlama kontrolü önceki iş kaydında `PASS`; release paketinde bu etkinlik/sınıf/helper package query bulunmaz.
+- **Açık release kapıları:** Gerçek fotoğraf arşivi kalite değerlendirmesi `NOT VERIFIED`; Xiaomi 14T/ARM64 hız, bellek ve termal davranışı `NOT RUN`; bu sonuç-rendering düzeltmesine ait exact-fixture API 35 instrumentation yürütmesi `NOT RUN`; dinamik ağ-trafiği ve uzun süreli ısı/pil doğrulaması `NOT RUN`; Apache notice/lisans paketlemesi tamamlanmadığı için dağıtım `BLOCKED`.
+- **Kararlar:** 39 onaylı seçenek ve P0 sınırları değişmedi. `AI-LANG-01` A/B/C seçilmeden açık kalır; sentetik benchmark metrikleri gerçek arşiv başarısı veya nihai model seçimi sayılmaz.
+- **Kapsam ayrımı:** Bu kapanış `CODEX_TASK_DAG_v2_6.md` ve bu kayıttaki yerel AI arama M0-04 prototipine özeldir. `PROJECT_PLAN.md` §22.3'te tarihsel olarak M0-04 diye etiketlenen metadata yedek/kurtarma P0 gereksinimi bu kapanışla karşılanmış, değiştirilmiş veya kaldırılmış sayılmaz.
+- **Kayıt:** Kullanıcı kabulü ve uygulama kapsamındaki kapanış `docs/AGENT_WORKLOG.md` ile `docs/AGENT_HANDOFF.md` içindedir. Bu kayıt M0-04 prototipini kapatır; release/dağıtım uygunluğu ilan etmez.
 
 ## Resmî kaynaklar
 

@@ -5,9 +5,10 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-03 (Europe/Istanbul)
-- **Aşama:** `M0-04` sonuç görünürlüğü düzeltildi; yerel commit bu teslim paketinde oluşturuldu. Kullanıcı GUI doğrulaması bekleniyor; M0-04 `CLOSED` değil. Push/PR/merge yok, `main` değişmedi.
-- **Dal/başlangıç:** `task/M0-04-local-ai-search`, başlangıç HEAD `89e89c64ccb885a63db6f7a1f07a0a9a684cb7ca`.
+- **Aşama:** `M0-04 uygulama/prototip geliştirmesi CLOSED`; kullanıcı son sürümde AI arama sonucunu görme, fotoğrafı açma ve Galeri'ye dönüşü doğruladı (`USER-VERIFIED PASS`). Ürün dağıtımı/model kararı ve cihaz/gerçek arşiv release kapıları açık. Push/PR/merge yok, `main` değişmedi.
+- **Dal/commit:** `task/M0-04-local-ai-search`, sonuç görünürlüğü uygulama commit'i `ced5316016c839669b1851d4156150da4a2daffc`; kabul/handoff kayıtları aynı dalda yerel doküman commit'iyle sürümlenmiştir. Push/PR/merge yok.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
+- **Kapanış kapsamı:** Buradaki M0-04, task DAG/model araştırma kayıtlarındaki yerel AI arama prototipidir. `PROJECT_PLAN.md` §22.3'te tarihsel olarak M0-04 diye etiketlenen yedek/kurtarma P0 gereksinimi bu kullanıcı kabulüyle gevşetilmez veya kapatılmış sayılmaz.
 - **Kök neden/düzeltme:** Arama sıralı öğeleri üretiyordu, ancak uzun ve dikey sınırı olmayan Galeri başlığı (AI kontrolleri ve M0-02 paneli dahil) sonuç ızgarasına görünür yükseklik bırakmayabiliyordu. Galeri başlığı artık kaydırılabilir ve yüksekliği sınırlandırılmış; sonuçlar gerçek katalog kimliği/URI/revizyon/boyut ve erişilebilirlik üzerinden yeniden doğrulanıp mevcut thumbnail grid ve viewer akışına bağlanıyor. Durum, boş sonuç, izin kaybı, katalog hatası ve iptal ayrı gösteriliyor. M0-02 deney ekranı normal Galeri'den çıkarıldı ve yalnız debug kaynağındaki ayrı geliştirici ekranına taşındı.
 
 ## Tamamlanan iş
@@ -20,24 +21,23 @@
 
 ## Açık riskler / engeller
 
-- En önemli açık kapı Pixel 8/API 35 üzerinde kullanıcı smoke doğrulamasıdır: AI aramasında üst kart/thumbnail görünmesi, kart dokunuşunun mevcut viewer'ı açması, geri dönüşte sonucun kalması, ek sonuçların görünmesi ve normal Galeri ızgara/filtre/sıralamanın korunması doğrulanmalı.
-- API 35 gerçek fixture + inference + Compose instrumentation yürütmesi `NOT RUN`; ADB server hazır cihaz listeleyemedi. Bu turda gerçek medya veya fixture okunmadı.
+- **Açık release/ürün kapıları:** gerçek fotoğraf arşivinde arama kalitesi `NOT VERIFIED`; Xiaomi 14T/ARM64 performansı ve termal davranış `NOT RUN`; exact sentetik fixture ile API 35 instrumentation yürütmesi `NOT RUN` (önceki oturumda ADB cihaz listesi alınamadı). Sentetik benchmark skorları gerçek arşiv başarısı değildir.
+- LiteRT-LM dağıtım notice/lisans paketlemesi, dinamik ağ-trafiği doğrulaması, uzun süreli ısı/pil ve modelin nihai ürün seçimi ayrı kapılar olarak açık; `AI-LANG-01` kararı açık.
 - Lint geçmesine rağmen mevcut SARIF'te debug 9/release 5 uyarı kaydı vardır; iki lifecycle custom lint denetimi registry API uyumsuzluğuyla atlanır.
 - Üretim release manifest/çıktısında debug geliştirici ekranı, fixture-owner sorgusu veya INTERNET izni yok; bunu release paket doğrulaması kanıtlar.
 
 ## Sonraki somut görev
 
-1. Kullanıcı güncel debug uygulamasında: Galeri → Yerel AI arama → `mor renkli görsel` → Yerel olarak ara; görünen üst sonucu açıp geri dön; “Diğer yakın sonuçları göster” ile kalan kartları açıp en az birini dene.
-2. Aynı oturumda AI sonuçlarını kapatıp normal grid, foto/video filtreleri ve sıralamayı kontrol et; normal Galeri'de M0-02 düğmelerinin olmadığını doğrula. Debug sürümünde geliştirici araçları ayrı launcher girişindedir; release'te yoktur.
-3. Sonucu kullanıcı doğrulaması olarak kaydet; bu doğrulama gelene kadar M0-04 `CLOSED` sayılmaz. Push/PR/merge ve sonraki göreve geçiş yok.
+1. DAG'daki sıradaki bağımlı M0 görevi `M0-05` (yüz algılama/embedding/kümeleme); M0-04'ün kapanması yalnız bağımlılık kapısını açar, M0-05'e başlama yetkisi vermez.
+2. Gerçek arşiv kalite değerlendirmesi ve Xiaomi 14T/ARM64 ölçümleri için ayrı, açık test kapsamı ve kullanıcı onayı gerekir. API 35 instrumentation şu an çalıştırılmış sayılmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-m0-04-result-rendering-20261103` (M0-04 arama sonucu görünürlüğü ve geliştirici araçları izolasyonu)
-- **Görev:** `M0-04-RESULT-RENDERING`
-- **Değişiklik durumu:** Uygulandı ve test edildi; yerel görev commit'i bu paket içinde oluşturuldu. Kullanıcı arayüz doğrulaması bekliyor.
-- **Testler:** JVM `157/157 PASS`; debug/release/app androidTest APK build ve lint `PASS`; API 35 androidTest yürütmesi `NOT RUN` (ADB cihaz envanteri alınamadı).
-- **Commit/PR:** Commit yerel görev dalında; push/PR/merge yok.
+- **Worker:** `codex-root-m0-04-closeout-20261103` (kullanıcı kabulinin ve task kayıtlarının kapanış kaydı)
+- **Görev:** `M0-04-USER-ACCEPTANCE-CLOSEOUT`
+- **Değişiklik durumu:** Yalnız WORKLOG/HANDOFF/model research/task DAG durum kayıtları güncellendi; M0-04 AI uygulama/prototip kapsamı `CLOSED (USER-VERIFIED PASS)`. Release/ürün kapıları açık.
+- **Testler:** Bu doküman-only turda Gradle/cihaz testleri `NOT RUN`; `git diff --check` ve kayıt/durum incelemesi `PASS`. Önceki uygulama kanıtları yukarıda korunur.
+- **Commit/PR:** Uygulama commit'i `ced5316016c839669b1851d4156150da4a2daffc`; kapanış kayıtları ayrıca aynı görev dalındaki yerel commit'tedir. Push/PR/merge yok.
 
 
 ### 31.10.2026 v2.2 research handoff
