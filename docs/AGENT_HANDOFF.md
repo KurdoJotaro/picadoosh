@@ -4,38 +4,40 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-11-01 (Europe/Istanbul)
-- **Aşama:** `DEV-01` yerel kabul edildi; private GitHub görev dalı güvenlik denetimleriyle senkronize edildi. PR/merge yok, `main` değişmedi.
-- **En güncel ana plan/karar:** `docs/PROJECT_PLAN.md`, `docs/CURRENT_DECISIONS_v2_9.md` ve v2.9.3 normatif düzeltmeleri.
-- **Karar durumu:** 39 onaylı seçenek kararı değişmedi; `AI-LANG-01` teknik rota seçimi açık.
-- **Bu teslimin niteliği:** `task/DEV-01-project-skeleton` dalında minimum Galeri-first iskelet, wrapper, yerel build/unit test/lint, gizlilik güvenli manifest tabanı ve private görev dalı senkronizasyon kanıtı.
+- **Tarih:** 2026-11-03 (Europe/Istanbul)
+- **Aşama:** `M0-04` sonuç görünürlüğü düzeltildi; yerel commit bu teslim paketinde oluşturuldu. Kullanıcı GUI doğrulaması bekleniyor; M0-04 `CLOSED` değil. Push/PR/merge yok, `main` değişmedi.
+- **Dal/başlangıç:** `task/M0-04-local-ai-search`, başlangıç HEAD `89e89c64ccb885a63db6f7a1f07a0a9a684cb7ca`.
+- **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
+- **Kök neden/düzeltme:** Arama sıralı öğeleri üretiyordu, ancak uzun ve dikey sınırı olmayan Galeri başlığı (AI kontrolleri ve M0-02 paneli dahil) sonuç ızgarasına görünür yükseklik bırakmayabiliyordu. Galeri başlığı artık kaydırılabilir ve yüksekliği sınırlandırılmış; sonuçlar gerçek katalog kimliği/URI/revizyon/boyut ve erişilebilirlik üzerinden yeniden doğrulanıp mevcut thumbnail grid ve viewer akışına bağlanıyor. Durum, boş sonuç, izin kaybı, katalog hatası ve iptal ayrı gösteriliyor. M0-02 deney ekranı normal Galeri'den çıkarıldı ve yalnız debug kaynağındaki ayrı geliştirici ekranına taşındı.
 
 ## Tamamlanan iş
 
-- `:app`, `:core:contracts`, `:core:storage`, `:feature:ai` Gradle tarafından tanındı ve başarıyla derlendi.
-- Türkçe minimum Compose Galeri boş durumu ve Galeri cold-start sözleşmesi eklendi; sözleşme birim testi geçti.
-- Debug APK üretildi; manifestte INTERNET/medya izni bulunmadığı ve build/yerel SDK çıktılarının Git dışında kaldığı doğrulandı.
+- Sıralı AI sonuçlarında varsayılan en güçlü öğe ve kullanıcı açarsa ek sonuçlar görünür grid hücreleriyle gösterilir; hücre mevcut fotoğraf viewer callback'ini kullanır. Thumbnail eksikliği mevcut görünür placeholder ile kalır.
+- Debug-only M0-02 geliştirici ekranı ve fixture-owner package visibility debug source setinde korunur; release manifest/class çıktısında bulunmadığı doğrulandı.
+- Regression: JVM `157/157 PASS` (0 failure/error/skipped); `test`, debug/release APK ve debug androidTest APK derlemesi `PASS`; debug/release lint görevleri `PASS` (SARIF kayıtları sırasıyla 9/5 warning, 0 error; iki lifecycle custom check geçersiz lint API registry nedeniyle atlandı).
+- Yeni API 35 instrumentation kaynakları exact helper-owned hash kilitli JPEG üzerinde gerçek inference, sonuç sunumu, Compose erişilebilirlik ağacında kart görünürlüğü/tıklama, thumbnail decode ve viewer dönüşünü test eder; test APK `PASS` derlendi. ADB sunucusu cihaz listesi veremediği için cihazda yürütme `NOT RUN`.
+- Gerçek kişisel medya, MediaStore mutasyonu, model indirme ve ağ kullanılmadı. `git diff --cached --check`, değişen dosya yolu/credential taraması, 1 MiB boyut taraması ve release manifest/sınıf dışlama kontrolü `PASS`.
 
 ## Açık riskler / engeller
 
-- Lint `PASS` olmakla birlikte transitive lifecycle lint registry iki kontrolü atlıyor; dependency güncelleme/retest gerektirir.
-- Android Studio GUI sync, emulator/telefon/açılış/instrumentation, SEC-13 backup/D2D ve Xiaomi testleri `NOT RUN`.
-- Doğrudan bağımlılıklar yerel DEV-01 için kayıtlı; tam transitive/hash/release incelemesi ve dağıtım onayı bekliyor.
-- SDK 35 pinleri bilinçlidir; daha yeni SDK/Compose/Activity sürümlerine geçiş ayrı uyumluluk görevidir.
+- En önemli açık kapı Pixel 8/API 35 üzerinde kullanıcı smoke doğrulamasıdır: AI aramasında üst kart/thumbnail görünmesi, kart dokunuşunun mevcut viewer'ı açması, geri dönüşte sonucun kalması, ek sonuçların görünmesi ve normal Galeri ızgara/filtre/sıralamanın korunması doğrulanmalı.
+- API 35 gerçek fixture + inference + Compose instrumentation yürütmesi `NOT RUN`; ADB server hazır cihaz listeleyemedi. Bu turda gerçek medya veya fixture okunmadı.
+- Lint geçmesine rağmen mevcut SARIF'te debug 9/release 5 uyarı kaydı vardır; iki lifecycle custom lint denetimi registry API uyumsuzluğuyla atlanır.
+- Üretim release manifest/çıktısında debug geliştirici ekranı, fixture-owner sorgusu veya INTERNET izni yok; bunu release paket doğrulaması kanıtlar.
 
 ## Sonraki somut görev
 
-1. Kullanıcı DEV-01 yerel commit ve test raporunu inceler.
-2. Açık onay verilirse görev dalının private GitHub deposuna push/PR akışı ayrıca yürütülür.
-3. DEV-02, cihaz/emülatör, gerçek medya, M0 veya AI çalışmasına kendiliğinden geçilmez.
+1. Kullanıcı güncel debug uygulamasında: Galeri → Yerel AI arama → `mor renkli görsel` → Yerel olarak ara; görünen üst sonucu açıp geri dön; “Diğer yakın sonuçları göster” ile kalan kartları açıp en az birini dene.
+2. Aynı oturumda AI sonuçlarını kapatıp normal grid, foto/video filtreleri ve sıralamayı kontrol et; normal Galeri'de M0-02 düğmelerinin olmadığını doğrula. Debug sürümünde geliştirici araçları ayrı launcher girişindedir; release'te yoktur.
+3. Sonucu kullanıcı doğrulaması olarak kaydet; bu doğrulama gelene kadar M0-04 `CLOSED` sayılmaz. Push/PR/merge ve sonraki göreve geçiş yok.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev01-20261101` (Android iskelet/ilk build rolü)
-- **Görev:** `DEV-01`
-- **Değişiklik durumu:** Doküman şablonları üretildi; depoya commit edilmedi.
-- **Testler:** Belge/ZIP yapısı denetimi `PASS` (paket üretiminde); Android/Gradle testi `NOT RUN`.
-- **Commit/PR:** Yok.
+- **Worker:** `codex-root-m0-04-result-rendering-20261103` (M0-04 arama sonucu görünürlüğü ve geliştirici araçları izolasyonu)
+- **Görev:** `M0-04-RESULT-RENDERING`
+- **Değişiklik durumu:** Uygulandı ve test edildi; yerel görev commit'i bu paket içinde oluşturuldu. Kullanıcı arayüz doğrulaması bekliyor.
+- **Testler:** JVM `157/157 PASS`; debug/release/app androidTest APK build ve lint `PASS`; API 35 androidTest yürütmesi `NOT RUN` (ADB cihaz envanteri alınamadı).
+- **Commit/PR:** Commit yerel görev dalında; push/PR/merge yok.
 
 
 ### 31.10.2026 v2.2 research handoff

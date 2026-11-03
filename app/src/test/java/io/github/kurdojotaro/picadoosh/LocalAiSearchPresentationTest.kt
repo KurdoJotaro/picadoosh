@@ -10,7 +10,7 @@ import org.junit.Test
 class LocalAiSearchPresentationTest {
     @Test
     fun defaultsToStrongestResultAndExpandsWithoutChangingSemanticRank() {
-        val ranked = (1L..25L).map { id ->
+        val ranked = (1L..50L).map { id ->
             item(id = id, revision = 1, size = 100 + id, kind = MediaKind.IMAGE)
         }
 
@@ -56,6 +56,48 @@ class LocalAiSearchPresentationTest {
             LocalAiSearchPresentation.resolveCurrentImages(listOf(changedSize, changedUri), current),
         )
     }
+
+    @Test
+    fun revalidatesRankedResultsAgainstTheLatestCatalogWithoutChangingRank() {
+        val ranked = listOf(
+            item(id = 2, revision = 4, size = 200, kind = MediaKind.IMAGE),
+            item(id = 1, revision = 3, size = 100, kind = MediaKind.IMAGE),
+        )
+        val latestCatalog = listOf(
+            item(id = 2, revision = 5, size = 200, kind = MediaKind.IMAGE),
+            item(id = 1, revision = 3, size = 100, kind = MediaKind.IMAGE),
+        )
+
+        val current = LocalAiSearchPresentation.retainCurrentImages(ranked, latestCatalog)
+
+        assertEquals(listOf(1L), current.map { it.mediaStoreId })
+    }
+
+    @Test
+    fun dropsUnreadableHitsAndCapsReadableResultsToExpandedLimit() {
+        val ranked = (1L..50L).map { id ->
+            item(id = id, revision = 1, size = 100 + id, kind = MediaKind.IMAGE)
+        }
+        val hits = ranked.map { item ->
+            SearchHit(item.toIdentity(), cosineScore = 1f / item.mediaStoreId)
+        }
+
+        val resolved = LocalAiSearchPresentation.resolveCurrentImages(
+            hits = hits,
+            currentCatalog = ranked,
+            isReadable = { item -> item.mediaStoreId % 2L == 0L },
+        )
+
+        assertEquals((2L..40L step 2).toList(), resolved.map { it.mediaStoreId })
+    }
+
+    private fun MediaCatalogItem.toIdentity() = MediaIndexIdentity(
+        contentUri = contentUri,
+        volumeName = volumeName,
+        mediaStoreId = mediaStoreId,
+        modifiedEpochSeconds = modifiedEpochSeconds,
+        sizeBytes = sizeBytes,
+    )
 
     private fun item(id: Long, revision: Long, size: Long, kind: MediaKind) = MediaCatalogItem(
         mediaStoreId = id,

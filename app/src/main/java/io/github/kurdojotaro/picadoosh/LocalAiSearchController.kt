@@ -139,6 +139,7 @@ internal class LocalAiSearchController(
                 completed = 0,
                 total = images.size,
                 resultItems = null,
+                searchAttempted = false,
                 failure = null,
             )
         }
@@ -165,6 +166,17 @@ internal class LocalAiSearchController(
     fun cancelByUser() {
         if (!state.busy) return
         cancelRequested = true
+        if (state.taskStatus == LocalAiTaskStatus.SEARCHING) {
+            generation.incrementAndGet()
+            publish {
+                copy(
+                    taskStatus = LocalAiTaskStatus.CANCELLED,
+                    resultItems = null,
+                    searchAttempted = true,
+                    failure = null,
+                )
+            }
+        }
         synchronized(controlLock) {
             pauseRequested = false
             controlLock.notifyAll()
@@ -180,6 +192,7 @@ internal class LocalAiSearchController(
                 completed = 0,
                 total = 0,
                 resultItems = null,
+                searchAttempted = false,
                 failure = null,
             )
         }
@@ -191,21 +204,41 @@ internal class LocalAiSearchController(
         val permissionAtStart = permissionProvider()
         if (!permissionAtStart.canReadVisualMedia) {
             publish {
-                copy(taskStatus = LocalAiTaskStatus.FAILED, failure = LocalAiFailure.PERMISSION_CHANGED)
+                copy(
+                    taskStatus = LocalAiTaskStatus.FAILED,
+                    resultItems = null,
+                    searchAttempted = true,
+                    failure = LocalAiFailure.PERMISSION_CHANGED,
+                )
             }
             return
         }
         publish {
-            copy(taskStatus = LocalAiTaskStatus.SEARCHING, resultItems = null, failure = null)
+            copy(
+                taskStatus = LocalAiTaskStatus.SEARCHING,
+                resultItems = null,
+                searchAttempted = true,
+                failure = null,
+            )
         }
+        cancelRequested = false
         executor.execute {
             try {
                 val activeRuntime = ensureRuntime(taskGeneration)
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
                 val vector = activeRuntime.embed(EmbeddingInput.Text(query.trim()))
+                if (cancelRequested || generation.get() != taskGeneration) return@execute
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
                 val hits = index.search(vector, SEARCH_LIMIT)
-                val resolved = LocalAiSearchPresentation.resolveCurrentImages(hits, currentCatalog)
+                val resolved = LocalAiSearchPresentation.resolveCurrentImages(
+                    hits = hits,
+                    currentCatalog = currentCatalog,
+                    isReadable = { item ->
+                        readabilityProvider(item) == MediaUriReadability.READABLE
+                    },
+                )
+                if (cancelRequested || generation.get() != taskGeneration) return@execute
+                requirePermissionUnchanged(permissionAtStart)
                 publishIfCurrent(taskGeneration) {
                     copy(
                         taskStatus = LocalAiTaskStatus.COMPLETED,
@@ -233,6 +266,7 @@ internal class LocalAiSearchController(
                 completed = 0,
                 total = 0,
                 resultItems = null,
+                searchAttempted = false,
                 failure = null,
             )
         }

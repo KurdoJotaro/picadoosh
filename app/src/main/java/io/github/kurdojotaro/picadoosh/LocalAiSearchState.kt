@@ -36,6 +36,7 @@ data class LocalAiSearchUiState(
     val total: Int = 0,
     val indexedCount: Int = 0,
     val resultItems: List<MediaCatalogItem>? = null,
+    val searchAttempted: Boolean = false,
     val failure: LocalAiFailure? = null,
 ) {
     val busy: Boolean

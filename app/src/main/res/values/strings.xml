@@ -66,5 +66,4 @@
     <string name="local_ai_failure_large">Fotoğraf güvenli yerel işleme boyutu sınırını aşıyor; işlem durdu.</string>
     <string name="local_ai_failure_index">Yerel indeks doğrulanamadı; sessiz sıfırlama yapılmadı.</string>
     <string name="local_ai_failure_runtime">Yerel AI işlemi tamamlanamadı; ağ veya otomatik yeniden deneme kullanılmadı.</string>
-    <string name="synthetic_tools_toggle">M0–02 test araçları</string>
 </resources>

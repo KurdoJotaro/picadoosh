@@ -17,6 +17,7 @@ object LocalAiSearchPresentation {
     fun resolveCurrentImages(
         hits: List<SearchHit>,
         currentCatalog: List<MediaCatalogItem>,
+        isReadable: (MediaCatalogItem) -> Boolean = { true },
     ): List<MediaCatalogItem> {
         val currentByStableKey = currentCatalog
             .asSequence()
@@ -28,6 +29,26 @@ object LocalAiSearchPresentation {
                 item.contentUri == hit.identity.contentUri &&
                     item.modifiedEpochSeconds == hit.identity.modifiedEpochSeconds &&
                     item.sizeBytes == hit.identity.sizeBytes
+            }
+        }.filter(isReadable).take(MAX_EXPANDED_RESULTS)
+    }
+
+    /** Revalidates an already ranked result list against the newest visible MediaStore snapshot. */
+    fun retainCurrentImages(
+        rankedImages: List<MediaCatalogItem>,
+        currentCatalog: List<MediaCatalogItem>,
+    ): List<MediaCatalogItem> {
+        val currentByStableKey = currentCatalog
+            .asSequence()
+            .filter { item -> item.kind == MediaKind.IMAGE }
+            .associateBy { item -> "${item.volumeName}:${item.mediaStoreId}" }
+        return rankedImages.mapNotNull { ranked ->
+            val current = currentByStableKey["${ranked.volumeName}:${ranked.mediaStoreId}"]
+                ?: return@mapNotNull null
+            current.takeIf { item ->
+                item.contentUri == ranked.contentUri &&
+                    item.modifiedEpochSeconds == ranked.modifiedEpochSeconds &&
+                    item.sizeBytes == ranked.sizeBytes
             }
         }
     }

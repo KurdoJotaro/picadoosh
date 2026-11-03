@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
@@ -57,20 +59,23 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.kurdojotaro.picadoosh.GalleryFilter
+import io.github.kurdojotaro.picadoosh.GalleryLayoutPolicy
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.GallerySort
 import io.github.kurdojotaro.picadoosh.LocalAiFailure
+import io.github.kurdojotaro.picadoosh.LocalAiGalleryContent
+import io.github.kurdojotaro.picadoosh.LocalAiGalleryPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiModelStatus
 import io.github.kurdojotaro.picadoosh.LocalAiSearchPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
-import io.github.kurdojotaro.picadoosh.MoveExperimentUiState
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
@@ -103,14 +108,6 @@ fun GalleryScreen(
     onLocalAiSearch: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     catalogLimit: Int = 500,
-    showSyntheticMoveExperiment: Boolean = false,
-    moveExperiment: MoveExperimentUiState = MoveExperimentUiState(),
-    onDiscoverFixtureImage: () -> Unit = {},
-    onDiscoverFixtureVideo: () -> Unit = {},
-    onSelectMoveTarget: (String) -> Unit = {},
-    onConfirmMove: () -> Unit = {},
-    onPrepareUndo: () -> Unit = {},
-    onReconcileMove: () -> Unit = {},
 ) {
     val gridState = rememberLazyGridState()
     BackHandler(enabled = selectedItem != null, onBack = onCloseViewer)
@@ -149,14 +146,6 @@ fun GalleryScreen(
                     onClearLocalAiResults = onClearLocalAiResults,
                     onLocalAiSearch = onLocalAiSearch,
                     gridState = gridState,
-                    showSyntheticMoveExperiment = showSyntheticMoveExperiment,
-                    moveExperiment = moveExperiment,
-                    onDiscoverFixtureImage = onDiscoverFixtureImage,
-                    onDiscoverFixtureVideo = onDiscoverFixtureVideo,
-                    onSelectMoveTarget = onSelectMoveTarget,
-                    onConfirmMove = onConfirmMove,
-                    onPrepareUndo = onPrepareUndo,
-                    onReconcileMove = onReconcileMove,
                 )
             }
         }
@@ -183,138 +172,111 @@ private fun GalleryCatalog(
     onClearLocalAiResults: () -> Unit,
     onLocalAiSearch: (String) -> Unit,
     gridState: LazyGridState,
-    showSyntheticMoveExperiment: Boolean,
-    moveExperiment: MoveExperimentUiState,
-    onDiscoverFixtureImage: () -> Unit,
-    onDiscoverFixtureVideo: () -> Unit,
-    onSelectMoveTarget: (String) -> Unit,
-    onConfirmMove: () -> Unit,
-    onPrepareUndo: () -> Unit,
-    onReconcileMove: () -> Unit,
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
-    var showDebugTools by rememberSaveable { mutableStateOf(false) }
     var showLocalAi by rememberSaveable { mutableStateOf(false) }
     var localAiQuery by rememberSaveable { mutableStateOf("") }
     var showMoreLocalAiResults by remember(localAiState.resultItems) { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(R.string.gallery_title), style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = { showPermissionDetails = !showPermissionDetails }) {
-                    Text(permission.shortScopeText())
-                }
-            }
-            if (showPermissionDetails) {
-                Text(permission.detailText(), style = MaterialTheme.typography.bodySmall)
-                Text(
-                    stringResource(R.string.media_permission_rationale),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (permission.scope == MediaPermissionScope.SELECTED ||
-                permission.scope == MediaPermissionScope.MIXED
-            ) {
-                StatusMessage(
-                    text = stringResource(R.string.media_partial_access_banner),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                )
-            }
-            if (permissionChange != MediaPermissionChange.INITIAL &&
-                permissionChange != MediaPermissionChange.UNCHANGED
-            ) {
-                StatusMessage(
-                    text = permissionChange.messageText(),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    modifier = Modifier.weight(1f),
-                    onClick = onRequestPermission,
-                ) { Text(stringResource(R.string.media_permission_manage)) }
-                Button(
-                    modifier = Modifier.weight(1f),
-                    enabled = permission.canReadVisualMedia && !catalogLoading,
-                    onClick = onRefreshCatalog,
-                ) { Text(stringResource(R.string.media_catalog_refresh)) }
-            }
-            TextButton(onClick = { showLocalAi = !showLocalAi }) {
-                Text(stringResource(R.string.local_ai_toggle))
-            }
-            if (showLocalAi) {
-                LocalAiSearchControls(
-                    state = localAiState,
-                    query = localAiQuery,
-                    canIndex = (catalogResult as? MediaCatalogResult.Available)
-                        ?.items
-                        ?.any { item -> item.kind == MediaKind.IMAGE } == true,
-                    onQueryChange = { localAiQuery = it },
-                    onVerifyModel = onVerifyLocalAiModel,
-                    onStartIndex = onStartLocalAiIndex,
-                    onPauseIndex = onPauseLocalAiIndex,
-                    onResumeIndex = onResumeLocalAiIndex,
-                    onCancel = onCancelLocalAiWork,
-                    onClearResults = onClearLocalAiResults,
-                    resultCount = localAiState.resultItems?.size ?: 0,
-                    resultsExpanded = showMoreLocalAiResults,
-                    onToggleResultExpansion = {
-                        showMoreLocalAiResults = !showMoreLocalAiResults
-                    },
-                    onSearch = { onLocalAiSearch(localAiQuery) },
-                )
-            }
-            if (showSyntheticMoveExperiment) {
-                TextButton(onClick = { showDebugTools = !showDebugTools }) {
-                    Text(stringResource(R.string.synthetic_tools_toggle))
-                }
-            }
-        }
-
-        if (showDebugTools && showSyntheticMoveExperiment) {
+    val headerScrollState = rememberScrollState()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val headerMaxHeight = GalleryLayoutPolicy.maxHeaderHeight(maxHeight, showLocalAi)
+        Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .fillMaxWidth()
+                    .heightIn(max = headerMaxHeight)
+                    .verticalScroll(headerScrollState)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SyntheticMoveExperimentContent(
-                    state = moveExperiment,
-                    onDiscoverFixtureImage = onDiscoverFixtureImage,
-                    onDiscoverFixtureVideo = onDiscoverFixtureVideo,
-                    onSelectMoveTarget = onSelectMoveTarget,
-                    onConfirmMove = onConfirmMove,
-                    onPrepareUndo = onPrepareUndo,
-                    onReconcileMove = onReconcileMove,
-                )
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.gallery_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    TextButton(onClick = { showPermissionDetails = !showPermissionDetails }) {
+                        Text(permission.shortScopeText())
+                    }
+                }
+                if (showPermissionDetails) {
+                    Text(permission.detailText(), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.media_permission_rationale),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (permission.scope == MediaPermissionScope.SELECTED ||
+                    permission.scope == MediaPermissionScope.MIXED
+                ) {
+                    StatusMessage(
+                        text = stringResource(R.string.media_partial_access_banner),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                }
+                if (permissionChange != MediaPermissionChange.INITIAL &&
+                    permissionChange != MediaPermissionChange.UNCHANGED
+                ) {
+                    StatusMessage(
+                        text = permissionChange.messageText(),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = onRequestPermission,
+                    ) { Text(stringResource(R.string.media_permission_manage)) }
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        enabled = permission.canReadVisualMedia && !catalogLoading,
+                        onClick = onRefreshCatalog,
+                    ) { Text(stringResource(R.string.media_catalog_refresh)) }
+                }
+                TextButton(onClick = { showLocalAi = !showLocalAi }) {
+                    Text(stringResource(R.string.local_ai_toggle))
+                }
+                if (showLocalAi) {
+                    LocalAiSearchControls(
+                        state = localAiState,
+                        query = localAiQuery,
+                        canIndex = (catalogResult as? MediaCatalogResult.Available)
+                            ?.items
+                            ?.any { item -> item.kind == MediaKind.IMAGE } == true,
+                        onQueryChange = { localAiQuery = it },
+                        onVerifyModel = onVerifyLocalAiModel,
+                        onStartIndex = onStartLocalAiIndex,
+                        onPauseIndex = onPauseLocalAiIndex,
+                        onResumeIndex = onResumeLocalAiIndex,
+                        onCancel = onCancelLocalAiWork,
+                        onClearResults = onClearLocalAiResults,
+                        resultCount = localAiState.resultItems?.size ?: 0,
+                        resultsExpanded = showMoreLocalAiResults,
+                        onToggleResultExpansion = {
+                            showMoreLocalAiResults = !showMoreLocalAiResults
+                        },
+                        onSearch = { onLocalAiSearch(localAiQuery) },
+                    )
+                }
             }
-        } else {
+
             GalleryResultContent(
+                permission = permission,
                 result = catalogResult,
                 loading = catalogLoading,
                 thumbnailLoader = thumbnailLoader,
                 catalogLimit = catalogLimit,
                 onSelectItem = onSelectItem,
                 gridState = gridState,
-                resultItemsOverride = localAiState.resultItems?.let { ranked ->
-                    LocalAiSearchPresentation.displayRankedImages(
-                        rankedImages = ranked,
-                        expanded = showMoreLocalAiResults,
-                    )
-                },
+                localAiState = localAiState,
+                resultsExpanded = showMoreLocalAiResults,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -346,7 +308,15 @@ private fun LocalAiSearchControls(
             stringResource(R.string.local_ai_explanation),
             style = MaterialTheme.typography.bodySmall,
         )
-        Text(state.localAiStatusText(), style = MaterialTheme.typography.bodySmall)
+        Text(
+            state.localAiStatusText(),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (state.failure != null) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
         if (state.total > 0) {
             LinearProgressIndicator(
                 progress = { state.completed.toFloat() / state.total.toFloat() },
@@ -443,6 +413,13 @@ private fun LocalAiSearchControls(
             ) {
                 Text(stringResource(R.string.local_ai_clear_results))
             }
+        } else if (state.searchAttempted && !state.busy) {
+            TextButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onClearResults,
+            ) {
+                Text(stringResource(R.string.local_ai_clear_results))
+            }
         }
     }
 }
@@ -485,72 +462,160 @@ private fun LocalAiSearchUiState.localAiStatusText(): String {
 
 @Composable
 private fun GalleryResultContent(
+    permission: MediaPermissionSnapshot,
     result: MediaCatalogResult?,
     loading: Boolean,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onSelectItem: (MediaCatalogItem) -> Unit,
     gridState: LazyGridState,
-    resultItemsOverride: List<MediaCatalogItem>?,
+    localAiState: LocalAiSearchUiState,
+    resultsExpanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (loading) {
-        CenteredState(modifier) {
+    when (
+        val aiContent = LocalAiGalleryPresentation.content(
+            state = localAiState,
+            permissionGranted = permission.canReadVisualMedia,
+            catalogLoading = loading,
+            catalogResult = result,
+            expanded = resultsExpanded,
+        )
+    ) {
+        LocalAiGalleryContent.Searching -> CenteredState(modifier) {
             CircularProgressIndicator()
-            Text(stringResource(R.string.media_catalog_loading))
+            Text(stringResource(R.string.local_ai_status_searching))
         }
-        return
-    }
-    when (result) {
-        null -> CenteredState(modifier) { Text(stringResource(R.string.media_catalog_not_started)) }
-        MediaCatalogResult.PermissionRequired -> CenteredState(modifier) {
-            Text(stringResource(R.string.media_permission_required))
-        }
-        MediaCatalogResult.AccessRevokedOrMissing -> CenteredState(modifier) {
+        LocalAiGalleryContent.Cancelled -> CenteredState(modifier) {
             Text(
-                stringResource(R.string.media_access_revoked_or_missing),
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
-        }
-        MediaCatalogResult.RefreshRequired -> CenteredState(modifier) {
-            Text(
-                stringResource(R.string.media_catalog_refresh_required),
+                stringResource(R.string.local_ai_status_cancelled),
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
             )
         }
-        MediaCatalogResult.QueryFailed -> CenteredState(modifier) {
+        LocalAiGalleryContent.PermissionRequired -> CenteredState(modifier) {
             Text(
-                stringResource(R.string.media_catalog_failed),
+                stringResource(R.string.media_permission_required),
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
             )
         }
-        is MediaCatalogResult.Available -> {
-            val displayItems = resultItemsOverride ?: result.items
-            if (displayItems.isEmpty()) {
-                CenteredState(modifier) {
+        LocalAiGalleryContent.CatalogLoading -> CenteredState(modifier) {
+            CircularProgressIndicator()
+            Text(stringResource(R.string.media_catalog_loading))
+        }
+        LocalAiGalleryContent.NoResults -> CenteredState(modifier) {
+            Text(stringResource(R.string.local_ai_no_results))
+        }
+        is LocalAiGalleryContent.Failed -> CenteredState(modifier) {
+            Text(
+                localAiState.localAiStatusText(),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        is LocalAiGalleryContent.CatalogState -> {
+            when (aiContent.result) {
+                null -> CenteredState(modifier) {
+                    Text(stringResource(R.string.media_catalog_not_started))
+                }
+                MediaCatalogResult.PermissionRequired -> CenteredState(modifier) {
+                    Text(stringResource(R.string.media_permission_required))
+                }
+                MediaCatalogResult.AccessRevokedOrMissing -> CenteredState(modifier) {
                     Text(
-                        stringResource(
-                            if (resultItemsOverride == null) {
-                                R.string.media_catalog_empty
-                            } else {
-                                R.string.local_ai_no_results
-                            },
-                        ),
+                        stringResource(R.string.media_access_revoked_or_missing),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
                     )
                 }
+                MediaCatalogResult.RefreshRequired -> CenteredState(modifier) {
+                    Text(
+                        stringResource(R.string.media_catalog_refresh_required),
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                MediaCatalogResult.QueryFailed -> CenteredState(modifier) {
+                    Text(
+                        stringResource(R.string.media_catalog_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                is MediaCatalogResult.Available -> CenteredState(modifier) {
+                    Text(stringResource(R.string.local_ai_no_results))
+                }
+            }
+        }
+        is LocalAiGalleryContent.Results -> {
+            MediaGrid(
+                items = aiContent.items,
+                thumbnailLoader = thumbnailLoader,
+                catalogLimit = catalogLimit,
+                onSelectItem = onSelectItem,
+                gridState = gridState,
+                semanticMode = true,
+                modifier = modifier,
+            )
+        }
+        LocalAiGalleryContent.Gallery -> {
+            if (!permission.canReadVisualMedia) {
+                CenteredState(modifier) {
+                    Text(stringResource(R.string.media_permission_required))
+                }
+            } else if (loading) {
+                CenteredState(modifier) {
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.media_catalog_loading))
+                }
             } else {
-                MediaGrid(
-                    items = displayItems,
-                    thumbnailLoader = thumbnailLoader,
-                    catalogLimit = catalogLimit,
-                    onSelectItem = onSelectItem,
-                    gridState = gridState,
-                    semanticMode = resultItemsOverride != null,
-                    modifier = modifier,
-                )
+                when (result) {
+                    null -> CenteredState(modifier) {
+                        Text(stringResource(R.string.media_catalog_not_started))
+                    }
+                    MediaCatalogResult.PermissionRequired -> CenteredState(modifier) {
+                        Text(stringResource(R.string.media_permission_required))
+                    }
+                    MediaCatalogResult.AccessRevokedOrMissing -> CenteredState(modifier) {
+                        Text(
+                            stringResource(R.string.media_access_revoked_or_missing),
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    MediaCatalogResult.RefreshRequired -> CenteredState(modifier) {
+                        Text(
+                            stringResource(R.string.media_catalog_refresh_required),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    MediaCatalogResult.QueryFailed -> CenteredState(modifier) {
+                        Text(
+                            stringResource(R.string.media_catalog_failed),
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    is MediaCatalogResult.Available -> {
+                        if (result.items.isEmpty()) {
+                            CenteredState(modifier) {
+                                Text(stringResource(R.string.media_catalog_empty))
+                            }
+                        } else {
+                            MediaGrid(
+                                items = result.items,
+                                thumbnailLoader = thumbnailLoader,
+                                catalogLimit = catalogLimit,
+                                onSelectItem = onSelectItem,
+                                gridState = gridState,
+                                semanticMode = false,
+                                modifier = modifier,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -666,7 +731,7 @@ private fun MediaGridCell(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { onSelectItem(item) },
+            .clickable(role = Role.Button) { onSelectItem(item) },
     ) {
         AsyncThumbnail(
             contentUri = item.contentUri,
@@ -881,69 +946,6 @@ private fun StatusMessage(text: String, color: Color) {
     ) {
         Text(text, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
     }
-}
-
-@Composable
-private fun SyntheticMoveExperimentContent(
-    state: MoveExperimentUiState,
-    onDiscoverFixtureImage: () -> Unit,
-    onDiscoverFixtureVideo: () -> Unit,
-    onSelectMoveTarget: (String) -> Unit,
-    onConfirmMove: () -> Unit,
-    onPrepareUndo: () -> Unit,
-    onReconcileMove: () -> Unit,
-) {
-    Text("M0-02 sentetik taşıma deneyi", style = MaterialTheme.typography.titleMedium)
-    Text(
-        "Yalnız ayrı fixture uygulamasının doğrulanmış sentetik öğeleri kullanılabilir. " +
-            "Hedef varsayılan seçilmez; uygulama ve Android onayı ayrıdır.",
-        style = MaterialTheme.typography.bodySmall,
-    )
-    Button(
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !state.busy,
-        onClick = onDiscoverFixtureImage,
-    ) { Text("Sentetik fotoğrafı doğrula") }
-    Button(
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !state.busy,
-        onClick = onDiscoverFixtureVideo,
-    ) { Text("Sentetik videoyu doğrula") }
-    state.sourceSummary?.let { Text("Kaynak: $it", style = MaterialTheme.typography.bodySmall) }
-    if (state.sourceSummary != null && !state.canPrepareUndo) {
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.busy,
-            onClick = { onSelectMoveTarget("ST-01-A") },
-        ) { Text("A: DCIM/Silinecekler/") }
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.busy,
-            onClick = { onSelectMoveTarget("ST-01-B") },
-        ) { Text("B: medya türü/Silinecekler/") }
-    }
-    state.targetSummary?.let { Text("Hedef: $it", style = MaterialTheme.typography.bodySmall) }
-    if (state.canConfirm) {
-        Button(modifier = Modifier.fillMaxWidth(), onClick = onConfirmMove) {
-            Text("Bu tek öğe işlemini açıkça onayla")
-        }
-    }
-    if (state.canPrepareUndo) {
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.busy,
-            onClick = onPrepareUndo,
-        ) { Text("Geri alma özetini hazırla") }
-    }
-    if (state.canReconcile) {
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.busy,
-            onClick = onReconcileMove,
-        ) { Text("Belirsiz işlemi salt-okunur uzlaştır") }
-    }
-    if (state.busy) CircularProgressIndicator()
-    Text(state.status, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
