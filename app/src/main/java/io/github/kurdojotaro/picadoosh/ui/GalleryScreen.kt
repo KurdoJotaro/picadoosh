@@ -2,7 +2,6 @@ package io.github.kurdojotaro.picadoosh.ui
 
 import android.annotation.SuppressLint
 import android.content.ContentResolver
-import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
@@ -58,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +77,8 @@ import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
+import io.github.kurdojotaro.picadoosh.ThumbnailFailure
+import io.github.kurdojotaro.picadoosh.ThumbnailLoadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
@@ -85,6 +87,11 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionScope
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import java.text.DateFormat
 import java.util.Date
+
+enum class GalleryExperience {
+    GALLERY,
+    LOCAL_AI,
+}
 
 @Composable
 fun GalleryScreen(
@@ -98,6 +105,7 @@ fun GalleryScreen(
     onRefreshCatalog: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
+    modifier: Modifier = Modifier,
     localAiState: LocalAiSearchUiState = LocalAiSearchUiState(),
     onVerifyLocalAiModel: () -> Unit = {},
     onStartLocalAiIndex: () -> Unit = {},
@@ -106,7 +114,10 @@ fun GalleryScreen(
     onCancelLocalAiWork: () -> Unit = {},
     onClearLocalAiResults: () -> Unit = {},
     onLocalAiSearch: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
+    experience: GalleryExperience = GalleryExperience.GALLERY,
+    onOpenLocalAi: (() -> Unit)? = null,
+    onExitLocalAi: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     catalogLimit: Int = 500,
 ) {
     val gridState = rememberLazyGridState()
@@ -145,6 +156,10 @@ fun GalleryScreen(
                     onCancelLocalAiWork = onCancelLocalAiWork,
                     onClearLocalAiResults = onClearLocalAiResults,
                     onLocalAiSearch = onLocalAiSearch,
+                    experience = experience,
+                    onOpenLocalAi = onOpenLocalAi,
+                    onExitLocalAi = onExitLocalAi,
+                    onOpenSettings = onOpenSettings,
                     gridState = gridState,
                 )
             }
@@ -171,12 +186,18 @@ private fun GalleryCatalog(
     onCancelLocalAiWork: () -> Unit,
     onClearLocalAiResults: () -> Unit,
     onLocalAiSearch: (String) -> Unit,
+    experience: GalleryExperience,
+    onOpenLocalAi: (() -> Unit)?,
+    onExitLocalAi: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
     gridState: LazyGridState,
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
-    var showLocalAi by rememberSaveable { mutableStateOf(false) }
+    var standaloneLocalAiOpen by rememberSaveable { mutableStateOf(false) }
     var localAiQuery by rememberSaveable { mutableStateOf("") }
     var showMoreLocalAiResults by remember(localAiState.resultItems) { mutableStateOf(false) }
+    val showLocalAi = experience == GalleryExperience.LOCAL_AI || standaloneLocalAiOpen
+    val availableCatalog = catalogResult as? MediaCatalogResult.Available
     val headerScrollState = rememberScrollState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val headerMaxHeight = GalleryLayoutPolicy.maxHeaderHeight(maxHeight, showLocalAi)
@@ -196,11 +217,41 @@ private fun GalleryCatalog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        stringResource(R.string.gallery_title),
+                        stringResource(
+                            if (experience == GalleryExperience.LOCAL_AI) {
+                                R.string.navigation_smart
+                            } else {
+                                R.string.gallery_title
+                            },
+                        ),
                         style = MaterialTheme.typography.headlineMedium,
                     )
+                    if (onOpenSettings != null) {
+                        TextButton(onClick = onOpenSettings) {
+                            Text(stringResource(R.string.navigation_settings))
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     TextButton(onClick = { showPermissionDetails = !showPermissionDetails }) {
                         Text(permission.shortScopeText())
+                    }
+                    if (experience == GalleryExperience.GALLERY) {
+                        TextButton(
+                            onClick = {
+                                if (onOpenLocalAi != null) {
+                                    onOpenLocalAi()
+                                } else {
+                                    standaloneLocalAiOpen = !standaloneLocalAiOpen
+                                }
+                            },
+                        ) {
+                            Text(stringResource(R.string.local_ai_toggle))
+                        }
                     }
                 }
                 if (showPermissionDetails) {
@@ -226,6 +277,16 @@ private fun GalleryCatalog(
                         color = MaterialTheme.colorScheme.primaryContainer,
                     )
                 }
+                if (availableCatalog?.isTruncated == true) {
+                    StatusMessage(
+                        text = pluralStringResource(
+                            R.plurals.media_catalog_truncated,
+                            availableCatalog.items.size,
+                            availableCatalog.items.size,
+                        ),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,9 +301,6 @@ private fun GalleryCatalog(
                         onClick = onRefreshCatalog,
                     ) { Text(stringResource(R.string.media_catalog_refresh)) }
                 }
-                TextButton(onClick = { showLocalAi = !showLocalAi }) {
-                    Text(stringResource(R.string.local_ai_toggle))
-                }
                 if (showLocalAi) {
                     LocalAiSearchControls(
                         state = localAiState,
@@ -256,7 +314,14 @@ private fun GalleryCatalog(
                         onPauseIndex = onPauseLocalAiIndex,
                         onResumeIndex = onResumeLocalAiIndex,
                         onCancel = onCancelLocalAiWork,
-                        onClearResults = onClearLocalAiResults,
+                        onClearResults = {
+                            onClearLocalAiResults()
+                            if (experience == GalleryExperience.GALLERY) {
+                                standaloneLocalAiOpen = false
+                            } else {
+                                onExitLocalAi?.invoke()
+                            }
+                        },
                         resultCount = localAiState.resultItems?.size ?: 0,
                         resultsExpanded = showMoreLocalAiResults,
                         onToggleResultExpansion = {
@@ -276,6 +341,7 @@ private fun GalleryCatalog(
                 onSelectItem = onSelectItem,
                 gridState = gridState,
                 localAiState = localAiState,
+                localAiEnabled = showLocalAi,
                 resultsExpanded = showMoreLocalAiResults,
                 modifier = Modifier.weight(1f),
             )
@@ -470,12 +536,18 @@ private fun GalleryResultContent(
     onSelectItem: (MediaCatalogItem) -> Unit,
     gridState: LazyGridState,
     localAiState: LocalAiSearchUiState,
+    localAiEnabled: Boolean,
     resultsExpanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val effectiveLocalAiState = if (localAiEnabled) {
+        localAiState
+    } else {
+        LocalAiSearchUiState()
+    }
     when (
         val aiContent = LocalAiGalleryPresentation.content(
-            state = localAiState,
+            state = effectiveLocalAiState,
             permissionGranted = permission.canReadVisualMedia,
             catalogLoading = loading,
             catalogResult = result,
@@ -509,7 +581,7 @@ private fun GalleryResultContent(
         }
         is LocalAiGalleryContent.Failed -> CenteredState(modifier) {
             Text(
-                localAiState.localAiStatusText(),
+                effectiveLocalAiState.localAiStatusText(),
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
             )
@@ -840,21 +912,20 @@ private fun AsyncThumbnail(
     contentScale: ContentScale = ContentScale.Crop,
     showFailureText: Boolean = false,
 ) {
-    var bitmap by remember(contentUri, requestedEdge) { mutableStateOf<Bitmap?>(null) }
-    var finished by remember(contentUri, requestedEdge) { mutableStateOf(false) }
+    var result by remember(contentUri, requestedEdge) {
+        mutableStateOf<ThumbnailLoadResult?>(null)
+    }
     DisposableEffect(loader, contentUri, requestedEdge) {
-        bitmap = null
-        finished = false
+        result = null
         val request = loader.load(contentUri, requestedEdge, requestedEdge) { loaded ->
-            bitmap = loaded
-            finished = true
+            result = loaded
         }
         onDispose { request.cancel() }
     }
-    val loaded = bitmap
-    if (loaded != null) {
+    val loaded = result
+    if (loaded is ThumbnailLoadResult.Success) {
         Image(
-            bitmap = loaded.asImageBitmap(),
+            bitmap = loaded.bitmap.asImageBitmap(),
             contentDescription = contentDescription,
             modifier = modifier,
             contentScale = contentScale,
@@ -865,20 +936,31 @@ private fun AsyncThumbnail(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                !finished -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                loaded == null -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                loaded is ThumbnailLoadResult.Failure &&
+                    loaded.reason == ThumbnailFailure.CANCELLED -> Unit
                 showFailureText -> Text(
-                    stringResource(R.string.gallery_media_unavailable),
+                    thumbnailFailureText((loaded as ThumbnailLoadResult.Failure).reason),
                     modifier = Modifier.padding(16.dp),
                     textAlign = TextAlign.Center,
                 )
                 else -> Text(
-                    stringResource(R.string.gallery_thumbnail_unavailable),
+                    thumbnailFailureText((loaded as ThumbnailLoadResult.Failure).reason),
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun thumbnailFailureText(reason: ThumbnailFailure): String = when (reason) {
+    ThumbnailFailure.INVALID_REQUEST -> stringResource(R.string.gallery_media_reference_invalid)
+    ThumbnailFailure.ACCESS_DENIED -> stringResource(R.string.gallery_media_unavailable)
+    ThumbnailFailure.IO_ERROR -> stringResource(R.string.gallery_media_read_failed)
+    ThumbnailFailure.DECODE_ERROR -> stringResource(R.string.gallery_media_decode_failed)
+    ThumbnailFailure.CANCELLED -> ""
 }
 
 @Composable

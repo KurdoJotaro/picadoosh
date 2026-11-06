@@ -44,7 +44,10 @@ object GalleryPresentation {
         if (!permission.canReadVisualMedia) return null
         val available = catalogResult as? MediaCatalogResult.Available ?: return null
         return available.items.firstOrNull { candidate ->
-            candidate.contentUri == selected.contentUri && candidate.kind == selected.kind
+            candidate.volumeName == selected.volumeName &&
+                candidate.mediaStoreId == selected.mediaStoreId &&
+                candidate.contentUri == selected.contentUri &&
+                candidate.kind == selected.kind
         }
     }
 }

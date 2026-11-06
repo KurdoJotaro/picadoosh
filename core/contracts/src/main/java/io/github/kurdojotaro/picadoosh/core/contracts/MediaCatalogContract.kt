@@ -17,7 +17,11 @@ data class MediaCatalogItem(
 )
 
 sealed interface MediaCatalogResult {
-    data class Available(val items: List<MediaCatalogItem>) : MediaCatalogResult
+    data class Available(
+        val items: List<MediaCatalogItem>,
+        val isTruncated: Boolean = false,
+        val windowLimit: Int? = null,
+    ) : MediaCatalogResult
 
     data object PermissionRequired : MediaCatalogResult
 
