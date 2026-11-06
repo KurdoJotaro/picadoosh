@@ -48,8 +48,10 @@
     <string name="gallery_sort_oldest">Eskiden yeniye</string>
     <string name="gallery_filter_empty">Bu filtrede erişilebilir medya yok.</string>
     <string name="gallery_back">Geri</string>
-    <string name="gallery_thumbnail_unavailable">Önizleme yok</string>
     <string name="gallery_media_unavailable">Medya artık erişilebilir değil. Silinmiş kabul edilmedi.</string>
+    <string name="gallery_media_reference_invalid">Medya bağlantısı geçersiz. Kataloğu yenileyin.</string>
+    <string name="gallery_media_read_failed">Medya okunamadı. Silinmiş kabul edilmedi.</string>
+    <string name="gallery_media_decode_failed">Medya erişilebilir olabilir, ancak görüntü çözülemedi.</string>
     <string name="local_ai_toggle">Yerel AI arama</string>
     <string name="local_ai_explanation">Fotoğraflar otomatik indekslenmez. Yalnız açıkça başlattığınızda erişilebilir fotoğraflar cihazda işlenir; video, ağ ve bulut kullanılmaz. Arama deneyseldir; varsayılan olarak yalnız en güçlü yakın sonuç gösterilir.</string>
     <string name="local_ai_verify_model">Modeli doğrula</string>

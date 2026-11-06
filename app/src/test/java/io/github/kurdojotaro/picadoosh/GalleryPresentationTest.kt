@@ -73,6 +73,37 @@ class GalleryPresentationTest {
         )
     }
 
+    @Test
+    fun `same display name never replaces volume id and uri identity`() {
+        val selected = item(17, MediaKind.IMAGE, 10).copy(displayName = "foto_17.jpg")
+        val sameNameCopy = item(18, MediaKind.IMAGE, 10).copy(displayName = "foto_17.jpg")
+
+        assertNull(
+            GalleryPresentation.retainSelection(
+                selected,
+                MediaPermissionSnapshot(fullImageAccess = true),
+                MediaCatalogResult.Available(listOf(sameNameCopy)),
+            ),
+        )
+    }
+
+    @Test
+    fun `selection requires matching volume id and uri together`() {
+        val selected = item(17, MediaKind.IMAGE, 10)
+        val inconsistentCatalogItem = selected.copy(
+            mediaStoreId = 18,
+            volumeName = "external_secondary",
+        )
+
+        assertNull(
+            GalleryPresentation.retainSelection(
+                selected,
+                MediaPermissionSnapshot(fullImageAccess = true),
+                MediaCatalogResult.Available(listOf(inconsistentCatalogItem)),
+            ),
+        )
+    }
+
     private fun item(id: Long, kind: MediaKind, modified: Long) = MediaCatalogItem(
         mediaStoreId = id,
         volumeName = "external_primary",

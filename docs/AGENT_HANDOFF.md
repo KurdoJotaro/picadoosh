@@ -5,37 +5,38 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-06 (Europe/Istanbul)
-- **Aşama:** `DEV-02 IMPLEMENTED — AUTOMATED PASS — USER ACCEPTANCE PENDING`. Galeri merkezli navigasyon ve eksik rotalar tamamlandı; kullanıcı kabulü olmadan `CLOSED` değildir.
-- **Dal/commit:** Temiz `main=a450bb45d8bf23006af7d4a8c6b771d353debba2` tabanından ayrı worktree'de `task/DEV-02-gallery-navigation`. Bu kayıt aynı yerel görev commit'inde sürümlenir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok. Kirli/açık `task/M0-05-local-face-clustering` çalışma alanına dokunulmadı.
+- **Aşama:** `DEV-02 MEDIA ACCESS FIX IMPLEMENTED — AUTOMATED PASS — USER RETEST PENDING`. Galeri merkezli navigasyon ve hedefli görüntüleme düzeltmesi tamamlandı; kullanıcı kabulü olmadan `CLOSED` değildir.
+- **Dal/commit:** Temiz `main=a450bb45d8bf23006af7d4a8c6b771d353debba2` tabanından ayrı worktree'de `task/DEV-02-gallery-navigation`; düzeltme başlangıcı `9cd0d1025f278f35b5202fbc19b1e8d980e91dfe`. Bu kayıt aynı yerel düzeltme commit'inde sürümlenir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok. Kirli/açık `task/M0-05-local-face-clustering` çalışma alanına dokunulmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Kapsam:** Cold-start yine Galeri'dir. Dört ana hedef yalnız DRAFT Material3 prototipidir: Galeri mevcut grid/viewer'ı, Akıllı mevcut M0-04 aramasını kullanır; Kategoriler/Kişiler sahte sonuç üretmeyen DEV-03 placeholder'larıdır; Ayarlar ikincil rotadır.
 - **Katalog sınırı:** MediaStore sorgusu `limit+1` ile bounded probe yapar. İlk 500 öğe kesilmişse UI bunun tüm arşiv olmadığını ve AI indeksinin aynı pencereyle sınırlı olduğunu açıkça söyler. Gerçek paging ve büyük arşiv performansı doğrulanmış değildir.
+- **Hedefli görüntüleme düzeltmesi:** Katalog ve AI exact volume + MediaStore ID + content URI kimliğini korur; filename kimlik değildir. Provider thumbnail I/O/çözümleme hatasında aynı exact URI bounded `ImageDecoder` ile salt okunur çözümlenir. Erişim reddi fail-closed kalır; invalid URI, access denied, I/O, decode ve cancellation artık birbirine karıştırılmaz. Kullanıcıdaki `foto_17.jpg` tekrar testi beklenir.
 
 ## Tamamlanan iş
 
 - Material3 ana hedef navigasyonu, sistem geri davranışı, rota başına saveable state, Kategoriler/Kişiler placeholder'ları ve ikincil Ayarlar rotası eklendi. AI sonucu kapatma eylemi gerçekten Galeri'ye döner.
 - Mevcut Galeri v1 grid/thumbnail/filtre/sıralama/viewer ve M0-04 indeks/model/search akışı yeniden yazılmadan entegre edildi. Galeri rotası eski AI sonuç durumunu göstermiyor; Akıllı rotası güncel katalog erişim kapılarını koruyor.
-- JVM `163/163 PASS`; debug/release APK, debug androidTest APK ve app debug/release lint `PASS`. Lint SARIF kayıtları debug/release `5/4`, hata `0`; iki lifecycle custom lint denetimi geçersiz registry API nedeniyle hâlâ `SKIPPED/NOT RUN`.
+- Son düzeltme regresyonu JVM `168/168 PASS`; debug/release APK ve app debug lint `PASS`. Lint `0 error / 5 warning`; iki lifecycle custom lint denetimi geçersiz registry API nedeniyle hâlâ `SKIPPED/NOT RUN`.
 - API 35 güvenli navigasyon instrumentation testi eklendi ve test APK derlendi. ADB cihaz listesi boş olduğundan yürütme `NOT RUN`; GUI testi kullanıcıya aittir.
 - Release manifest yalnız mevcut üç salt-okunur medya izni + AndroidX private receiver iznini içerir. `INTERNET`, geniş depolama, debug geliştirici etkinliği, fixture-owner veya sentetik taşıma sınıfı release'te yoktur.
 
 ## Açık riskler / engeller
 
-- DEV-02 kullanıcı kabulü ve API 35 navigation instrumentation yürütmesi beklenir. 12k/büyük arşiv paging, process-death scroll anchor, gerçek uninstall/reinstall + SAF ve erişilebilirlik cihaz kabulü `NOT RUN`.
+- DEV-02 kullanıcı kabulü, sorunlu `foto_17.jpg` için düzeltme sonrası tek tekrar testi ve API 35 navigation/media instrumentation yürütmesi beklenir. 12k/büyük arşiv paging, process-death scroll anchor, gerçek uninstall/reinstall + SAF ve erişilebilirlik cihaz kabulü `NOT RUN`.
 - Kategoriler/Kişiler gerçek AI özellikleri DEV-03'e ertelidir; M0-05 ayrı dalda `OPEN/BLOCKED` kalır. Placeholder'lar bu işleri PASS gibi göstermez.
 - Gerçek fotoğraf arşivi AI kalite/relevance, Xiaomi 14T/ARM64, LiteRT dağıtım notice/lisans, dinamik ağ, ısı/pil ve `AI-LANG-01` kapıları açık kalır.
 
 ## Sonraki somut görev
 
-1. Kullanıcı debug uygulamasında tek manuel DEV-02 akışını doğrular: cold-start Galeri → grid/filtre/sıralama → medya aç/geri → Akıllı arama → Kategoriler/Kişiler placeholder → Ayarlar/geri → Galeri.
-2. Kullanıcı kabulünden sonra DEV-02 kapanış/senkronizasyon talimatı beklenir. DEV-03/DEV-04 veya M0-05'e otomatik geçilmez.
+1. Kullanıcı yeni debug uygulamasında Galeri'yi yeniler; yalnız daha önce hata veren `foto_17.jpg` kartında küçük resmin ve dokununca viewer'ın açıldığını doğrular. Silme/taşıma veya yeni izin gerekmez.
+2. Ardından genel DEV-02 kabul akışı ve kapanış/senkronizasyon talimatı beklenir. DEV-03/DEV-04 veya M0-05'e otomatik geçilmez.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev02-20261106` / Android navigasyon ve UX kabul entegrasyonu
-- **Görev:** `DEV-02-GALLERY-NAVIGATION`
-- **Değişiklik durumu:** Kod, otomatik test, 40-vaka kabul kaydı, WORKLOG/HANDOFF ve DAG aynı yerel görev paketindedir. M0-05 değişiklikleri korunup ayrılmıştır.
-- **Testler:** JVM/build/lint/manifest/release izolasyonu `PASS`; API 35 instrumentation yürütmesi ve kullanıcı GUI kabulü `NOT RUN/PENDING`.
+- **Worker:** `codex-root-dev02-media-access-20261106` / salt-okunur medya görüntüleme tanısı ve regresyon düzeltmesi
+- **Görev:** `DEV-02-MEDIA-ACCESS-FIX`
+- **Değişiklik durumu:** Thumbnail/viewer hata semantiği, bounded direct decode fallback'i, exact seçim kimliği, regresyon testleri ve WORKLOG/HANDOFF aynı yerel düzeltme paketindedir. M0-05 değişiklikleri korunup ayrılmıştır.
+- **Testler:** JVM `168/168`, debug/release build, lint ve statik güvenlik `PASS`; API 35 instrumentation ve kullanıcı GUI tekrar testi `NOT RUN/PENDING`.
 - **Commit/PR:** Kod ve kayıtlar aynı yerel görev commit'indedir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok.
 
 

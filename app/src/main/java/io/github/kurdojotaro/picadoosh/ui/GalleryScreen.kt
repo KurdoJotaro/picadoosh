@@ -2,7 +2,6 @@ package io.github.kurdojotaro.picadoosh.ui
 
 import android.annotation.SuppressLint
 import android.content.ContentResolver
-import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
@@ -78,6 +77,8 @@ import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
+import io.github.kurdojotaro.picadoosh.ThumbnailFailure
+import io.github.kurdojotaro.picadoosh.ThumbnailLoadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
@@ -911,21 +912,20 @@ private fun AsyncThumbnail(
     contentScale: ContentScale = ContentScale.Crop,
     showFailureText: Boolean = false,
 ) {
-    var bitmap by remember(contentUri, requestedEdge) { mutableStateOf<Bitmap?>(null) }
-    var finished by remember(contentUri, requestedEdge) { mutableStateOf(false) }
+    var result by remember(contentUri, requestedEdge) {
+        mutableStateOf<ThumbnailLoadResult?>(null)
+    }
     DisposableEffect(loader, contentUri, requestedEdge) {
-        bitmap = null
-        finished = false
+        result = null
         val request = loader.load(contentUri, requestedEdge, requestedEdge) { loaded ->
-            bitmap = loaded
-            finished = true
+            result = loaded
         }
         onDispose { request.cancel() }
     }
-    val loaded = bitmap
-    if (loaded != null) {
+    val loaded = result
+    if (loaded is ThumbnailLoadResult.Success) {
         Image(
-            bitmap = loaded.asImageBitmap(),
+            bitmap = loaded.bitmap.asImageBitmap(),
             contentDescription = contentDescription,
             modifier = modifier,
             contentScale = contentScale,
@@ -936,20 +936,31 @@ private fun AsyncThumbnail(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                !finished -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                loaded == null -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                loaded is ThumbnailLoadResult.Failure &&
+                    loaded.reason == ThumbnailFailure.CANCELLED -> Unit
                 showFailureText -> Text(
-                    stringResource(R.string.gallery_media_unavailable),
+                    thumbnailFailureText((loaded as ThumbnailLoadResult.Failure).reason),
                     modifier = Modifier.padding(16.dp),
                     textAlign = TextAlign.Center,
                 )
                 else -> Text(
-                    stringResource(R.string.gallery_thumbnail_unavailable),
+                    thumbnailFailureText((loaded as ThumbnailLoadResult.Failure).reason),
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun thumbnailFailureText(reason: ThumbnailFailure): String = when (reason) {
+    ThumbnailFailure.INVALID_REQUEST -> stringResource(R.string.gallery_media_reference_invalid)
+    ThumbnailFailure.ACCESS_DENIED -> stringResource(R.string.gallery_media_unavailable)
+    ThumbnailFailure.IO_ERROR -> stringResource(R.string.gallery_media_read_failed)
+    ThumbnailFailure.DECODE_ERROR -> stringResource(R.string.gallery_media_decode_failed)
+    ThumbnailFailure.CANCELLED -> ""
 }
 
 @Composable
