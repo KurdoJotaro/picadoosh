@@ -5,37 +5,37 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `AI-SEARCH-QUALITY-01 LOCAL IMPLEMENTED — AUTOMATED PASS — API35 QUALITY PROBE NOT RUN — USER RETEST PENDING — NO PUSH`.
-- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `MERGED`; GitHub API ve fetch ile `origin/main=26e1ee5cfa7c533133daf69a4cb04dc8b2dae0fb` doğrulandı. Bu commit'ten ayrı managed worktree ve `task/AI-SEARCH-QUALITY-01` açıldı. Yerel commit bu değişiklik paketi sonunda oluşturulur; exact HEAD teslim raporundadır. M0-05 ve DEV-02 worktree'lerine dokunulmadı.
+- **Aşama:** `AI-SEARCH-QUALITY-01 USER-VERIFIED WITH OPEN QUALITY LIMITS — FINAL REVIEW FIXED — READY_TO_PR`.
+- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `MERGED`; temel `origin/main=26e1ee5cfa7c533133daf69a4cb04dc8b2dae0fb`. Ayrı `task/AI-SEARCH-QUALITY-01` worktree'sinin inceleme başlangıcı `96218a0af8e3808e98bad6692f13316ced0a28b1`; final review commit/PR kimliği teslim raporundadır. M0-05, DEV-02 ve `main` çalışma alanlarına dokunulmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Kanıtlanan kalite ayrımı:** `LocalVectorIndex` cosine skorunu azalan sırada, eşitlikte kararlı medya kimliğiyle sıralıyordu; fakat skor UI state'e taşınmadığı için ürün yalnız top-1 gösterebiliyordu. Önceden ölçülen 60 sorguluk sentetik corpus'ta top-1 P/R/F1 `0,85/0,80/0,82`, dar `top-0,01` bandı `0,74/0,84/0,79`; sabit eşik sınıfları ayıramadı. Bunlar gerçek fotoğraf doğruluğu değildir.
-- **Katalog/indeks doğruluğu:** Arama, exact volume + MediaStore ID + URI + revision + size ve okunabilirlik üzerinden stale girdileri zaten filtreliyordu. Buna rağmen açık yeniden indeksleme `removeMissing` çağırmadığı için türetilmiş eski kayıtlar saklanabiliyordu. 114/112 gözleminin kesin nedeni kanıtlanmadı; ürün artık açık yeniden indekslemede eski türetilmiş kayıtları temizler, aramada bounded 500 girdinin tamamını güncel katalogla uzlaştırır ve güncel/okunabilir aday havuzu sayısını ayrı gösterir.
+- **Katalog/indeks doğruluğu:** Arama exact volume + MediaStore ID + URI + revision + size ve okunabilirlikle stale girdileri sonuçtan filtreler. Final incelemede 500 öğelik bounded katalog penceresini tam envanter sayıp pencere dışı indeks girdilerini silen `removeMissing` çağrısı güvenli bulunmadı ve kaldırıldı. Filtreleme sıralama limitinden önce fakat kalıcı indeksi silmeden yapılır. `114/112` farkının kesin nedeni kanıtlanmadı.
 
 ## Tamamlanan iş
 
 - Cosine puanı katalog sonucu ile birlikte korunur. Varsayılan görünüm tepe skora en fazla `0,01` uzaklıktaki en çok 10 adayı sırasını bozmadan gösterir; kullanıcı açarsa en çok 20 aday gösterilir. UI bunları kesin eşleşme değil deneysel aday olarak etiketler.
-- Stale/değişmiş/okunamayan indeks kayıtları güncel katalogdan sonuç kartına dönüşemez. Açık yeniden indeksleme current stable-key kümesi dışındaki türetilmiş kayıtları siler; izin değişimi öncesi/sonrası fail-closed kontrol korunur. Medya dosyası değiştirilmez.
+- Stale/değişmiş/okunamayan indeks kayıtları güncel katalogdan sonuç kartına dönüşemez. Bounded/kısmi/başarısız katalog kalıcı indeks silme yetkisi vermez; `searchCurrent` pencere dışı kayıtları non-destructive filtreler. Medya dosyası ve MediaStore değiştirilmez.
 - Picadoosh'a ait sentetik 36 sahne üzerinde `bina`, `kedi`, `araba`, `deniz`, `orman` için ayrı gold probe ve gerçek EmbeddingGemma sıralama tanısı eklendi. Test yalnız app-cache çizimlerini kullanır, MediaStore'u okumaz ve app-private rapor üretir. APK/test APK derleme `PASS`; bağlı API 35 cihaz bulunmadığı için inference yürütmesi `NOT RUN`.
-- JVM `171/171 PASS`; app debug/release build, benchmark androidTest derleme ve app debug/release lint `PASS`. Lint debug/release `0 error / 5 warning` ve `0 error / 4 warning`.
+- Önceki tam JVM `171/171 PASS`; final güvenlik düzeltmesinden sonra etkilenen feature AI `21/21`, app `42/42`, debug/release build `PASS`. Benchmark androidTest derlemesi korunur. Final app lint debug `0 error / 11 warning`, release `0/10`; uyarılar sürüm önerileri, API35 hedefi, debug tipografi, `UseKtx` ve registry uyumsuzluğuyla atlanan iki lifecycle denetimidir.
 
 ## Açık riskler / engeller
 
 - Exact kısa-sorgu probe'u API 35'te henüz yürütülmedi; sonuç üretmeden kalite PASS ilan edilmez. Önceki 60-sorgu sentetik ölçümü politika kanıtıdır, gerçek arşiv başarısı değildir.
-- “Bina” gerçek arşiv yanlış-pozitifi model/relevance riski olarak açıktır. Dar skor bandı recall lehine ölçülü bir sunum değişikliğidir; alakasız top-1'i semantik olarak düzelttiği iddia edilmez.
+- Kullanıcı Pixel 8/API35'te `orman`, `kano`, `kitap`, `siyah beyaz` sorgularında uygun; `araba` ve `bina` sorgularında bazı doğru sonuçlar gördü. `kedi` ve `köpek` yanlış sonuç verdi; bazı sorgularda yalnız 1–2 güçlü aday, kopya dosyalardan tekrar ve genişletilmiş listede alakasız aday gözlendi. Bunlar `USER-VERIFIED` saha gözlemleridir; kalite sorunları çözülmüş sayılmaz.
 - 500 öğelik katalog gerçek paging değildir. Gerçek fotoğraf arşivi kalite/relevance, Xiaomi 14T/ARM64, büyük arşiv, dinamik ağ/ısı/pil, dağıtım notice/lisans ve `AI-LANG-01` kapıları açıktır.
 
 ## Sonraki somut görev
 
-1. Pixel 8/API35 emülatörü kullanıcı tarafından açılırsa agent yalnız sentetik `AI_SEARCH_QUALITY_PROBES.tsv` testini terminalden yürütür; model/medya indirme ve MediaStore erişimi yoktur.
-2. Kullanıcı yeni debug sürümünde açık yeniden indeksleme sonrası indeks/güncel aday sayılarını ve `bina`, `kedi`, `araba`, `deniz`, `orman` sorgularının varsayılan güçlü adayları ile “diğer sıralı adaylar” akışını doğrular. Gerçek arşiv kalite kabulü ayrı kalır.
+1. v0.1 temel kapsamı için önce bağımlılık/lisans/P0 kapıları doğrulanarak `DEV-03`, ardından `DEV-04` planlanır; bu sıra M0-05 lisans ve güvenlik kapılarını gevşetmez.
+2. Model karşılaştırması, eşik/duplikasyon/relevance optimizasyonu, exact API35 beş-sorgu probe'u, gerçek arşiv ve Xiaomi 14T kalite/performance ölçümü sonraki kalite aşamasına ertelenmiştir.
 
 ## Son devreden aktaran
 
 - **Worker:** `codex-root-ai-search-quality-20261107` / yerel arama sıralama, katalog uzlaştırma ve kalite probe geliştiricisi
 - **Görev:** `AI-SEARCH-QUALITY-01`
-- **Değişiklik durumu:** Üretim arama sonucu skoru/sunum politikası, açık indeks uzlaştırması, sentetik probe ve regresyonlar aynı yerel görev paketindedir. Model/runtime/izin/medya mutasyonu değişmedi.
-- **Testler:** JVM `171/171 PASS`; debug/release build, benchmark androidTest build ve lint `PASS`; gerçek API 35 kısa-sorgu inference `NOT RUN (ADB cihaz yok)`.
-- **Commit/uzak:** Yerel commit oluşturulur; push/PR/merge yapılmaz.
+- **Değişiklik durumu:** Skor/sunum politikası ve sentetik probe korunur; final review bounded katalogdan kalıcı indeks silme yolunu kaldırmıştır. Model/runtime/izin/medya mutasyonu değişmedi.
+- **Testler:** Önceki tam JVM `171/171 PASS`; final fix sonrası feature AI `21/21`, app `42/42`, debug/release build ve app lint `PASS` (`0 error`, debug/release `11/10 warning`); gerçek API35 kısa-sorgu instrumentation `NOT RUN`.
+- **Commit/uzak:** Final review commit ve normal görev dalı push/PR kimliği teslim raporundadır; merge yapılmaz.
 
 
 ### 31.10.2026 v2.2 research handoff

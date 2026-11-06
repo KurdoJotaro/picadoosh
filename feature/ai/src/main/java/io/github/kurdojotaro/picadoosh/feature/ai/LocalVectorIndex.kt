@@ -47,13 +47,6 @@ class LocalVectorIndex(private val store: VectorIndexStore) {
         store.replace(entry)
     }
 
-    fun removeMissing(currentStableKeys: Set<String>) {
-        store.loadAll()
-            .map { it.identity.stableKey }
-            .filterNot(currentStableKeys::contains)
-            .forEach(store::remove)
-    }
-
     fun pendingIdentities(candidates: List<MediaIndexIdentity>): List<MediaIndexIdentity> {
         val existingByStableKey = store.loadAll()
             .onEach(::validate)

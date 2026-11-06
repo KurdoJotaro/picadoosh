@@ -283,11 +283,6 @@ internal class LocalAiSearchController(
     ) {
         try {
             val candidatesByStableKey = items.associateBy { item -> "${item.volumeName}:${item.mediaStoreId}" }
-            // The index is derived data. Explicit user indexing reconciles it with the
-            // current readable catalog so stale records cannot inflate its stored count.
-            requirePermissionUnchanged(permissionAtStart)
-            index.removeMissing(candidatesByStableKey.keys)
-            requirePermissionUnchanged(permissionAtStart)
             val pendingIdentities = index.pendingIdentities(items.map { item -> item.toIndexIdentity() })
             val candidates = pendingIdentities.map { identity ->
                 IndexCandidate(identity, IndexableMediaKind.IMAGE)
