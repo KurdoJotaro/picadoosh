@@ -5,12 +5,13 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-06 (Europe/Istanbul)
-- **Aşama:** `DEV-02 MEDIA ACCESS FIX IMPLEMENTED — AUTOMATED PASS — USER RETEST PENDING`. Galeri merkezli navigasyon ve hedefli görüntüleme düzeltmesi tamamlandı; kullanıcı kabulü olmadan `CLOSED` değildir.
-- **Dal/commit:** Temiz `main=a450bb45d8bf23006af7d4a8c6b771d353debba2` tabanından ayrı worktree'de `task/DEV-02-gallery-navigation`; düzeltme başlangıcı `9cd0d1025f278f35b5202fbc19b1e8d980e91dfe`. Bu kayıt aynı yerel düzeltme commit'inde sürümlenir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok. Kirli/açık `task/M0-05-local-face-clustering` çalışma alanına dokunulmadı.
+- **Aşama:** `DEV-02 FINAL REVIEW PASS — USER-VERIFIED CORE — PR #7 OPEN — NOT CLOSED`. Galeri merkezli navigasyon ve hedefli görüntüleme düzeltmesi tamamlandı; merge ve açık kapanış onayı olmadan `CLOSED` değildir.
+- **Dal/commit:** Temiz `main=a450bb45d8bf23006af7d4a8c6b771d353debba2` tabanından ayrı worktree'de `task/DEV-02-gallery-navigation`; kod HEAD `4cb11f151cba58ff044fedae1e70b968b13ae7f2`, ardından yalnız bu final kayıt commit'i gelir. Dal normal push ile private origin'e gönderildi; PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `task/DEV-02-gallery-navigation → main` olarak açıktır. Merge yapılmadı. Kirli/açık `task/M0-05-local-face-clustering` çalışma alanına dokunulmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Kapsam:** Cold-start yine Galeri'dir. Dört ana hedef yalnız DRAFT Material3 prototipidir: Galeri mevcut grid/viewer'ı, Akıllı mevcut M0-04 aramasını kullanır; Kategoriler/Kişiler sahte sonuç üretmeyen DEV-03 placeholder'larıdır; Ayarlar ikincil rotadır.
 - **Katalog sınırı:** MediaStore sorgusu `limit+1` ile bounded probe yapar. İlk 500 öğe kesilmişse UI bunun tüm arşiv olmadığını ve AI indeksinin aynı pencereyle sınırlı olduğunu açıkça söyler. Gerçek paging ve büyük arşiv performansı doğrulanmış değildir.
-- **Hedefli görüntüleme düzeltmesi:** Katalog ve AI exact volume + MediaStore ID + content URI kimliğini korur; filename kimlik değildir. Provider thumbnail I/O/çözümleme hatasında aynı exact URI bounded `ImageDecoder` ile salt okunur çözümlenir. Erişim reddi fail-closed kalır; invalid URI, access denied, I/O, decode ve cancellation artık birbirine karıştırılmaz. Kullanıcıdaki `foto_17.jpg` tekrar testi beklenir.
+- **Hedefli görüntüleme düzeltmesi:** Katalog ve AI exact volume + MediaStore ID + content URI kimliğini korur; filename kimlik değildir. Provider thumbnail I/O/çözümleme hatasında aynı exact URI bounded `ImageDecoder` ile salt okunur çözümlenir. Erişim reddi fail-closed kalır; invalid URI, access denied, I/O, decode ve cancellation artık birbirine karıştırılmaz. `foto_17.jpg` ve `foto_17(1).jpg` tam ekran açılışı kullanıcı tarafından doğrulandı.
+- **Kullanıcı kabul kanıtı:** Pixel 8/API35'te cold-start Galeri; Galeri/Akıllı/Kategoriler/Kişiler hedeflerinin açılması; kategori/kişi sahte sonucu olmaması; Türkçe AI aramanın sonuç üretmesi ve iki sorunlu fotoğrafın tam ekran açılması `PASS (USER-VERIFIED)`. Ayarlar geri dönüşü, process recreation ve API 35 instrumentation yürütmesi `NOT RUN`.
 
 ## Tamamlanan iş
 
@@ -22,22 +23,23 @@
 
 ## Açık riskler / engeller
 
-- DEV-02 kullanıcı kabulü, sorunlu `foto_17.jpg` için düzeltme sonrası tek tekrar testi ve API 35 navigation/media instrumentation yürütmesi beklenir. 12k/büyük arşiv paging, process-death scroll anchor, gerçek uninstall/reinstall + SAF ve erişilebilirlik cihaz kabulü `NOT RUN`.
+- `AI SEARCH RELEVANCE OPEN`: “Bina” sorgusu alakasız manzara sonucu üretebiliyor. Bu DEV-02 navigasyon hatası değildir; model/arama algoritması bu teslimde değiştirilmez. Gerçek arşiv kalite kabulü açık kalır.
+- Ayarlar geri dönüşü, process recreation ve API 35 navigation/media instrumentation yürütmesi beklenir. 500 öğelik katalog gerçek paging değildir; 12k/büyük arşiv performance, process-death scroll anchor, gerçek uninstall/reinstall + SAF ve erişilebilirlik cihaz kabulü `NOT RUN`.
 - Kategoriler/Kişiler gerçek AI özellikleri DEV-03'e ertelidir; M0-05 ayrı dalda `OPEN/BLOCKED` kalır. Placeholder'lar bu işleri PASS gibi göstermez.
 - Gerçek fotoğraf arşivi AI kalite/relevance, Xiaomi 14T/ARM64, LiteRT dağıtım notice/lisans, dinamik ağ, ısı/pil ve `AI-LANG-01` kapıları açık kalır.
 
 ## Sonraki somut görev
 
-1. Kullanıcı yeni debug uygulamasında Galeri'yi yeniler; yalnız daha önce hata veren `foto_17.jpg` kartında küçük resmin ve dokununca viewer'ın açıldığını doğrular. Silme/taşıma veya yeni izin gerekmez.
-2. Ardından genel DEV-02 kabul akışı ve kapanış/senkronizasyon talimatı beklenir. DEV-03/DEV-04 veya M0-05'e otomatik geçilmez.
+1. Kullanıcı PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7)'yi inceler; ajan merge yapmaz.
+2. Ayrıca merge/kapanış onayı verilmeden DEV-02 `CLOSED` yapılmaz. DEV-03/DEV-04 veya M0-05'e otomatik geçilmez.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev02-media-access-20261106` / salt-okunur medya görüntüleme tanısı ve regresyon düzeltmesi
-- **Görev:** `DEV-02-MEDIA-ACCESS-FIX`
-- **Değişiklik durumu:** Thumbnail/viewer hata semantiği, bounded direct decode fallback'i, exact seçim kimliği, regresyon testleri ve WORKLOG/HANDOFF aynı yerel düzeltme paketindedir. M0-05 değişiklikleri korunup ayrılmıştır.
-- **Testler:** JVM `168/168`, debug/release build, lint ve statik güvenlik `PASS`; API 35 instrumentation ve kullanıcı GUI tekrar testi `NOT RUN/PENDING`.
-- **Commit/PR:** Kod ve kayıtlar aynı yerel görev commit'indedir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok.
+- **Worker:** `codex-root-dev02-final-review-20261106` / kod-güvenlik incelemesi ve private GitHub teslimi
+- **Görev:** `DEV-02-FINAL-REVIEW-AND-PR`
+- **Değişiklik durumu:** Navigasyon+görüntüleme diff'i final review'dan geçti; kullanıcı kanıtı ve açık kalite/release kapıları küçük docs commit'inde tutulur. M0-05 değişiklikleri korunup ayrılmıştır.
+- **Testler:** Mevcut raporlar JVM `168/168`, debug/release build ve lint `0 error/5 warning` olarak doğrulandı; kod değişmediği için testler gereksiz yere tekrar çalıştırılmadı. API 35 instrumentation `NOT RUN`.
+- **Commit/PR:** Kod HEAD `4cb11f151cba58ff044fedae1e70b968b13ae7f2`; final kayıtlar takip docs commit'indedir. PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) açık; merge yapılmadı.
 
 
 ### 31.10.2026 v2.2 research handoff
