@@ -5,7 +5,7 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `AI-SEARCH-QUALITY-01 USER-VERIFIED WITH OPEN QUALITY LIMITS — FINAL REVIEW FIXED — READY_TO_PR`.
+- **Aşama:** `AI-SEARCH-QUALITY-01 USER-VERIFIED WITH OPEN QUALITY LIMITS — PR #8 OPEN — MERGE PENDING`.
 - **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `MERGED`; temel `origin/main=26e1ee5cfa7c533133daf69a4cb04dc8b2dae0fb`. Ayrı `task/AI-SEARCH-QUALITY-01` worktree'sinin inceleme başlangıcı `96218a0af8e3808e98bad6692f13316ced0a28b1`; final review commit/PR kimliği teslim raporundadır. M0-05, DEV-02 ve `main` çalışma alanlarına dokunulmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Kanıtlanan kalite ayrımı:** `LocalVectorIndex` cosine skorunu azalan sırada, eşitlikte kararlı medya kimliğiyle sıralıyordu; fakat skor UI state'e taşınmadığı için ürün yalnız top-1 gösterebiliyordu. Önceden ölçülen 60 sorguluk sentetik corpus'ta top-1 P/R/F1 `0,85/0,80/0,82`, dar `top-0,01` bandı `0,74/0,84/0,79`; sabit eşik sınıfları ayıramadı. Bunlar gerçek fotoğraf doğruluğu değildir.
@@ -35,7 +35,7 @@
 - **Görev:** `AI-SEARCH-QUALITY-01`
 - **Değişiklik durumu:** Skor/sunum politikası ve sentetik probe korunur; final review bounded katalogdan kalıcı indeks silme yolunu kaldırmıştır. Model/runtime/izin/medya mutasyonu değişmedi.
 - **Testler:** Önceki tam JVM `171/171 PASS`; final fix sonrası feature AI `21/21`, app `42/42`, debug/release build ve app lint `PASS` (`0 error`, debug/release `11/10 warning`); gerçek API35 kısa-sorgu instrumentation `NOT RUN`.
-- **Commit/uzak:** Final review commit ve normal görev dalı push/PR kimliği teslim raporundadır; merge yapılmaz.
+- **Commit/uzak:** Yalnız `task/AI-SEARCH-QUALITY-01` normal push edildi; [PR #8](https://github.com/KurdoJotaro/picadoosh/pull/8) `main` hedefiyle açık ve draft değildir. Final HEAD teslim raporundadır; merge yapılmadı.
 
 
 ### 31.10.2026 v2.2 research handoff
