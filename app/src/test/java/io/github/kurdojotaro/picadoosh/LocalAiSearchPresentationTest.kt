@@ -5,20 +5,24 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.feature.ai.MediaIndexIdentity
 import io.github.kurdojotaro.picadoosh.feature.ai.SearchHit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class LocalAiSearchPresentationTest {
     @Test
-    fun defaultsToStrongestResultAndExpandsWithoutChangingSemanticRank() {
+    fun defaultsToConservativeTopScoreBandAndExpandsWithoutChangingSemanticRank() {
         val ranked = (1L..50L).map { id ->
-            item(id = id, revision = 1, size = 100 + id, kind = MediaKind.IMAGE)
+            result(
+                item(id = id, revision = 1, size = 100 + id, kind = MediaKind.IMAGE),
+                score = 1f - (id - 1) * 0.006f,
+            )
         }
 
         val strongest = LocalAiSearchPresentation.displayRankedImages(ranked, expanded = false)
         val expanded = LocalAiSearchPresentation.displayRankedImages(ranked, expanded = true)
 
-        assertEquals(listOf(1L), strongest.map { it.mediaStoreId })
-        assertEquals((1L..20L).toList(), expanded.map { it.mediaStoreId })
+        assertEquals(listOf(1L, 2L), strongest.map { it.item.mediaStoreId })
+        assertEquals((1L..20L).toList(), expanded.map { it.item.mediaStoreId })
     }
 
     @Test
@@ -37,7 +41,8 @@ class LocalAiSearchPresentationTest {
 
         val resolved = LocalAiSearchPresentation.resolveCurrentImages(hits, current)
 
-        assertEquals(listOf(2L, 1L), resolved.map { it.mediaStoreId })
+        assertEquals(listOf(2L, 1L), resolved.map { it.item.mediaStoreId })
+        assertEquals(listOf(0.90f, 0.70f), resolved.map { it.cosineScore })
     }
 
     @Test
@@ -52,7 +57,7 @@ class LocalAiSearchPresentationTest {
         )
 
         assertEquals(
-            emptyList<MediaCatalogItem>(),
+            emptyList<LocalAiSearchResult>(),
             LocalAiSearchPresentation.resolveCurrentImages(listOf(changedSize, changedUri), current),
         )
     }
@@ -60,8 +65,8 @@ class LocalAiSearchPresentationTest {
     @Test
     fun revalidatesRankedResultsAgainstTheLatestCatalogWithoutChangingRank() {
         val ranked = listOf(
-            item(id = 2, revision = 4, size = 200, kind = MediaKind.IMAGE),
-            item(id = 1, revision = 3, size = 100, kind = MediaKind.IMAGE),
+            result(item(id = 2, revision = 4, size = 200, kind = MediaKind.IMAGE), 0.9f),
+            result(item(id = 1, revision = 3, size = 100, kind = MediaKind.IMAGE), 0.8f),
         )
         val latestCatalog = listOf(
             item(id = 2, revision = 5, size = 200, kind = MediaKind.IMAGE),
@@ -70,11 +75,12 @@ class LocalAiSearchPresentationTest {
 
         val current = LocalAiSearchPresentation.retainCurrentImages(ranked, latestCatalog)
 
-        assertEquals(listOf(1L), current.map { it.mediaStoreId })
+        assertEquals(listOf(1L), current.map { it.item.mediaStoreId })
+        assertEquals(listOf(0.8f), current.map { it.cosineScore })
     }
 
     @Test
-    fun dropsUnreadableHitsAndCapsReadableResultsToExpandedLimit() {
+    fun dropsUnreadableHitsBeforeTheDisplayLayerAppliesItsCap() {
         val ranked = (1L..50L).map { id ->
             item(id = id, revision = 1, size = 100 + id, kind = MediaKind.IMAGE)
         }
@@ -88,7 +94,22 @@ class LocalAiSearchPresentationTest {
             isReadable = { item -> item.mediaStoreId % 2L == 0L },
         )
 
-        assertEquals((2L..40L step 2).toList(), resolved.map { it.mediaStoreId })
+        assertEquals((2L..50L step 2).toList(), resolved.map { it.item.mediaStoreId })
+        assertEquals(
+            (2L..40L step 2).toList(),
+            LocalAiSearchPresentation.displayRankedImages(resolved, expanded = true)
+                .map { it.item.mediaStoreId },
+        )
+    }
+
+    @Test
+    fun rejectsNonFiniteScoresBeforeTheyReachPresentation() {
+        assertThrows(IllegalArgumentException::class.java) {
+            result(
+                item(id = 1, revision = 1, size = 100, kind = MediaKind.IMAGE),
+                Float.NaN,
+            )
+        }
     }
 
     private fun MediaCatalogItem.toIdentity() = MediaIndexIdentity(
@@ -98,6 +119,8 @@ class LocalAiSearchPresentationTest {
         modifiedEpochSeconds = modifiedEpochSeconds,
         sizeBytes = sizeBytes,
     )
+
+    private fun result(item: MediaCatalogItem, score: Float) = LocalAiSearchResult(item, score)
 
     private fun item(id: Long, revision: Long, size: Long, kind: MediaKind) = MediaCatalogItem(
         mediaStoreId = id,

@@ -35,7 +35,7 @@ data class LocalAiSearchUiState(
     val completed: Int = 0,
     val total: Int = 0,
     val indexedCount: Int = 0,
-    val resultItems: List<MediaCatalogItem>? = null,
+    val resultItems: List<LocalAiSearchResult>? = null,
     val searchAttempted: Boolean = false,
     val failure: LocalAiFailure? = null,
 ) {
@@ -43,4 +43,13 @@ data class LocalAiSearchUiState(
         get() = taskStatus == LocalAiTaskStatus.INDEXING ||
             taskStatus == LocalAiTaskStatus.PAUSED ||
             taskStatus == LocalAiTaskStatus.SEARCHING
+}
+
+data class LocalAiSearchResult(
+    val item: MediaCatalogItem,
+    val cosineScore: Float,
+) {
+    init {
+        require(cosineScore.isFinite()) { "cosineScore must be finite" }
+    }
 }

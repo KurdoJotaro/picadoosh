@@ -64,10 +64,29 @@ class LocalVectorIndex(private val store: VectorIndexStore) {
     }
 
     fun search(query: EmbeddingVector, limit: Int): List<SearchHit> {
+        return searchEntries(query, limit) { true }
+    }
+
+    fun searchCurrent(
+        query: EmbeddingVector,
+        currentStableKeys: Set<String>,
+        limit: Int,
+    ): List<SearchHit> {
+        return searchEntries(query, limit) { entry ->
+            entry.identity.stableKey in currentStableKeys
+        }
+    }
+
+    private fun searchEntries(
+        query: EmbeddingVector,
+        limit: Int,
+        include: (VectorIndexEntry) -> Boolean,
+    ): List<SearchHit> {
         require(query.dimension == store.dimension) { "Query dimension does not match the index" }
         require(limit in 1..MAX_SEARCH_LIMIT) { "Search limit is outside the accepted range" }
         return store.loadAll()
             .onEach(::validate)
+            .filter(include)
             .map { entry -> SearchHit(entry.identity, query.dot(entry.vector)) }
             .sortedWith(
                 compareByDescending<SearchHit> { it.cosineScore }

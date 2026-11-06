@@ -21,6 +21,17 @@ class LocalVectorIndexTest {
     }
 
     @Test
+    fun equalCosineScoresUseStableMediaIdentityAsDeterministicTieBreaker() {
+        index.upsert(entry(2, 1, vector(1f, 0f)))
+        index.upsert(entry(1, 1, vector(1f, 0f)))
+
+        val hits = index.search(vector(1f, 0f), 2)
+
+        assertEquals(listOf(1L, 2L), hits.map { it.identity.mediaStoreId })
+        assertEquals(listOf(1f, 1f), hits.map { it.cosineScore })
+    }
+
+    @Test
     fun rejectsMixedVectorSpacesAndDimensions() {
         assertThrows(IllegalArgumentException::class.java) {
             index.upsert(entry(1, 1, vector(1f, 0f), vectorSpaceId = "other"))
@@ -38,6 +49,23 @@ class LocalVectorIndexTest {
         index.removeMissing(setOf("external_primary:2"))
 
         assertEquals(listOf(2L), store.loadAll().map { it.identity.mediaStoreId })
+    }
+
+    @Test
+    fun filtersStaleIdentitiesBeforeApplyingTheSearchLimit() {
+        repeat(100) { offset ->
+            val id = offset.toLong() + 1
+            index.upsert(entry(id, 1, vector(1f, 0f)))
+        }
+        index.upsert(entry(101, 1, vector(0f, 1f)))
+
+        val hits = index.searchCurrent(
+            query = vector(0f, 1f),
+            currentStableKeys = setOf("external_primary:101"),
+            limit = 1,
+        )
+
+        assertEquals(listOf(101L), hits.map { it.identity.mediaStoreId })
     }
 
     @Test

@@ -229,7 +229,11 @@ internal class LocalAiSearchController(
                 val vector = activeRuntime.embed(EmbeddingInput.Text(query.trim()))
                 if (cancelRequested || generation.get() != taskGeneration) return@execute
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
-                val hits = index.search(vector, SEARCH_LIMIT)
+                val currentImageKeys = currentCatalog.asSequence()
+                    .filter { item -> item.kind == MediaKind.IMAGE }
+                    .map { item -> "${item.volumeName}:${item.mediaStoreId}" }
+                    .toSet()
+                val hits = index.searchCurrent(vector, currentImageKeys, SEARCH_LIMIT)
                 val resolved = LocalAiSearchPresentation.resolveCurrentImages(
                     hits = hits,
                     currentCatalog = currentCatalog,
@@ -279,6 +283,11 @@ internal class LocalAiSearchController(
     ) {
         try {
             val candidatesByStableKey = items.associateBy { item -> "${item.volumeName}:${item.mediaStoreId}" }
+            // The index is derived data. Explicit user indexing reconciles it with the
+            // current readable catalog so stale records cannot inflate its stored count.
+            requirePermissionUnchanged(permissionAtStart)
+            index.removeMissing(candidatesByStableKey.keys)
+            requirePermissionUnchanged(permissionAtStart)
             val pendingIdentities = index.pendingIdentities(items.map { item -> item.toIndexIdentity() })
             val candidates = pendingIdentities.map { identity ->
                 IndexCandidate(identity, IndexableMediaKind.IMAGE)
@@ -467,6 +476,6 @@ internal class LocalAiSearchController(
 
     private companion object {
         const val MAX_IMAGE_BYTES = 24 * 1024 * 1024
-        const val SEARCH_LIMIT = 100
+        const val SEARCH_LIMIT = 500
     }
 }

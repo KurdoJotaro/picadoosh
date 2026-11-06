@@ -53,7 +53,7 @@
     <string name="gallery_media_read_failed">Medya okunamadı. Silinmiş kabul edilmedi.</string>
     <string name="gallery_media_decode_failed">Medya erişilebilir olabilir, ancak görüntü çözülemedi.</string>
     <string name="local_ai_toggle">Yerel AI arama</string>
-    <string name="local_ai_explanation">Fotoğraflar otomatik indekslenmez. Yalnız açıkça başlattığınızda erişilebilir fotoğraflar cihazda işlenir; video, ağ ve bulut kullanılmaz. Arama deneyseldir; varsayılan olarak yalnız en güçlü yakın sonuç gösterilir.</string>
+    <string name="local_ai_explanation">Fotoğraflar otomatik indekslenmez. Yalnız açıkça başlattığınızda erişilebilir fotoğraflar cihazda işlenir; video, ağ ve bulut kullanılmaz. Arama deneyseldir; varsayılan görünüm yalnız en güçlü skora çok yakın adayları benzerlik sırasıyla gösterir.</string>
     <string name="local_ai_verify_model">Modeli doğrula</string>
     <string name="local_ai_start_index">Fotoğrafları indeksle</string>
     <string name="local_ai_pause">Duraklat</string>
@@ -62,10 +62,10 @@
     <string name="local_ai_query_label">Türkçe fotoğraf araması</string>
     <string name="local_ai_search">Yerel olarak ara</string>
     <string name="local_ai_clear_results">AI sonuçlarını kapat ve galeriye dön</string>
-    <string name="local_ai_show_more">Diğer yakın sonuçları göster (%1$d)</string>
-    <string name="local_ai_show_best_only">Yalnız en güçlü sonucu göster</string>
+    <string name="local_ai_show_more">Diğer sıralı adayları göster (%1$d)</string>
+    <string name="local_ai_show_best_only">Yalnız güçlü adayları göster</string>
     <string name="local_ai_progress">İndekslenen: %1$d / %2$d</string>
-    <string name="local_ai_result_count">En yakın AI sonucu: %1$d • deneysel, kesin eşleşme değildir</string>
+    <string name="local_ai_result_count">AI adayı: %1$d • benzerlik sırasıyla, kesin eşleşme değildir</string>
     <string name="local_ai_no_results">Bu sorgu için güncel ve erişilebilir fotoğraf sonucu bulunamadı.</string>
     <string name="local_ai_model_unchecked">Model henüz doğrulanmadı.</string>
     <string name="local_ai_model_verifying">Model bütünlüğü yerel olarak doğrulanıyor…</string>
@@ -77,6 +77,7 @@
     <string name="local_ai_status_searching">Türkçe sorgu cihazda işleniyor…</string>
     <string name="local_ai_status_cancelled">İşlem iptal edildi; otomatik yeniden deneme yapılmadı.</string>
     <string name="local_ai_status_ready">Yerel indeks kaydı: %1$d. Aramada yalnız güncel ve erişilebilir fotoğraflar gösterilir.</string>
+    <string name="local_ai_current_candidate_pool">Güncel katalogla eşleşen ve okunabilen indeks kaydı: %1$d.</string>
     <string name="local_ai_failure_model">Model yok veya bütünlük doğrulaması başarısız. Hiçbir fotoğraf işlenmedi.</string>
     <string name="local_ai_failure_permission">Medya erişimi değişti; işlem güvenli biçimde durdu.</string>
     <string name="local_ai_failure_media">Bir fotoğraf artık okunamıyor veya revizyonu değişti; otomatik yeniden deneme yok.</string>

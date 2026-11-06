@@ -4,42 +4,38 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-11-06 (Europe/Istanbul)
-- **Aşama:** `DEV-02 FINAL REVIEW PASS — USER-VERIFIED CORE — PR #7 OPEN — NOT CLOSED`. Galeri merkezli navigasyon ve hedefli görüntüleme düzeltmesi tamamlandı; merge ve açık kapanış onayı olmadan `CLOSED` değildir.
-- **Dal/commit:** Temiz `main=a450bb45d8bf23006af7d4a8c6b771d353debba2` tabanından ayrı worktree'de `task/DEV-02-gallery-navigation`; kod HEAD `4cb11f151cba58ff044fedae1e70b968b13ae7f2`, ardından yalnız bu final kayıt commit'i gelir. Dal normal push ile private origin'e gönderildi; PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `task/DEV-02-gallery-navigation → main` olarak açıktır. Merge yapılmadı. Kirli/açık `task/M0-05-local-face-clustering` çalışma alanına dokunulmadı.
+- **Tarih:** 2026-11-07 (Europe/Istanbul)
+- **Aşama:** `AI-SEARCH-QUALITY-01 LOCAL IMPLEMENTED — AUTOMATED PASS — API35 QUALITY PROBE NOT RUN — USER RETEST PENDING — NO PUSH`.
+- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `MERGED`; GitHub API ve fetch ile `origin/main=26e1ee5cfa7c533133daf69a4cb04dc8b2dae0fb` doğrulandı. Bu commit'ten ayrı managed worktree ve `task/AI-SEARCH-QUALITY-01` açıldı. Yerel commit bu değişiklik paketi sonunda oluşturulur; exact HEAD teslim raporundadır. M0-05 ve DEV-02 worktree'lerine dokunulmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
-- **Kapsam:** Cold-start yine Galeri'dir. Dört ana hedef yalnız DRAFT Material3 prototipidir: Galeri mevcut grid/viewer'ı, Akıllı mevcut M0-04 aramasını kullanır; Kategoriler/Kişiler sahte sonuç üretmeyen DEV-03 placeholder'larıdır; Ayarlar ikincil rotadır.
-- **Katalog sınırı:** MediaStore sorgusu `limit+1` ile bounded probe yapar. İlk 500 öğe kesilmişse UI bunun tüm arşiv olmadığını ve AI indeksinin aynı pencereyle sınırlı olduğunu açıkça söyler. Gerçek paging ve büyük arşiv performansı doğrulanmış değildir.
-- **Hedefli görüntüleme düzeltmesi:** Katalog ve AI exact volume + MediaStore ID + content URI kimliğini korur; filename kimlik değildir. Provider thumbnail I/O/çözümleme hatasında aynı exact URI bounded `ImageDecoder` ile salt okunur çözümlenir. Erişim reddi fail-closed kalır; invalid URI, access denied, I/O, decode ve cancellation artık birbirine karıştırılmaz. `foto_17.jpg` ve `foto_17(1).jpg` tam ekran açılışı kullanıcı tarafından doğrulandı.
-- **Kullanıcı kabul kanıtı:** Pixel 8/API35'te cold-start Galeri; Galeri/Akıllı/Kategoriler/Kişiler hedeflerinin açılması; kategori/kişi sahte sonucu olmaması; Türkçe AI aramanın sonuç üretmesi ve iki sorunlu fotoğrafın tam ekran açılması `PASS (USER-VERIFIED)`. Ayarlar geri dönüşü, process recreation ve API 35 instrumentation yürütmesi `NOT RUN`.
+- **Kanıtlanan kalite ayrımı:** `LocalVectorIndex` cosine skorunu azalan sırada, eşitlikte kararlı medya kimliğiyle sıralıyordu; fakat skor UI state'e taşınmadığı için ürün yalnız top-1 gösterebiliyordu. Önceden ölçülen 60 sorguluk sentetik corpus'ta top-1 P/R/F1 `0,85/0,80/0,82`, dar `top-0,01` bandı `0,74/0,84/0,79`; sabit eşik sınıfları ayıramadı. Bunlar gerçek fotoğraf doğruluğu değildir.
+- **Katalog/indeks doğruluğu:** Arama, exact volume + MediaStore ID + URI + revision + size ve okunabilirlik üzerinden stale girdileri zaten filtreliyordu. Buna rağmen açık yeniden indeksleme `removeMissing` çağırmadığı için türetilmiş eski kayıtlar saklanabiliyordu. 114/112 gözleminin kesin nedeni kanıtlanmadı; ürün artık açık yeniden indekslemede eski türetilmiş kayıtları temizler, aramada bounded 500 girdinin tamamını güncel katalogla uzlaştırır ve güncel/okunabilir aday havuzu sayısını ayrı gösterir.
 
 ## Tamamlanan iş
 
-- Material3 ana hedef navigasyonu, sistem geri davranışı, rota başına saveable state, Kategoriler/Kişiler placeholder'ları ve ikincil Ayarlar rotası eklendi. AI sonucu kapatma eylemi gerçekten Galeri'ye döner.
-- Mevcut Galeri v1 grid/thumbnail/filtre/sıralama/viewer ve M0-04 indeks/model/search akışı yeniden yazılmadan entegre edildi. Galeri rotası eski AI sonuç durumunu göstermiyor; Akıllı rotası güncel katalog erişim kapılarını koruyor.
-- Son düzeltme regresyonu JVM `168/168 PASS`; debug/release APK ve app debug lint `PASS`. Lint `0 error / 5 warning`; iki lifecycle custom lint denetimi geçersiz registry API nedeniyle hâlâ `SKIPPED/NOT RUN`.
-- API 35 güvenli navigasyon instrumentation testi eklendi ve test APK derlendi. ADB cihaz listesi boş olduğundan yürütme `NOT RUN`; GUI testi kullanıcıya aittir.
-- Release manifest yalnız mevcut üç salt-okunur medya izni + AndroidX private receiver iznini içerir. `INTERNET`, geniş depolama, debug geliştirici etkinliği, fixture-owner veya sentetik taşıma sınıfı release'te yoktur.
+- Cosine puanı katalog sonucu ile birlikte korunur. Varsayılan görünüm tepe skora en fazla `0,01` uzaklıktaki en çok 10 adayı sırasını bozmadan gösterir; kullanıcı açarsa en çok 20 aday gösterilir. UI bunları kesin eşleşme değil deneysel aday olarak etiketler.
+- Stale/değişmiş/okunamayan indeks kayıtları güncel katalogdan sonuç kartına dönüşemez. Açık yeniden indeksleme current stable-key kümesi dışındaki türetilmiş kayıtları siler; izin değişimi öncesi/sonrası fail-closed kontrol korunur. Medya dosyası değiştirilmez.
+- Picadoosh'a ait sentetik 36 sahne üzerinde `bina`, `kedi`, `araba`, `deniz`, `orman` için ayrı gold probe ve gerçek EmbeddingGemma sıralama tanısı eklendi. Test yalnız app-cache çizimlerini kullanır, MediaStore'u okumaz ve app-private rapor üretir. APK/test APK derleme `PASS`; bağlı API 35 cihaz bulunmadığı için inference yürütmesi `NOT RUN`.
+- JVM `171/171 PASS`; app debug/release build, benchmark androidTest derleme ve app debug/release lint `PASS`. Lint debug/release `0 error / 5 warning` ve `0 error / 4 warning`.
 
 ## Açık riskler / engeller
 
-- `AI SEARCH RELEVANCE OPEN`: “Bina” sorgusu alakasız manzara sonucu üretebiliyor. Bu DEV-02 navigasyon hatası değildir; model/arama algoritması bu teslimde değiştirilmez. Gerçek arşiv kalite kabulü açık kalır.
-- Ayarlar geri dönüşü, process recreation ve API 35 navigation/media instrumentation yürütmesi beklenir. 500 öğelik katalog gerçek paging değildir; 12k/büyük arşiv performance, process-death scroll anchor, gerçek uninstall/reinstall + SAF ve erişilebilirlik cihaz kabulü `NOT RUN`.
-- Kategoriler/Kişiler gerçek AI özellikleri DEV-03'e ertelidir; M0-05 ayrı dalda `OPEN/BLOCKED` kalır. Placeholder'lar bu işleri PASS gibi göstermez.
-- Gerçek fotoğraf arşivi AI kalite/relevance, Xiaomi 14T/ARM64, LiteRT dağıtım notice/lisans, dinamik ağ, ısı/pil ve `AI-LANG-01` kapıları açık kalır.
+- Exact kısa-sorgu probe'u API 35'te henüz yürütülmedi; sonuç üretmeden kalite PASS ilan edilmez. Önceki 60-sorgu sentetik ölçümü politika kanıtıdır, gerçek arşiv başarısı değildir.
+- “Bina” gerçek arşiv yanlış-pozitifi model/relevance riski olarak açıktır. Dar skor bandı recall lehine ölçülü bir sunum değişikliğidir; alakasız top-1'i semantik olarak düzelttiği iddia edilmez.
+- 500 öğelik katalog gerçek paging değildir. Gerçek fotoğraf arşivi kalite/relevance, Xiaomi 14T/ARM64, büyük arşiv, dinamik ağ/ısı/pil, dağıtım notice/lisans ve `AI-LANG-01` kapıları açıktır.
 
 ## Sonraki somut görev
 
-1. Kullanıcı PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7)'yi inceler; ajan merge yapmaz.
-2. Ayrıca merge/kapanış onayı verilmeden DEV-02 `CLOSED` yapılmaz. DEV-03/DEV-04 veya M0-05'e otomatik geçilmez.
+1. Pixel 8/API35 emülatörü kullanıcı tarafından açılırsa agent yalnız sentetik `AI_SEARCH_QUALITY_PROBES.tsv` testini terminalden yürütür; model/medya indirme ve MediaStore erişimi yoktur.
+2. Kullanıcı yeni debug sürümünde açık yeniden indeksleme sonrası indeks/güncel aday sayılarını ve `bina`, `kedi`, `araba`, `deniz`, `orman` sorgularının varsayılan güçlü adayları ile “diğer sıralı adaylar” akışını doğrular. Gerçek arşiv kalite kabulü ayrı kalır.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev02-final-review-20261106` / kod-güvenlik incelemesi ve private GitHub teslimi
-- **Görev:** `DEV-02-FINAL-REVIEW-AND-PR`
-- **Değişiklik durumu:** Navigasyon+görüntüleme diff'i final review'dan geçti; kullanıcı kanıtı ve açık kalite/release kapıları küçük docs commit'inde tutulur. M0-05 değişiklikleri korunup ayrılmıştır.
-- **Testler:** Mevcut raporlar JVM `168/168`, debug/release build ve lint `0 error/5 warning` olarak doğrulandı; kod değişmediği için testler gereksiz yere tekrar çalıştırılmadı. API 35 instrumentation `NOT RUN`.
-- **Commit/PR:** Kod HEAD `4cb11f151cba58ff044fedae1e70b968b13ae7f2`; final kayıtlar takip docs commit'indedir. PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) açık; merge yapılmadı.
+- **Worker:** `codex-root-ai-search-quality-20261107` / yerel arama sıralama, katalog uzlaştırma ve kalite probe geliştiricisi
+- **Görev:** `AI-SEARCH-QUALITY-01`
+- **Değişiklik durumu:** Üretim arama sonucu skoru/sunum politikası, açık indeks uzlaştırması, sentetik probe ve regresyonlar aynı yerel görev paketindedir. Model/runtime/izin/medya mutasyonu değişmedi.
+- **Testler:** JVM `171/171 PASS`; debug/release build, benchmark androidTest build ve lint `PASS`; gerçek API 35 kısa-sorgu inference `NOT RUN (ADB cihaz yok)`.
+- **Commit/uzak:** Yerel commit oluşturulur; push/PR/merge yapılmaz.
 
 
 ### 31.10.2026 v2.2 research handoff

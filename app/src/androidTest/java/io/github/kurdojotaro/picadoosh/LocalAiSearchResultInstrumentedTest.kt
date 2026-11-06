@@ -2,7 +2,6 @@ package io.github.kurdojotaro.picadoosh
 
 import android.content.ContentResolver
 import android.content.ContentUris
-import android.graphics.Bitmap
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
@@ -79,7 +78,7 @@ class LocalAiSearchResultInstrumentedTest {
             val result = checkNotNull(finalState.get())
             assertNull("The production search path reported a failure", result.failure)
             assertEquals(LocalAiTaskStatus.COMPLETED, result.taskStatus)
-            assertEquals(listOf(fixture.contentUri), result.resultItems?.map { it.contentUri })
+            assertEquals(listOf(fixture.contentUri), result.resultItems?.map { it.item.contentUri })
 
             val screenContent = LocalAiGalleryPresentation.content(
                 state = result,
@@ -181,19 +180,22 @@ class LocalAiSearchResultInstrumentedTest {
         resolver: ContentResolver,
         item: MediaCatalogItem,
     ) {
-        val bitmap = AtomicReference<Bitmap?>()
+        val thumbnail = AtomicReference<ThumbnailLoadResult?>()
         val finished = CountDownLatch(1)
         val loader = MediaThumbnailLoader(resolver)
         try {
             loader.load(item.contentUri, width = 320, height = 320) { result ->
-                bitmap.set(result)
+                thumbnail.set(result)
                 finished.countDown()
             }
             assertTrue(
                 "Exact synthetic fixture thumbnail did not finish loading",
                 finished.await(30, TimeUnit.SECONDS),
             )
-            assertNotNull("Exact synthetic fixture produced no thumbnail", bitmap.get())
+            assertTrue(
+                "Exact synthetic fixture produced no thumbnail",
+                thumbnail.get() is ThumbnailLoadResult.Success,
+            )
         } finally {
             loader.close()
         }

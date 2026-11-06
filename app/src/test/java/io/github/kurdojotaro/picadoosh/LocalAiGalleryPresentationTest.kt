@@ -46,7 +46,7 @@ class LocalAiGalleryPresentationTest {
         val state = LocalAiSearchUiState(
             taskStatus = LocalAiTaskStatus.COMPLETED,
             searchAttempted = true,
-            resultItems = listOf(image(1)),
+            resultItems = listOf(result(1)),
         )
 
         assertEquals(
@@ -86,7 +86,7 @@ class LocalAiGalleryPresentationTest {
         val state = LocalAiSearchUiState(
             taskStatus = LocalAiTaskStatus.COMPLETED,
             searchAttempted = true,
-            resultItems = listOf(image(1, revision = 1)),
+            resultItems = listOf(result(1, revision = 1)),
         )
 
         val resolved = LocalAiGalleryPresentation.content(
@@ -102,7 +102,7 @@ class LocalAiGalleryPresentationTest {
 
     @Test
     fun usesCurrentCatalogIdentityAndKeepsRankedTopResultVisible() {
-        val ranked = listOf(image(2), image(1))
+        val ranked = listOf(result(2, score = 0.9f), result(1, score = 0.7f))
         val current = listOf(image(1), image(2))
 
         val resolved = LocalAiGalleryPresentation.content(
@@ -143,4 +143,10 @@ class LocalAiGalleryPresentationTest {
         sizeBytes = 200 + id,
         modifiedEpochSeconds = revision,
     )
+
+    private fun result(
+        id: Long,
+        revision: Long = 1,
+        score: Float = 0.9f,
+    ) = LocalAiSearchResult(image(id, revision), score)
 }

@@ -6,19 +6,23 @@ import io.github.kurdojotaro.picadoosh.feature.ai.SearchHit
 
 object LocalAiSearchPresentation {
     fun displayRankedImages(
-        rankedImages: List<MediaCatalogItem>,
+        rankedImages: List<LocalAiSearchResult>,
         expanded: Boolean,
-    ): List<MediaCatalogItem> = if (expanded) {
-        rankedImages.take(MAX_EXPANDED_RESULTS)
-    } else {
-        rankedImages.take(STRONGEST_RESULT_COUNT)
+    ): List<LocalAiSearchResult> {
+        if (expanded) return rankedImages.take(MAX_EXPANDED_RESULTS)
+        val strongestScore = rankedImages.firstOrNull()?.cosineScore ?: return emptyList()
+        return rankedImages
+            .takeWhile { result ->
+                strongestScore - result.cosineScore <= DEFAULT_SCORE_WINDOW
+            }
+            .take(MAX_DEFAULT_RESULTS)
     }
 
     fun resolveCurrentImages(
         hits: List<SearchHit>,
         currentCatalog: List<MediaCatalogItem>,
         isReadable: (MediaCatalogItem) -> Boolean = { true },
-    ): List<MediaCatalogItem> {
+    ): List<LocalAiSearchResult> {
         val currentByStableKey = currentCatalog
             .asSequence()
             .filter { item -> item.kind == MediaKind.IMAGE }
@@ -29,30 +33,36 @@ object LocalAiSearchPresentation {
                 item.contentUri == hit.identity.contentUri &&
                     item.modifiedEpochSeconds == hit.identity.modifiedEpochSeconds &&
                     item.sizeBytes == hit.identity.sizeBytes
+            }?.takeIf(isReadable)?.let { item ->
+                LocalAiSearchResult(item, hit.cosineScore)
             }
-        }.filter(isReadable).take(MAX_EXPANDED_RESULTS)
+        }
     }
 
     /** Revalidates an already ranked result list against the newest visible MediaStore snapshot. */
     fun retainCurrentImages(
-        rankedImages: List<MediaCatalogItem>,
+        rankedImages: List<LocalAiSearchResult>,
         currentCatalog: List<MediaCatalogItem>,
-    ): List<MediaCatalogItem> {
+    ): List<LocalAiSearchResult> {
         val currentByStableKey = currentCatalog
             .asSequence()
             .filter { item -> item.kind == MediaKind.IMAGE }
             .associateBy { item -> "${item.volumeName}:${item.mediaStoreId}" }
         return rankedImages.mapNotNull { ranked ->
-            val current = currentByStableKey["${ranked.volumeName}:${ranked.mediaStoreId}"]
+            val rankedItem = ranked.item
+            val current = currentByStableKey["${rankedItem.volumeName}:${rankedItem.mediaStoreId}"]
                 ?: return@mapNotNull null
             current.takeIf { item ->
-                item.contentUri == ranked.contentUri &&
-                    item.modifiedEpochSeconds == ranked.modifiedEpochSeconds &&
-                    item.sizeBytes == ranked.sizeBytes
-            }
+                item.contentUri == rankedItem.contentUri &&
+                    item.modifiedEpochSeconds == rankedItem.modifiedEpochSeconds &&
+                    item.sizeBytes == rankedItem.sizeBytes
+            }?.let { item -> ranked.copy(item = item) }
         }
     }
 
-    private const val STRONGEST_RESULT_COUNT = 1
+    // The API 35 synthetic corpus measured this conservative band at P/R/F1
+    // 0.74/0.84/0.79. It is not a real-photo relevance guarantee.
+    private const val DEFAULT_SCORE_WINDOW = 0.01f
+    private const val MAX_DEFAULT_RESULTS = 10
     private const val MAX_EXPANDED_RESULTS = 20
 }
