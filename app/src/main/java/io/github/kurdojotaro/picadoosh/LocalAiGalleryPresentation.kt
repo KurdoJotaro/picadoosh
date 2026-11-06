@@ -41,7 +41,7 @@ internal object LocalAiGalleryPresentation {
         )
         if (current.isEmpty()) return LocalAiGalleryContent.NoResults
         return LocalAiGalleryContent.Results(
-            LocalAiSearchPresentation.displayRankedImages(current, expanded),
+            LocalAiSearchPresentation.displayRankedImages(current, expanded).map { it.item },
         )
     }
 }

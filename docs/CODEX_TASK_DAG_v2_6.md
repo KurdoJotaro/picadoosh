@@ -20,12 +20,13 @@
 | DEV | DEV-04 | Taşıma (onay kapılı), yedek, tanı, widget | M0-02/03, DEV-02 | T-01..T-14 P0 testleri |
 | QA | QA-01 | Gerçek Xiaomi 14T aşamalı kabul | önce sentetik | T-14, P0, 12k read-only ve heat tests |
 
-## Güncel yürütme durumu — 2026-11-06
+## Güncel yürütme durumu — 2026-11-07
 
-- **DEV-02:** Temiz `main` tabanından ayrı worktree/dalda Galeri-first Material3 navigasyon, Akıllı arama rotası, dürüst Kategoriler/Kişiler placeholder'ları, ikincil Ayarlar rotası, geri/state restore ve sınırlı katalog bildirimi uygulanmıştır. Otomatik kapılar PASS; API 35 rota instrumentation ve kullanıcı GUI kabulü beklenir. DEV-02 bu kanıtlar gelmeden `CLOSED` değildir.
+- **DEV-02:** PR #7 ile `main`e merge edilmiştir. Galeri-first navigasyon, Akıllı arama rotası ve dürüst Kategoriler/Kişiler placeholder'ları kullanıcı tarafından API35'te doğrulandı; Ayarlar geri dönüşü, process recreation ve yürütülmemiş instrumentation kapıları kendi kayıtlarında açık kalır.
 - **M0-04:** Yerel arama uygulama/prototipi `CLOSED (USER-VERIFIED PASS)`: kullanıcı sonuç görünürlüğü, fotoğrafı açma ve Galeri'ye dönüşü doğruladı. Bu, gerçek fotoğraf arşivi relevance kabulü değildir. Xiaomi 14T/ARM64 performansı, bu sonuç-rendering değişikliğinin API 35 instrumentation yürütmesi, dinamik ağ/uzun süreli ısı-pil ve dağıtım/lisans kapıları açık kalır. 39 onaylı karar ve açık `AI-LANG-01` değişmedi.
+- **AI-SEARCH-QUALITY-01:** Cosine sırası/skoru UI'ya taşındı ve bounded katalog filtresi kalıcı indeksi silmeyecek biçimde fail-safe yapıldı. Kullanıcı bazı sorgularda doğru, `kedi/köpek` sorgularında yanlış ve genişletilmiş listede alakasız/kopya sonuçlar gördü; kalite optimizasyonu sonraki sürüme ertelendi. Exact API35 beş-sorgu probe'u `NOT RUN`; gerçek arşiv kalite PASS değildir.
 - Bu DAG/model kaydındaki M0-04, yerel AI arama görevidir. `PROJECT_PLAN.md` §22.3'te eski numaralandırmayla M0-04 diye etiketlenen yedek/kurtarma P0 gereksinimi bu kapanışın kapsamı dışındadır ve yürürlükte kalır.
-- **Sıradaki bağımlı M0 işi:** `M0-05` M0-04'e bağlı olduğundan DAG'da artık engelli değildir; bu kayıt M0-05'e başlama izni vermez. Ayrı görev talimatı ve gerekli model/mahremiyet onayları beklenir.
+- **Ürün önceliği:** v0.1 temel kapsamında, uygun bağımlılık/lisans/P0 kapıları doğrulandıktan sonra `DEV-03`, ardından `DEV-04` hedeflenir. `M0-05` açık/engelli kalır; bu öncelik yüz modeli lisans, mahremiyet ve güvenlik kapılarını gevşetmez veya DEV-03'ün M0-05'e bağlı kişi özelliklerini sahte tamamlanmış saymaz.
 
 ## Bağımlılık ve ekrana özel güvenlik
 - `:app` yalnız UI + onay göstergeleri; `:feature:ai` yalnız embedding/öneri; `:core:storage` move journal/izin/backup; `:core:contracts` dar portlar.

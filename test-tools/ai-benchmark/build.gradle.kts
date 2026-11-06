@@ -4,6 +4,7 @@ val m004BenchmarkAssets = layout.buildDirectory.dir("generated/m0-04-benchmark-a
 val prepareM004BenchmarkAssets = tasks.register<Sync>("prepareM004BenchmarkAssets") {
     from(rootProject.file("docs/M0-04_BENCHMARK_SCENES.tsv"))
     from(rootProject.file("docs/M0-04_BENCHMARK_QUERIES.tsv"))
+    from(rootProject.file("docs/AI_SEARCH_QUALITY_PROBES.tsv"))
     into(m004BenchmarkAssets)
 }
 

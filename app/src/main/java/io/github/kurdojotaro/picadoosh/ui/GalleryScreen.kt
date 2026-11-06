@@ -196,8 +196,26 @@ private fun GalleryCatalog(
     var standaloneLocalAiOpen by rememberSaveable { mutableStateOf(false) }
     var localAiQuery by rememberSaveable { mutableStateOf("") }
     var showMoreLocalAiResults by remember(localAiState.resultItems) { mutableStateOf(false) }
-    val showLocalAi = experience == GalleryExperience.LOCAL_AI || standaloneLocalAiOpen
     val availableCatalog = catalogResult as? MediaCatalogResult.Available
+    val currentLocalAiResults = remember(localAiState.resultItems, availableCatalog) {
+        LocalAiSearchPresentation.retainCurrentImages(
+            rankedImages = localAiState.resultItems.orEmpty(),
+            currentCatalog = availableCatalog?.items.orEmpty(),
+        )
+    }
+    val defaultLocalAiResultCount = remember(currentLocalAiResults) {
+        LocalAiSearchPresentation.displayRankedImages(
+            rankedImages = currentLocalAiResults,
+            expanded = false,
+        ).size
+    }
+    val expandedLocalAiResultCount = remember(currentLocalAiResults) {
+        LocalAiSearchPresentation.displayRankedImages(
+            rankedImages = currentLocalAiResults,
+            expanded = true,
+        ).size
+    }
+    val showLocalAi = experience == GalleryExperience.LOCAL_AI || standaloneLocalAiOpen
     val headerScrollState = rememberScrollState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val headerMaxHeight = GalleryLayoutPolicy.maxHeaderHeight(maxHeight, showLocalAi)
@@ -322,7 +340,9 @@ private fun GalleryCatalog(
                                 onExitLocalAi?.invoke()
                             }
                         },
-                        resultCount = localAiState.resultItems?.size ?: 0,
+                        resultCount = expandedLocalAiResultCount,
+                        defaultResultCount = defaultLocalAiResultCount,
+                        currentCandidateCount = currentLocalAiResults.size,
                         resultsExpanded = showMoreLocalAiResults,
                         onToggleResultExpansion = {
                             showMoreLocalAiResults = !showMoreLocalAiResults
@@ -362,6 +382,8 @@ private fun LocalAiSearchControls(
     onCancel: () -> Unit,
     onClearResults: () -> Unit,
     resultCount: Int,
+    defaultResultCount: Int,
+    currentCandidateCount: Int,
     resultsExpanded: Boolean,
     onToggleResultExpansion: () -> Unit,
     onSearch: () -> Unit,
@@ -457,7 +479,14 @@ private fun LocalAiSearchControls(
             Text(stringResource(R.string.local_ai_search))
         }
         if (state.resultItems != null) {
-            if (resultCount > 1) {
+            Text(
+                stringResource(
+                    R.string.local_ai_current_candidate_pool,
+                    currentCandidateCount,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            if (resultCount > defaultResultCount) {
                 TextButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !state.busy,
@@ -467,7 +496,10 @@ private fun LocalAiSearchControls(
                         if (resultsExpanded) {
                             stringResource(R.string.local_ai_show_best_only)
                         } else {
-                            stringResource(R.string.local_ai_show_more, resultCount - 1)
+                            stringResource(
+                                R.string.local_ai_show_more,
+                                resultCount - defaultResultCount,
+                            )
                         },
                     )
                 }

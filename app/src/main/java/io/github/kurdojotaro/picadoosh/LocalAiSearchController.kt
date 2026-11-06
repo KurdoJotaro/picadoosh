@@ -229,7 +229,11 @@ internal class LocalAiSearchController(
                 val vector = activeRuntime.embed(EmbeddingInput.Text(query.trim()))
                 if (cancelRequested || generation.get() != taskGeneration) return@execute
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
-                val hits = index.search(vector, SEARCH_LIMIT)
+                val currentImageKeys = currentCatalog.asSequence()
+                    .filter { item -> item.kind == MediaKind.IMAGE }
+                    .map { item -> "${item.volumeName}:${item.mediaStoreId}" }
+                    .toSet()
+                val hits = index.searchCurrent(vector, currentImageKeys, SEARCH_LIMIT)
                 val resolved = LocalAiSearchPresentation.resolveCurrentImages(
                     hits = hits,
                     currentCatalog = currentCatalog,
@@ -467,6 +471,6 @@ internal class LocalAiSearchController(
 
     private companion object {
         const val MAX_IMAGE_BYTES = 24 * 1024 * 1024
-        const val SEARCH_LIMIT = 100
+        const val SEARCH_LIMIT = 500
     }
 }
