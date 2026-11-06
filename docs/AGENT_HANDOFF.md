@@ -4,38 +4,40 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-11-01 (Europe/Istanbul)
-- **Aşama:** `DEV-01` yerel kabul edildi; private GitHub görev dalı güvenlik denetimleriyle senkronize edildi. PR/merge yok, `main` değişmedi.
-- **En güncel ana plan/karar:** `docs/PROJECT_PLAN.md`, `docs/CURRENT_DECISIONS_v2_9.md` ve v2.9.3 normatif düzeltmeleri.
-- **Karar durumu:** 39 onaylı seçenek kararı değişmedi; `AI-LANG-01` teknik rota seçimi açık.
-- **Bu teslimin niteliği:** `task/DEV-01-project-skeleton` dalında minimum Galeri-first iskelet, wrapper, yerel build/unit test/lint, gizlilik güvenli manifest tabanı ve private görev dalı senkronizasyon kanıtı.
+- **Tarih:** 2026-11-03 (Europe/Istanbul)
+- **Aşama:** `M0-04 uygulama/prototip geliştirmesi CLOSED`; kullanıcı son sürümde AI arama sonucunu görme, fotoğrafı açma ve Galeri'ye dönüşü doğruladı (`USER-VERIFIED PASS`). Ürün dağıtımı/model kararı ve cihaz/gerçek arşiv release kapıları açık. Push/PR/merge yok, `main` değişmedi.
+- **Dal/commit:** `task/M0-04-local-ai-search`, sonuç görünürlüğü uygulama commit'i `ced5316016c839669b1851d4156150da4a2daffc`; kabul/handoff kayıtları aynı dalda yerel doküman commit'iyle sürümlenmiştir. Push/PR/merge yok.
+- **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
+- **Kapanış kapsamı:** Buradaki M0-04, task DAG/model araştırma kayıtlarındaki yerel AI arama prototipidir. `PROJECT_PLAN.md` §22.3'te tarihsel olarak M0-04 diye etiketlenen yedek/kurtarma P0 gereksinimi bu kullanıcı kabulüyle gevşetilmez veya kapatılmış sayılmaz.
+- **Kök neden/düzeltme:** Arama sıralı öğeleri üretiyordu, ancak uzun ve dikey sınırı olmayan Galeri başlığı (AI kontrolleri ve M0-02 paneli dahil) sonuç ızgarasına görünür yükseklik bırakmayabiliyordu. Galeri başlığı artık kaydırılabilir ve yüksekliği sınırlandırılmış; sonuçlar gerçek katalog kimliği/URI/revizyon/boyut ve erişilebilirlik üzerinden yeniden doğrulanıp mevcut thumbnail grid ve viewer akışına bağlanıyor. Durum, boş sonuç, izin kaybı, katalog hatası ve iptal ayrı gösteriliyor. M0-02 deney ekranı normal Galeri'den çıkarıldı ve yalnız debug kaynağındaki ayrı geliştirici ekranına taşındı.
 
 ## Tamamlanan iş
 
-- `:app`, `:core:contracts`, `:core:storage`, `:feature:ai` Gradle tarafından tanındı ve başarıyla derlendi.
-- Türkçe minimum Compose Galeri boş durumu ve Galeri cold-start sözleşmesi eklendi; sözleşme birim testi geçti.
-- Debug APK üretildi; manifestte INTERNET/medya izni bulunmadığı ve build/yerel SDK çıktılarının Git dışında kaldığı doğrulandı.
+- Sıralı AI sonuçlarında varsayılan en güçlü öğe ve kullanıcı açarsa ek sonuçlar görünür grid hücreleriyle gösterilir; hücre mevcut fotoğraf viewer callback'ini kullanır. Thumbnail eksikliği mevcut görünür placeholder ile kalır.
+- Debug-only M0-02 geliştirici ekranı ve fixture-owner package visibility debug source setinde korunur; release manifest/class çıktısında bulunmadığı doğrulandı.
+- Regression: JVM `157/157 PASS` (0 failure/error/skipped); `test`, debug/release APK ve debug androidTest APK derlemesi `PASS`; debug/release lint görevleri `PASS` (SARIF kayıtları sırasıyla 9/5 warning, 0 error; iki lifecycle custom check geçersiz lint API registry nedeniyle atlandı).
+- Yeni API 35 instrumentation kaynakları exact helper-owned hash kilitli JPEG üzerinde gerçek inference, sonuç sunumu, Compose erişilebilirlik ağacında kart görünürlüğü/tıklama, thumbnail decode ve viewer dönüşünü test eder; test APK `PASS` derlendi. ADB sunucusu cihaz listesi veremediği için cihazda yürütme `NOT RUN`.
+- Gerçek kişisel medya, MediaStore mutasyonu, model indirme ve ağ kullanılmadı. `git diff --cached --check`, değişen dosya yolu/credential taraması, 1 MiB boyut taraması ve release manifest/sınıf dışlama kontrolü `PASS`.
 
 ## Açık riskler / engeller
 
-- Lint `PASS` olmakla birlikte transitive lifecycle lint registry iki kontrolü atlıyor; dependency güncelleme/retest gerektirir.
-- Android Studio GUI sync, emulator/telefon/açılış/instrumentation, SEC-13 backup/D2D ve Xiaomi testleri `NOT RUN`.
-- Doğrudan bağımlılıklar yerel DEV-01 için kayıtlı; tam transitive/hash/release incelemesi ve dağıtım onayı bekliyor.
-- SDK 35 pinleri bilinçlidir; daha yeni SDK/Compose/Activity sürümlerine geçiş ayrı uyumluluk görevidir.
+- **Açık release/ürün kapıları:** gerçek fotoğraf arşivinde arama kalitesi `NOT VERIFIED`; Xiaomi 14T/ARM64 performansı ve termal davranış `NOT RUN`; exact sentetik fixture ile API 35 instrumentation yürütmesi `NOT RUN` (önceki oturumda ADB cihaz listesi alınamadı). Sentetik benchmark skorları gerçek arşiv başarısı değildir.
+- LiteRT-LM dağıtım notice/lisans paketlemesi, dinamik ağ-trafiği doğrulaması, uzun süreli ısı/pil ve modelin nihai ürün seçimi ayrı kapılar olarak açık; `AI-LANG-01` kararı açık.
+- Lint geçmesine rağmen mevcut SARIF'te debug 9/release 5 uyarı kaydı vardır; iki lifecycle custom lint denetimi registry API uyumsuzluğuyla atlanır.
+- Üretim release manifest/çıktısında debug geliştirici ekranı, fixture-owner sorgusu veya INTERNET izni yok; bunu release paket doğrulaması kanıtlar.
 
 ## Sonraki somut görev
 
-1. Kullanıcı DEV-01 yerel commit ve test raporunu inceler.
-2. Açık onay verilirse görev dalının private GitHub deposuna push/PR akışı ayrıca yürütülür.
-3. DEV-02, cihaz/emülatör, gerçek medya, M0 veya AI çalışmasına kendiliğinden geçilmez.
+1. DAG'daki sıradaki bağımlı M0 görevi `M0-05` (yüz algılama/embedding/kümeleme); M0-04'ün kapanması yalnız bağımlılık kapısını açar, M0-05'e başlama yetkisi vermez.
+2. Gerçek arşiv kalite değerlendirmesi ve Xiaomi 14T/ARM64 ölçümleri için ayrı, açık test kapsamı ve kullanıcı onayı gerekir. API 35 instrumentation şu an çalıştırılmış sayılmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev01-20261101` (Android iskelet/ilk build rolü)
-- **Görev:** `DEV-01`
-- **Değişiklik durumu:** Doküman şablonları üretildi; depoya commit edilmedi.
-- **Testler:** Belge/ZIP yapısı denetimi `PASS` (paket üretiminde); Android/Gradle testi `NOT RUN`.
-- **Commit/PR:** Yok.
+- **Worker:** `codex-root-m0-04-closeout-20261103` (kullanıcı kabulinin ve task kayıtlarının kapanış kaydı)
+- **Görev:** `M0-04-USER-ACCEPTANCE-CLOSEOUT`
+- **Değişiklik durumu:** Yalnız WORKLOG/HANDOFF/model research/task DAG durum kayıtları güncellendi; M0-04 AI uygulama/prototip kapsamı `CLOSED (USER-VERIFIED PASS)`. Release/ürün kapıları açık.
+- **Testler:** Bu doküman-only turda Gradle/cihaz testleri `NOT RUN`; `git diff --check` ve kayıt/durum incelemesi `PASS`. Önceki uygulama kanıtları yukarıda korunur.
+- **Commit/PR:** Uygulama commit'i `ced5316016c839669b1851d4156150da4a2daffc`; kapanış kayıtları ayrıca aynı görev dalındaki yerel commit'tedir. Push/PR/merge yok.
 
 
 ### 31.10.2026 v2.2 research handoff
@@ -452,3 +454,49 @@ Next: USER DECISION on physical Silinecekler placement A/B/C; preserve 36 confir
 - **Durum:** `PUSH PASS — READY_TO_PR — PR NOT CREATED`. GitHub API ile `KurdoJotaro/picadoosh` Private ve Actions disabled doğrulandı; `origin/main=3402c86408edeca2dad2271db215371717573ea0` korundu.
 - **Push kanıtı:** `5cc31dbfb77a82788cd16c758db8cb1c5e12ec22` yalnız `task/M0-03-gallery-v1` dalına normal push edildi ve ilk yerel/uzak HEAD eşleşti. Bu kapanış kaydı docs-only commit ile aynı dala senkronize edilir.
 - **Sonraki insan kapısı:** Kullanıcı GitHub'da PR incelemesi/oluşturması için ayrıca karar verir. Uninstall/reinstall+SAF, process-death ve power-loss üretim kurtarma kapıları `NOT RUN`; bu sonuçlar olmadan üretim kurtarma garantisi verilmez.
+## M0-04 yerel AI araştırma ve çekirdek devir — 2026-11-02 23:14 (+03:00)
+
+- **Worker/durum:** `codex-root-m0-04-20261102` / `M0-04` / `IN PROGRESS — SAFE CORE PASS — MODEL/DOWNLOAD/DEVICE BENCHMARK PENDING — NO PUSH`.
+- **Git:** `task/M0-04-local-ai-search`, başlangıç `main=3fe928493378fe4f5edbc60697cd142d10d18fdc`; `main` değişmedi. Henüz commit/push/PR yok.
+- **Araştırma sonucu:** Birincil ölçüm adayı exact hash/revision kayıtlı Apache-2.0 EmbeddingGemma 2 text+vision 440M. Multilingual CLIP çifti image-weight lisansı/Android paketi nedeniyle ürün için `BLOCKED`; SigLIP2 Android paketi açık; MediaPipe Tasks Retrieval resmî metrics bildirimi nedeniyle P0 telemetri kapısında `BLOCKED`. `AI-LANG-01` seçim kararı hâlâ açık.
+- **Hazır çekirdek:** `:feature:ai` içinde vector-space izolasyonu, finite/L2/dimension kapıları, exact artefakt verifier, revizyonlu kalıcı yerel indeks, atomik+checksum fail-closed dosya, kullanıcı kontrollü incremental indexing/no-retry ve retrieval metrikleri. Android medya/ağ/mutasyon yetkisi yok. 36 özgün sentetik scene + 60 TR/EN gold query test-only corpus hazır; release'e paketlenmez.
+- **Kanıt:** Feature AI `17/17`, toplam JVM `139/139 PASS`; debug/release ve AI androidTest APK build `PASS`; lint `PASS`, final SARIF 0 error/0 warning; release izinleri değişmedi. Corpus cihaz testi ve bütün gerçek model ölçümleri `NOT RUN`.
+- **Açık kapı:** Resmî LiteRT-LM 0.18.1 AAR (20,9 MB) ve resmî EG2 LiteRT modeli (387,7 MB) için açık indirme onayı bekleniyor; dosyalar yalnız Git-ignore `models/` altında tutulacak. Ayrıca 0.18.1 Kotlin metadata 2.4.0, proje 2.2.10 ile doğrudan uyumsuz; test-only Java izolasyonu veya kontrollü Kotlin yükseltmesi gerçek derlemeyle kanıtlanmadan ürün dependency'si eklenmez. Pixel 8/API35 emülatörü şu an ADB'de bağlı değil. Model yeterliliği ölçülmeden Galeri arama UI'si veya kalıcı runtime entegrasyonu yapılmaz.
+
+### M0-04 runtime kaynak ön denetimi — 2026-11-02 23:25 (+03:00)
+
+- LiteRT-LM `v0.18.1` resmî kaynak ağacında ağ/telemetri gönderim yolu bulunmadı; metrics bileşenleri yalnız yerel benchmark verisidir. Bu yalnız kaynak düzeyi `PASS`; indirilen AAR ve gerçek dependency grafiği görülmeden binary/runtime sıfır-ağ kararı `NOT VERIFIED`.
+- Sentetik ölçüm için geçici kapı kaydedildi: Türkçe `Recall@5 >= 0,70`, `Recall@10 >= 0,85`, ana gruplarda `Recall@5 >= 0,50`, ayrıca finite/doğru boyut/normalize vektör zorunluluğu. Eşik gerçek fotoğraf ürün kalitesi garantisi değildir.
+- Sonraki güvenli adım değişmedi: kullanıcı yaklaşık 409 MB resmî AAR+model indirmesini açıkça onaylar; artefaktlar ignored `models/` alanında exact hash/binary yüzey denetiminden geçer; ardından test-only Java izolasyonuyla Pixel 8/API35 ölçümü hazırlanır. Onay olmadan indirme veya dependency eklenmez.
+
+### M0-04 Java benchmark izolasyonu — 2026-11-02 23:38 (+03:00)
+
+- `:test-tools:ai-benchmark` ayrı, izinsiz, backup/D2D kapalı `testOnly` uygulama olarak hazır. AGP `enableKotlin=false` ile Java-only tutulur; proje Kotlin/Compose 2.2.10 değişmedi. Üretim `:app` runtime graph'ında benchmark, fixture-owner veya LiteRT yoktur.
+- Exact EmbeddingGemma 2 dosya adı/boyutu/SHA ve yalnız benchmark app-private external model dizini kodla kilitlidir; indirme/üretme yolu yok. Model/runtime olmadan benchmark APK+test APK build, lint, mevcut JVM ve app debug/release kapıları `PASS`. İlk lint asset-task bağı hatası düzeltildi.
+- Gerçek isolation instrumentation, AAR binary yüzeyi, model hash, Pixel 8 load/inference/kalite/gecikme/RAM ve ürün entegrasyonu `NOT RUN`. Kullanıcının yaklaşık 409 MB resmî indirmeye açık onayı hâlâ zorunlu; onay olmadan dependency/model edinimi yapılmaz.
+
+### M0-04 exact runtime/model kapısı ve cihaz bekleyişi — 2026-11-02 23:59 (+03:00)
+
+- **Durum:** Kullanıcı indirme onayı verdi. Resmî pinned LiteRT-LM `0.18.1` AAR (`20.905.360 B`, SHA-256 `05c6bdc8...f3012b`) ve EmbeddingGemma 2 text+vision model (`387.710.976 B`, SHA-256 `92dcbea1...f62eb0`) ignored `models/` alanında exact doğrulandı; Git'e alınmadı.
+- **Güvenlik/izolasyon:** AAR izin istemiyor; arm64+x86_64 içeriyor; source+native import statik taramasında ağ/telemetri sender bulunmadı. Benchmark ayrı Java-only test APK'sında Kotlin `2.4.0` transitifleriyle derlendi; üretim app release grafiğinde LiteRT yok ve ürün Kotlin `2.2.10` değişmedi. Test APK `INTERNET` istemiyor.
+- **Benchmark yöntemi:** Resmî kaynaklardaki query-prefix çelişkisi nedeniyle ham metin ve iki resmî prefix varyantı ayrı ölçülecek; önceden sabit seçim politikası ve kalite eşikleri raporda yer alır. İngilizce değerler çeviri sonucu değil kontrol sorgularıdır. Ürün seçimi ve `AI-LANG-01` hâlâ açık.
+- **Kanıt:** Model/runtime artefakt kapısı, APK/test APK build, lint (`0 error/2` SDK pin warning), x86_64 paketleme ve üretim graph izolasyonu `PASS`. Gerçek model load/inference, quality/latency/PSS, runtime ağ davranışı ve isolation instrumentation `NOT RUN`.
+- **Bloker/sonraki adım:** SDK ADB `37.0.1` çalışıyor fakat bağlı cihaz yok. Kullanıcı GUI ile Pixel 8/API35 emülatörünü açıp hazır olduğunu bildirir. Sonra APK'lar kaldırma/data-clear olmadan kurulur, model yalnız benchmark app-private external dizinine aktarılır, isolation testi ve CPU benchmark çalıştırılır. GUI/Computer Use, gerçek medya, MediaStore, model Git kaydı ve push/PR yok.
+
+### M0-04 Android benchmark ve yerel ürün prototipi — 2026-11-03 00:00 (+03:00)
+
+- **Durum:** `task/M0-04-local-ai-search`; otomatik kalite/runtime/build/security kapıları `PASS`, kullanıcı Galeri smoke'u `PENDING`, push/PR yok. `main=3fe928493378fe4f5edbc60697cd142d10d18fdc` değişmedi. 39 karar/P0 korundu; `AI-LANG-01` açık.
+- **Model kanıtı:** Exact Apache-2.0 EmbeddingGemma 2 LiteRT (`e301f74...`, SHA `92dcbea1...f62eb0`) Pixel 8/API35 x86_64 CPU'da gerçek load/inference yaptı. Seçilen model-card prefix ile Türkçe R@1/5/10 `0,8222/0,9833/0,9833`, MRR `0,9037`, nDCG@10 `0,9218`; görüntü medyanı `1.294 ms`, sorgu medyanı `144 ms`, load `6.529 ms`, PSS tepe ölçümü `667.163 KB`. Sentetik corpus sınırı nedeniyle nihai gerçek-fotoğraf/ARM64 iddiası yok.
+- **Çalışan prototip:** Java-only `:feature:ai-runtime` exact hash ve 256d finite/L2 kapısıyla ürüne bağlı. Model APK/Git içinde değil; app-private external dizinde developer-provisioned. Galeri yalnız kullanıcı model doğrulama + indeksleme eylemiyle erişilebilir fotoğrafları işler; pause/resume/cancel, model-space/revizyonlu atomik indeks, stale filtreleme ve no-retry var. Video, otomatik tarama, ağ ve medya mutasyonu yok.
+- **Son inceleme:** UI yayın kapısı ana iş parçacığında da nesil kontrolü yapar; katalog değişiminden sonra kuyrukta kalan eski AI callback'i yeni durumu ezemez. Hedefli gecikmiş callback testleri `2/2 PASS`.
+- **Kanıt:** JVM `145/145`, benchmark `1/1`, ürün API 35 runtime final tekrar koşusu `1/1`, debug/release build ve tüm lint `PASS`; lint `0 error/16 warning`. Final debug APK `82.488.463 B / 620796DC...A27176BD0`, unsigned release `74.712.855 B / 0A60F8C5...50C95EE0`. Release APK'da `INTERNET`, model, corpus, fixture veya test-tools yok. Ürün API 35 testi yalnız bellek içi sentetik JPEG kullandı; MediaStore/kullanıcı medyası açılmadı.
+- **Risk:** LiteRT transitifleri app runtime grafiğinde Kotlin stdlib/reflect `2.4.0` ve coroutines `1.11.0` çözer; compile/API35 kanıtı var fakat uzun dönem uyumluluk izlenmeli. Apache notice/lisans paketleme tamamlanmadığı için dağıtım `BLOCKED`. Dinamik ağ paket yakalama, ARM64/Xiaomi, GPU/NPU, gerçek fotoğraf kalite/ısı/pil ve 100–500 gerçek inference `NOT RUN`.
+- **Tek kalan kullanıcı kapısı:** Android Studio/emülatörde Picadoosh'u aç; `Yerel AI arama` → `Modeli doğrula` → yalnız erişilebilir sentetik fotoğraflar için `Fotoğrafları indeksle` → Türkçe bir sorgu yazıp `Yerel olarak ara`. Sonucu kullanıcı doğrulaması olarak bildir. Ajan GUI kullanmaz. Sonuç sonrası kayıtlar kesinleştirilip yerel commit yapılır; push/PR/merge yok.
+
+### M0-04 kullanıcı arama geri bildirimi ve relevance UX düzeltmesi — 2026-11-03 00:34 (+03:00)
+
+- **Kullanıcı kanıtı:** Galeri smoke ekranında yerel indeks `5`, `mor renkli görsel` sorgusu ve mor sentetik fixture'ın birinci sırada olması `USER-VERIFIED`. Kullanıcı kalan sonuçları alakasız buldu; gerçek fotoğraf kalite kabulü yapılmadı ve M0-04 kapanmadı.
+- **Kök neden/ölçüm:** İlk ürün bütün indeks kayıtlarını semantik sırayla gösteriyordu; no-match/eşik kapısı yoktu. Yeni API 35 sentetik score diagnostics `1/1 PASS`: en iyi sabit eşik yalnız precision/recall/F1 `0,6667/0,6563/0,6614` ve `19/60` boş sorgu verdi, bu yüzden ürüne alınmadı. Top-1 politika sentetik sette `0,85/0,80/0,82` ile en yüksek F1'i verdi; bu gerçek fotoğraf garantisi değildir.
+- **Düzeltme/kanıt:** Varsayılan yalnız en güçlü sonuç; isteğe bağlı düğme semantik sırayı koruyan en fazla 20 ek yakın sonucu gösterir. UI sonuçları “deneysel, kesin eşleşme değildir” diye açıklar. JVM `146/146`, benchmark `1/1`, ürün runtime API 35 `1/1`, debug/release ve lint `PASS` (`0 error/16 warning`). Final debug/release `82.843.879 B / 0595DC9B...BBC00528` ve `74.713.839 B / 7DCA3FB6...89776D72`.
+- **Güvenlik/durum:** Ağ, yeni izin, video AI, medya mutasyonu, otomatik gerçek medya taraması veya model/APK içine weight ekleme yok. `main=3fe928493378fe4f5edbc60697cd142d10d18fdc` değişmedi; push/PR yok. `AI-LANG-01` açık; gerçek fotoğraf, Xiaomi/ARM64, GPU/NPU, dinamik ağ, ısı/pil ve dağıtım notice `NOT RUN`.
+- **Tek kullanıcı recheck'i:** Final debug APK emülatöre veri temizlemeden kuruldu. Aynı sorguda varsayılan yalnız en güçlü mor fixture görülmeli; “Diğer yakın sonuçları göster” sıralı ekleri açmalı; “AI sonuçlarını kapat ve galeriye dön” normal galeriye dönmeli. Sonuç USER-VERIFIED olarak kaydedilmeden M0-04 kapanmaz.

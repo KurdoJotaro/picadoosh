@@ -1,0 +1,472 @@
+package io.github.kurdojotaro.picadoosh
+
+import android.content.ContentResolver
+import android.content.Context
+import android.net.Uri
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaUriReadability
+import io.github.kurdojotaro.picadoosh.feature.ai.AtomicVectorIndexFile
+import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingGemma2ProductConfig
+import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingInput
+import io.github.kurdojotaro.picadoosh.feature.ai.IncrementalIndexSession
+import io.github.kurdojotaro.picadoosh.feature.ai.IndexCandidate
+import io.github.kurdojotaro.picadoosh.feature.ai.IndexSessionState
+import io.github.kurdojotaro.picadoosh.feature.ai.IndexableMediaKind
+import io.github.kurdojotaro.picadoosh.feature.ai.LocalVectorIndex
+import io.github.kurdojotaro.picadoosh.feature.ai.MediaIndexIdentity
+import io.github.kurdojotaro.picadoosh.feature.ai.ModelArtifactVerification
+import io.github.kurdojotaro.picadoosh.feature.ai.ModelArtifactVerifier
+import io.github.kurdojotaro.picadoosh.feature.ai.OfflineEmbeddingRuntime
+import io.github.kurdojotaro.picadoosh.feature.ai.runtime.LiteRtOfflineEmbeddingRuntime
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+
+internal class LocalAiSearchController(
+    private val context: Context,
+    private val contentResolver: ContentResolver,
+    private val permissionProvider: () -> MediaPermissionSnapshot,
+    private val readabilityProvider: (MediaCatalogItem) -> MediaUriReadability,
+    private val postToMain: (() -> Unit) -> Unit,
+    private val publishState: (LocalAiSearchUiState) -> Unit,
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor(),
+    private val runtimeFactory: () -> OfflineEmbeddingRuntime = {
+        LiteRtOfflineEmbeddingRuntime(EmbeddingGemma2ProductConfig.manifest)
+    },
+) : AutoCloseable {
+    private val generation = AtomicLong(0)
+    private val generationPublisher = LocalAiGenerationPublisher(
+        generation = generation,
+        isClosed = { closed },
+        postToMain = postToMain,
+    )
+    private val controlLock = Object()
+    private val modelFile: File = File(
+        checkNotNull(context.getExternalFilesDir("models")) {
+            "App-private external model directory is unavailable"
+        },
+        EmbeddingGemma2ProductConfig.MODEL_FILE_NAME,
+    )
+    private val indexStore = AtomicVectorIndexFile(
+        file = File(context.noBackupFilesDir, "ai/embeddinggemma2-256.index"),
+        vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
+        dimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
+    )
+    private val index = LocalVectorIndex(indexStore)
+
+    @Volatile
+    private var pauseRequested = false
+
+    @Volatile
+    private var cancelRequested = false
+
+    @Volatile
+    private var closed = false
+
+    private var runtime: OfflineEmbeddingRuntime? = null
+    private var state = LocalAiSearchUiState()
+
+    fun verifyModelByUser() {
+        if (state.busy || state.modelStatus == LocalAiModelStatus.VERIFYING || closed) return
+        val taskGeneration = generation.incrementAndGet()
+        publish { copy(modelStatus = LocalAiModelStatus.VERIFYING, failure = null) }
+        executor.execute {
+            try {
+                when (ModelArtifactVerifier.verify(
+                    modelFile,
+                    EmbeddingGemma2ProductConfig.artifactExpectation,
+                )) {
+                    is ModelArtifactVerification.Verified -> publishIfCurrent(taskGeneration) {
+                        copy(
+                            modelStatus = LocalAiModelStatus.READY,
+                            indexedCount = safeIndexCount(),
+                            failure = null,
+                        )
+                    }
+                    ModelArtifactVerification.Missing -> publishIfCurrent(taskGeneration) {
+                        copy(modelStatus = LocalAiModelStatus.MISSING, failure = LocalAiFailure.MODEL_UNAVAILABLE)
+                    }
+                    else -> publishIfCurrent(taskGeneration) {
+                        copy(modelStatus = LocalAiModelStatus.INVALID, failure = LocalAiFailure.MODEL_UNAVAILABLE)
+                    }
+                }
+            } catch (failure: Throwable) {
+                publishIfCurrent(taskGeneration) {
+                    copy(
+                        modelStatus = LocalAiModelStatus.INVALID,
+                        taskStatus = LocalAiTaskStatus.FAILED,
+                        failure = classify(failure),
+                    )
+                }
+            }
+        }
+    }
+
+    fun startIndexingByUser(items: List<MediaCatalogItem>) {
+        if (state.busy || closed) return
+        val images = items.filter { item -> item.kind == MediaKind.IMAGE }
+        if (images.isEmpty()) {
+            publish {
+                copy(
+                    taskStatus = LocalAiTaskStatus.FAILED,
+                    completed = 0,
+                    total = 0,
+                    failure = LocalAiFailure.MEDIA_UNAVAILABLE,
+                )
+            }
+            return
+        }
+        val permissionAtStart = permissionProvider()
+        if (!permissionAtStart.fullImageAccess && !permissionAtStart.selectedVisualAccess) {
+            publish {
+                copy(
+                    taskStatus = LocalAiTaskStatus.FAILED,
+                    failure = LocalAiFailure.PERMISSION_CHANGED,
+                )
+            }
+            return
+        }
+        cancelRequested = false
+        pauseRequested = false
+        val taskGeneration = generation.incrementAndGet()
+        publish {
+            copy(
+                taskStatus = LocalAiTaskStatus.INDEXING,
+                completed = 0,
+                total = images.size,
+                resultItems = null,
+                searchAttempted = false,
+                failure = null,
+            )
+        }
+        executor.execute {
+            runIndexing(taskGeneration, permissionAtStart, images)
+        }
+    }
+
+    fun pauseByUser() {
+        if (state.taskStatus != LocalAiTaskStatus.INDEXING) return
+        pauseRequested = true
+        publish { copy(taskStatus = LocalAiTaskStatus.PAUSED) }
+    }
+
+    fun resumeByUser() {
+        if (state.taskStatus != LocalAiTaskStatus.PAUSED) return
+        synchronized(controlLock) {
+            pauseRequested = false
+            controlLock.notifyAll()
+        }
+        publish { copy(taskStatus = LocalAiTaskStatus.INDEXING) }
+    }
+
+    fun cancelByUser() {
+        if (!state.busy) return
+        cancelRequested = true
+        if (state.taskStatus == LocalAiTaskStatus.SEARCHING) {
+            generation.incrementAndGet()
+            publish {
+                copy(
+                    taskStatus = LocalAiTaskStatus.CANCELLED,
+                    resultItems = null,
+                    searchAttempted = true,
+                    failure = null,
+                )
+            }
+        }
+        synchronized(controlLock) {
+            pauseRequested = false
+            controlLock.notifyAll()
+        }
+    }
+
+    fun clearSearchResultsByUser() {
+        if (state.busy || closed) return
+        generation.incrementAndGet()
+        publish {
+            copy(
+                taskStatus = LocalAiTaskStatus.IDLE,
+                completed = 0,
+                total = 0,
+                resultItems = null,
+                searchAttempted = false,
+                failure = null,
+            )
+        }
+    }
+
+    fun searchByUser(query: String, currentCatalog: List<MediaCatalogItem>) {
+        if (state.busy || closed || query.isBlank()) return
+        val taskGeneration = generation.incrementAndGet()
+        val permissionAtStart = permissionProvider()
+        if (!permissionAtStart.canReadVisualMedia) {
+            publish {
+                copy(
+                    taskStatus = LocalAiTaskStatus.FAILED,
+                    resultItems = null,
+                    searchAttempted = true,
+                    failure = LocalAiFailure.PERMISSION_CHANGED,
+                )
+            }
+            return
+        }
+        publish {
+            copy(
+                taskStatus = LocalAiTaskStatus.SEARCHING,
+                resultItems = null,
+                searchAttempted = true,
+                failure = null,
+            )
+        }
+        cancelRequested = false
+        executor.execute {
+            try {
+                val activeRuntime = ensureRuntime(taskGeneration)
+                if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
+                val vector = activeRuntime.embed(EmbeddingInput.Text(query.trim()))
+                if (cancelRequested || generation.get() != taskGeneration) return@execute
+                if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
+                val hits = index.search(vector, SEARCH_LIMIT)
+                val resolved = LocalAiSearchPresentation.resolveCurrentImages(
+                    hits = hits,
+                    currentCatalog = currentCatalog,
+                    isReadable = { item ->
+                        readabilityProvider(item) == MediaUriReadability.READABLE
+                    },
+                )
+                if (cancelRequested || generation.get() != taskGeneration) return@execute
+                requirePermissionUnchanged(permissionAtStart)
+                publishIfCurrent(taskGeneration) {
+                    copy(
+                        taskStatus = LocalAiTaskStatus.COMPLETED,
+                        indexedCount = safeIndexCount(),
+                        resultItems = resolved,
+                        failure = null,
+                    )
+                }
+            } catch (failure: Throwable) {
+                publishFailure(taskGeneration, classify(failure))
+            }
+        }
+    }
+
+    fun invalidateCatalog() {
+        generation.incrementAndGet()
+        cancelRequested = true
+        synchronized(controlLock) {
+            pauseRequested = false
+            controlLock.notifyAll()
+        }
+        publish {
+            copy(
+                taskStatus = if (busy) LocalAiTaskStatus.CANCELLED else LocalAiTaskStatus.IDLE,
+                completed = 0,
+                total = 0,
+                resultItems = null,
+                searchAttempted = false,
+                failure = null,
+            )
+        }
+    }
+
+    private fun runIndexing(
+        taskGeneration: Long,
+        permissionAtStart: MediaPermissionSnapshot,
+        items: List<MediaCatalogItem>,
+    ) {
+        try {
+            val candidatesByStableKey = items.associateBy { item -> "${item.volumeName}:${item.mediaStoreId}" }
+            val pendingIdentities = index.pendingIdentities(items.map { item -> item.toIndexIdentity() })
+            val candidates = pendingIdentities.map { identity ->
+                IndexCandidate(identity, IndexableMediaKind.IMAGE)
+            }
+            val session = IncrementalIndexSession(
+                vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
+                expectedDimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
+                index = index,
+            )
+            session.startByUser(candidates)
+            publishIfCurrent(taskGeneration) {
+                copy(
+                    taskStatus = if (candidates.isEmpty()) {
+                        LocalAiTaskStatus.COMPLETED
+                    } else {
+                        LocalAiTaskStatus.INDEXING
+                    },
+                    completed = 0,
+                    total = candidates.size,
+                    indexedCount = safeIndexCount(),
+                    failure = null,
+                )
+            }
+            if (candidates.isEmpty()) return
+            val activeRuntime = ensureRuntime(taskGeneration)
+            while (session.progress().state == IndexSessionState.RUNNING) {
+                awaitUserControl(taskGeneration)
+                if (cancelRequested || generation.get() != taskGeneration) {
+                    publishIfCurrent(taskGeneration) { copy(taskStatus = LocalAiTaskStatus.CANCELLED) }
+                    return
+                }
+                requirePermissionUnchanged(permissionAtStart)
+                val candidate = session.nextCandidate() ?: break
+                val item = checkNotNull(candidatesByStableKey[candidate.identity.stableKey])
+                val bytes = readExactImage(item)
+                requirePermissionUnchanged(permissionAtStart)
+                val vector = activeRuntime.embed(EmbeddingInput.ImageBytes(bytes))
+                if (cancelRequested || generation.get() != taskGeneration) {
+                    publishIfCurrent(taskGeneration) { copy(taskStatus = LocalAiTaskStatus.CANCELLED) }
+                    return
+                }
+                requirePermissionUnchanged(permissionAtStart)
+                session.acceptEmbedding(candidate, vector)
+                val progress = session.progress()
+                publishIfCurrent(taskGeneration) {
+                    copy(
+                        taskStatus = if (pauseRequested) {
+                            LocalAiTaskStatus.PAUSED
+                        } else {
+                            LocalAiTaskStatus.INDEXING
+                        },
+                        completed = progress.completed,
+                        total = progress.total,
+                        indexedCount = safeIndexCount(),
+                    )
+                }
+            }
+            publishIfCurrent(taskGeneration) {
+                copy(
+                    taskStatus = LocalAiTaskStatus.COMPLETED,
+                    completed = candidates.size,
+                    total = candidates.size,
+                    indexedCount = safeIndexCount(),
+                    failure = null,
+                )
+            }
+        } catch (failure: Throwable) {
+            publishFailure(taskGeneration, classify(failure))
+        }
+    }
+
+    private fun ensureRuntime(taskGeneration: Long): OfflineEmbeddingRuntime {
+        runtime?.let { return it }
+        publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.VERIFYING) }
+        val verified = ModelArtifactVerifier.verify(
+            modelFile,
+            EmbeddingGemma2ProductConfig.artifactExpectation,
+        ) as? ModelArtifactVerification.Verified ?: throw ModelUnavailableException()
+        val created = runtimeFactory()
+        created.initialize(verified, File(context.codeCacheDir, "embeddinggemma2-runtime"))
+        runtime = created
+        publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.READY) }
+        return created
+    }
+
+    private fun readExactImage(item: MediaCatalogItem): ByteArray {
+        if (item.kind != MediaKind.IMAGE) throw MediaUnavailableException()
+        if (item.sizeBytes !in 1..MAX_IMAGE_BYTES.toLong()) throw MediaTooLargeException()
+        if (readabilityProvider(item) != MediaUriReadability.READABLE) throw MediaUnavailableException()
+        val uri = Uri.parse(item.contentUri)
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw MediaUnavailableException()
+        val bytes = contentResolver.openInputStream(uri)?.use { input ->
+            val output = ByteArrayOutputStream(item.sizeBytes.toInt())
+            val buffer = ByteArray(64 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_IMAGE_BYTES) throw MediaTooLargeException()
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray()
+        } ?: throw MediaUnavailableException()
+        if (bytes.size.toLong() != item.sizeBytes) throw MediaUnavailableException()
+        if (readabilityProvider(item) != MediaUriReadability.READABLE) throw MediaUnavailableException()
+        return bytes
+    }
+
+    private fun requirePermissionUnchanged(expected: MediaPermissionSnapshot) {
+        if (permissionProvider() != expected) throw PermissionChangedException()
+    }
+
+    private fun awaitUserControl(taskGeneration: Long) {
+        synchronized(controlLock) {
+            while (pauseRequested && !cancelRequested && generation.get() == taskGeneration && !closed) {
+                controlLock.wait()
+            }
+        }
+    }
+
+    private fun safeIndexCount(): Int = indexStore.loadAll().size
+
+    private fun MediaCatalogItem.toIndexIdentity() = MediaIndexIdentity(
+        contentUri = contentUri,
+        volumeName = volumeName,
+        mediaStoreId = mediaStoreId,
+        modifiedEpochSeconds = modifiedEpochSeconds,
+        sizeBytes = sizeBytes,
+    )
+
+    private fun classify(failure: Throwable): LocalAiFailure = when (failure) {
+        is ModelUnavailableException -> LocalAiFailure.MODEL_UNAVAILABLE
+        is PermissionChangedException -> LocalAiFailure.PERMISSION_CHANGED
+        is MediaTooLargeException -> LocalAiFailure.MEDIA_TOO_LARGE
+        is MediaUnavailableException -> LocalAiFailure.MEDIA_UNAVAILABLE
+        is io.github.kurdojotaro.picadoosh.feature.ai.VectorIndexFormatException ->
+            LocalAiFailure.INDEX_UNAVAILABLE
+        else -> LocalAiFailure.RUNTIME_ERROR
+    }
+
+    private fun publishFailure(taskGeneration: Long, failure: LocalAiFailure) {
+        publishIfCurrent(taskGeneration) {
+            copy(taskStatus = LocalAiTaskStatus.FAILED, failure = failure)
+        }
+    }
+
+    private fun publishIfCurrent(
+        taskGeneration: Long,
+        transform: LocalAiSearchUiState.() -> LocalAiSearchUiState,
+    ) {
+        generationPublisher.postIfCurrent(taskGeneration) {
+            state = state.transform()
+            publishState(state)
+        }
+    }
+
+    private fun publish(transform: LocalAiSearchUiState.() -> LocalAiSearchUiState) {
+        postToMain {
+            if (closed) return@postToMain
+            state = state.transform()
+            publishState(state)
+        }
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        generation.incrementAndGet()
+        cancelRequested = true
+        synchronized(controlLock) {
+            pauseRequested = false
+            controlLock.notifyAll()
+        }
+        executor.execute {
+            runtime?.close()
+            runtime = null
+        }
+        executor.shutdown()
+    }
+
+    private class ModelUnavailableException : Exception()
+    private class PermissionChangedException : Exception()
+    private class MediaUnavailableException : Exception()
+    private class MediaTooLargeException : Exception()
+
+    private companion object {
+        const val MAX_IMAGE_BYTES = 24 * 1024 * 1024
+        const val SEARCH_LIMIT = 100
+    }
+}

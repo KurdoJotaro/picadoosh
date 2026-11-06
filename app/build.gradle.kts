@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":core:contracts"))
     implementation(project(":core:storage"))
     implementation(project(":feature:ai"))
+    implementation(project(":feature:ai-runtime"))
 
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
