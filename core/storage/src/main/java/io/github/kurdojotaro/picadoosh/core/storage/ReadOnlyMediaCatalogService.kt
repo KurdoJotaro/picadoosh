@@ -29,19 +29,24 @@ internal class ReadOnlyMediaCatalogService(
         }
 
         return try {
-            val items = buildList {
+            val probeLimit = if (limit == Int.MAX_VALUE) limit else limit + 1
+            val probedItems = buildList {
                 if (permission.fullImageAccess || permission.selectedVisualAccess) {
-                    addAll(source.query(MediaKind.IMAGE, limit))
+                    addAll(source.query(MediaKind.IMAGE, probeLimit))
                 }
                 if (permission.fullVideoAccess || permission.selectedVisualAccess) {
-                    addAll(source.query(MediaKind.VIDEO, limit))
+                    addAll(source.query(MediaKind.VIDEO, probeLimit))
                 }
             }.sortedWith(
                 compareByDescending<MediaCatalogItem> { it.modifiedEpochSeconds }
                     .thenByDescending { it.mediaStoreId },
-            ).take(limit)
+            )
 
-            MediaCatalogResult.Available(items)
+            MediaCatalogResult.Available(
+                items = probedItems.take(limit),
+                isTruncated = probedItems.size > limit,
+                windowLimit = limit,
+            )
         } catch (_: SecurityException) {
             MediaCatalogResult.AccessRevokedOrMissing
         } catch (_: RuntimeException) {

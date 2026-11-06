@@ -15,13 +15,14 @@
 | M0 | M0-03 | Şifreli metadata restore/snapshot | DEV-01 | uninstall/password-only recover, 3/7/4 |
 | M0 | M0-04 | Model import/runtime benchmark ve Türkçe arama | PL-MODEL-01, DEV-01 | Prototip uygulaması `CLOSED (USER-VERIFIED)`; gerçek arşiv, Xiaomi 14T, API 35 instrumentation ve dağıtım kapıları açık |
 | M0 | M0-05 | Yüz model detection/embedding/küme | M0-04 | yüz düzeltme/mahremiyet/yanlış eşleme |
-| DEV | DEV-02 | Galeri-first Nav/Viewer/Search + Akıllı/Kategoriler/Kişiler routes | DEV-01, PL-UX-01 | UX-01..40 gerekli sentetik test |
+| DEV | DEV-02 | Galeri-first Nav/Viewer/Search + Akıllı/Kategoriler/Kişiler routes | DEV-01, PL-UX-01 | `IMPLEMENTED — AUTOMATED PASS — USER ACCEPTANCE PENDING`; 40 vaka `DEV-02_UX_ACCEPTANCE_STATUS.md` içinde sınıflı |
 | DEV | DEV-03 | Öneri grid/kategori/kişiler AI özellikleri | M0-04/05, DEV-02 | F-02/03/04/05/12/13 doğrulama |
 | DEV | DEV-04 | Taşıma (onay kapılı), yedek, tanı, widget | M0-02/03, DEV-02 | T-01..T-14 P0 testleri |
 | QA | QA-01 | Gerçek Xiaomi 14T aşamalı kabul | önce sentetik | T-14, P0, 12k read-only ve heat tests |
 
-## Güncel yürütme durumu — 2026-11-03
+## Güncel yürütme durumu — 2026-11-06
 
+- **DEV-02:** Temiz `main` tabanından ayrı worktree/dalda Galeri-first Material3 navigasyon, Akıllı arama rotası, dürüst Kategoriler/Kişiler placeholder'ları, ikincil Ayarlar rotası, geri/state restore ve sınırlı katalog bildirimi uygulanmıştır. Otomatik kapılar PASS; API 35 rota instrumentation ve kullanıcı GUI kabulü beklenir. DEV-02 bu kanıtlar gelmeden `CLOSED` değildir.
 - **M0-04:** Yerel arama uygulama/prototipi `CLOSED (USER-VERIFIED PASS)`: kullanıcı sonuç görünürlüğü, fotoğrafı açma ve Galeri'ye dönüşü doğruladı. Bu, gerçek fotoğraf arşivi relevance kabulü değildir. Xiaomi 14T/ARM64 performansı, bu sonuç-rendering değişikliğinin API 35 instrumentation yürütmesi, dinamik ağ/uzun süreli ısı-pil ve dağıtım/lisans kapıları açık kalır. 39 onaylı karar ve açık `AI-LANG-01` değişmedi.
 - Bu DAG/model kaydındaki M0-04, yerel AI arama görevidir. `PROJECT_PLAN.md` §22.3'te eski numaralandırmayla M0-04 diye etiketlenen yedek/kurtarma P0 gereksinimi bu kapanışın kapsamı dışındadır ve yürürlükte kalır.
 - **Sıradaki bağımlı M0 işi:** `M0-05` M0-04'e bağlı olduğundan DAG'da artık engelli değildir; bu kayıt M0-05'e başlama izni vermez. Ayrı görev talimatı ve gerekli model/mahremiyet onayları beklenir.

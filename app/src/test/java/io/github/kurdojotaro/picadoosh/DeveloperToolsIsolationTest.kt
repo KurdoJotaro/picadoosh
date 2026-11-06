@@ -14,6 +14,9 @@ class DeveloperToolsIsolationTest {
         val mainGallery = appRoot.resolve(
             "src/main/java/io/github/kurdojotaro/picadoosh/ui/GalleryScreen.kt",
         ).readText()
+        val mainNavigation = appRoot.resolve(
+            "src/main/java/io/github/kurdojotaro/picadoosh/ui/PicadooshApp.kt",
+        ).readText()
 
         assertFalse(mainManifest.contains("DeveloperToolsActivity"))
         assertTrue(debugManifest.contains("DeveloperToolsActivity"))
@@ -33,6 +36,8 @@ class DeveloperToolsIsolationTest {
         )
         assertFalse(mainGallery.contains("SyntheticMoveExperiment"))
         assertFalse(mainGallery.contains("M0–02 test araçları"))
+        assertFalse(mainNavigation.contains("DeveloperToolsActivity"))
+        assertFalse(mainNavigation.contains("SyntheticMoveExperiment"))
     }
 
     private fun findAppRoot(): File {

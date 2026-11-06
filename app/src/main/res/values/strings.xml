@@ -2,6 +2,17 @@
 <resources>
     <string name="app_name">Picadoosh</string>
     <string name="gallery_title">Galeri</string>
+    <string name="navigation_gallery">Galeri</string>
+    <string name="navigation_smart">Akıllı</string>
+    <string name="navigation_categories">Kategoriler</string>
+    <string name="navigation_people">Kişiler</string>
+    <string name="navigation_settings">Ayarlar</string>
+    <string name="categories_route_description">Kategoriler alanı hazır. Gerçek yerel kategorizasyon DEV-03 kapsamında geliştirilecek.</string>
+    <string name="people_route_description">Kişiler alanı hazır. Yüz modeli ve kişi kümeleri doğrulanmadan sonuç gösterilmez.</string>
+    <string name="route_no_synthetic_results">Bu ekranda sahte kategori, kişi veya öneri sonucu üretilmez.</string>
+    <string name="open_local_search">Yerel AI aramayı aç</string>
+    <string name="settings_route_description">Ayarlar ikincil bir ekrandır; Galeri açılışını engellemez.</string>
+    <string name="settings_deferred_description">Yedekleme, tanılama ve gelişmiş ayarlar ilgili güvenlik görevlerinde eklenecek.</string>
     <string name="media_scope_detail">Fotoğraflar: %1$s • Videolar: %2$s • Seçili medya: %3$s</string>
     <string name="media_permission_rationale">Bu deney yalnız erişilebilir fotoğraf/video katalog kimliklerini ve depolama hacmini okur. Medya içeriğini değiştirmez; izin ve tarama yalnız aşağıdaki açık eylemlerle başlar.</string>
     <string name="media_permission_manage">Medya erişimini seç</string>
@@ -14,6 +25,10 @@
     <string name="media_catalog_failed">Katalog okunamadı. Hiçbir medya değiştirilmedi.</string>
     <string name="media_catalog_empty">Erişilebilir medya koleksiyonu boş.</string>
     <string name="media_catalog_count">Görünen: %1$d (en fazla %2$d)</string>
+    <plurals name="media_catalog_truncated">
+        <item quantity="one">İlk %1$d erişilebilir medya gösteriliyor; bu görünüm arşivin tamamı değildir. Yerel AI indeksi de yalnız bu pencereyi kapsar.</item>
+        <item quantity="other">İlk %1$d erişilebilir medya gösteriliyor; bu görünüm arşivin tamamı değildir. Yerel AI indeksi de yalnız bu pencereyi kapsar.</item>
+    </plurals>
     <string name="media_permission_granted">Medya erişimi verildi.</string>
     <string name="media_permission_revoked">Medya erişimi kaldırıldı; önceki katalog temizlendi.</string>
     <string name="media_permission_changed">Medya erişim kapsamı değişti; katalog yeniden sorgulanmalıdır.</string>

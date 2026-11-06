@@ -4,40 +4,39 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-11-03 (Europe/Istanbul)
-- **Aşama:** `M0-04 uygulama/prototip geliştirmesi CLOSED`; kullanıcı son sürümde AI arama sonucunu görme, fotoğrafı açma ve Galeri'ye dönüşü doğruladı (`USER-VERIFIED PASS`). Ürün dağıtımı/model kararı ve cihaz/gerçek arşiv release kapıları açık. Push/PR/merge yok, `main` değişmedi.
-- **Dal/commit:** `task/M0-04-local-ai-search`, sonuç görünürlüğü uygulama commit'i `ced5316016c839669b1851d4156150da4a2daffc`; kabul/handoff kayıtları aynı dalda yerel doküman commit'iyle sürümlenmiştir. Push/PR/merge yok.
+- **Tarih:** 2026-11-06 (Europe/Istanbul)
+- **Aşama:** `DEV-02 IMPLEMENTED — AUTOMATED PASS — USER ACCEPTANCE PENDING`. Galeri merkezli navigasyon ve eksik rotalar tamamlandı; kullanıcı kabulü olmadan `CLOSED` değildir.
+- **Dal/commit:** Temiz `main=a450bb45d8bf23006af7d4a8c6b771d353debba2` tabanından ayrı worktree'de `task/DEV-02-gallery-navigation`. Bu kayıt aynı yerel görev commit'inde sürümlenir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok. Kirli/açık `task/M0-05-local-face-clustering` çalışma alanına dokunulmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
-- **Kapanış kapsamı:** Buradaki M0-04, task DAG/model araştırma kayıtlarındaki yerel AI arama prototipidir. `PROJECT_PLAN.md` §22.3'te tarihsel olarak M0-04 diye etiketlenen yedek/kurtarma P0 gereksinimi bu kullanıcı kabulüyle gevşetilmez veya kapatılmış sayılmaz.
-- **Kök neden/düzeltme:** Arama sıralı öğeleri üretiyordu, ancak uzun ve dikey sınırı olmayan Galeri başlığı (AI kontrolleri ve M0-02 paneli dahil) sonuç ızgarasına görünür yükseklik bırakmayabiliyordu. Galeri başlığı artık kaydırılabilir ve yüksekliği sınırlandırılmış; sonuçlar gerçek katalog kimliği/URI/revizyon/boyut ve erişilebilirlik üzerinden yeniden doğrulanıp mevcut thumbnail grid ve viewer akışına bağlanıyor. Durum, boş sonuç, izin kaybı, katalog hatası ve iptal ayrı gösteriliyor. M0-02 deney ekranı normal Galeri'den çıkarıldı ve yalnız debug kaynağındaki ayrı geliştirici ekranına taşındı.
+- **Kapsam:** Cold-start yine Galeri'dir. Dört ana hedef yalnız DRAFT Material3 prototipidir: Galeri mevcut grid/viewer'ı, Akıllı mevcut M0-04 aramasını kullanır; Kategoriler/Kişiler sahte sonuç üretmeyen DEV-03 placeholder'larıdır; Ayarlar ikincil rotadır.
+- **Katalog sınırı:** MediaStore sorgusu `limit+1` ile bounded probe yapar. İlk 500 öğe kesilmişse UI bunun tüm arşiv olmadığını ve AI indeksinin aynı pencereyle sınırlı olduğunu açıkça söyler. Gerçek paging ve büyük arşiv performansı doğrulanmış değildir.
 
 ## Tamamlanan iş
 
-- Sıralı AI sonuçlarında varsayılan en güçlü öğe ve kullanıcı açarsa ek sonuçlar görünür grid hücreleriyle gösterilir; hücre mevcut fotoğraf viewer callback'ini kullanır. Thumbnail eksikliği mevcut görünür placeholder ile kalır.
-- Debug-only M0-02 geliştirici ekranı ve fixture-owner package visibility debug source setinde korunur; release manifest/class çıktısında bulunmadığı doğrulandı.
-- Regression: JVM `157/157 PASS` (0 failure/error/skipped); `test`, debug/release APK ve debug androidTest APK derlemesi `PASS`; debug/release lint görevleri `PASS` (SARIF kayıtları sırasıyla 9/5 warning, 0 error; iki lifecycle custom check geçersiz lint API registry nedeniyle atlandı).
-- Yeni API 35 instrumentation kaynakları exact helper-owned hash kilitli JPEG üzerinde gerçek inference, sonuç sunumu, Compose erişilebilirlik ağacında kart görünürlüğü/tıklama, thumbnail decode ve viewer dönüşünü test eder; test APK `PASS` derlendi. ADB sunucusu cihaz listesi veremediği için cihazda yürütme `NOT RUN`.
-- Gerçek kişisel medya, MediaStore mutasyonu, model indirme ve ağ kullanılmadı. `git diff --cached --check`, değişen dosya yolu/credential taraması, 1 MiB boyut taraması ve release manifest/sınıf dışlama kontrolü `PASS`.
+- Material3 ana hedef navigasyonu, sistem geri davranışı, rota başına saveable state, Kategoriler/Kişiler placeholder'ları ve ikincil Ayarlar rotası eklendi. AI sonucu kapatma eylemi gerçekten Galeri'ye döner.
+- Mevcut Galeri v1 grid/thumbnail/filtre/sıralama/viewer ve M0-04 indeks/model/search akışı yeniden yazılmadan entegre edildi. Galeri rotası eski AI sonuç durumunu göstermiyor; Akıllı rotası güncel katalog erişim kapılarını koruyor.
+- JVM `163/163 PASS`; debug/release APK, debug androidTest APK ve app debug/release lint `PASS`. Lint SARIF kayıtları debug/release `5/4`, hata `0`; iki lifecycle custom lint denetimi geçersiz registry API nedeniyle hâlâ `SKIPPED/NOT RUN`.
+- API 35 güvenli navigasyon instrumentation testi eklendi ve test APK derlendi. ADB cihaz listesi boş olduğundan yürütme `NOT RUN`; GUI testi kullanıcıya aittir.
+- Release manifest yalnız mevcut üç salt-okunur medya izni + AndroidX private receiver iznini içerir. `INTERNET`, geniş depolama, debug geliştirici etkinliği, fixture-owner veya sentetik taşıma sınıfı release'te yoktur.
 
 ## Açık riskler / engeller
 
-- **Açık release/ürün kapıları:** gerçek fotoğraf arşivinde arama kalitesi `NOT VERIFIED`; Xiaomi 14T/ARM64 performansı ve termal davranış `NOT RUN`; exact sentetik fixture ile API 35 instrumentation yürütmesi `NOT RUN` (önceki oturumda ADB cihaz listesi alınamadı). Sentetik benchmark skorları gerçek arşiv başarısı değildir.
-- LiteRT-LM dağıtım notice/lisans paketlemesi, dinamik ağ-trafiği doğrulaması, uzun süreli ısı/pil ve modelin nihai ürün seçimi ayrı kapılar olarak açık; `AI-LANG-01` kararı açık.
-- Lint geçmesine rağmen mevcut SARIF'te debug 9/release 5 uyarı kaydı vardır; iki lifecycle custom lint denetimi registry API uyumsuzluğuyla atlanır.
-- Üretim release manifest/çıktısında debug geliştirici ekranı, fixture-owner sorgusu veya INTERNET izni yok; bunu release paket doğrulaması kanıtlar.
+- DEV-02 kullanıcı kabulü ve API 35 navigation instrumentation yürütmesi beklenir. 12k/büyük arşiv paging, process-death scroll anchor, gerçek uninstall/reinstall + SAF ve erişilebilirlik cihaz kabulü `NOT RUN`.
+- Kategoriler/Kişiler gerçek AI özellikleri DEV-03'e ertelidir; M0-05 ayrı dalda `OPEN/BLOCKED` kalır. Placeholder'lar bu işleri PASS gibi göstermez.
+- Gerçek fotoğraf arşivi AI kalite/relevance, Xiaomi 14T/ARM64, LiteRT dağıtım notice/lisans, dinamik ağ, ısı/pil ve `AI-LANG-01` kapıları açık kalır.
 
 ## Sonraki somut görev
 
-1. DAG'daki sıradaki bağımlı M0 görevi `M0-05` (yüz algılama/embedding/kümeleme); M0-04'ün kapanması yalnız bağımlılık kapısını açar, M0-05'e başlama yetkisi vermez.
-2. Gerçek arşiv kalite değerlendirmesi ve Xiaomi 14T/ARM64 ölçümleri için ayrı, açık test kapsamı ve kullanıcı onayı gerekir. API 35 instrumentation şu an çalıştırılmış sayılmaz.
+1. Kullanıcı debug uygulamasında tek manuel DEV-02 akışını doğrular: cold-start Galeri → grid/filtre/sıralama → medya aç/geri → Akıllı arama → Kategoriler/Kişiler placeholder → Ayarlar/geri → Galeri.
+2. Kullanıcı kabulünden sonra DEV-02 kapanış/senkronizasyon talimatı beklenir. DEV-03/DEV-04 veya M0-05'e otomatik geçilmez.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-m0-04-closeout-20261103` (kullanıcı kabulinin ve task kayıtlarının kapanış kaydı)
-- **Görev:** `M0-04-USER-ACCEPTANCE-CLOSEOUT`
-- **Değişiklik durumu:** Yalnız WORKLOG/HANDOFF/model research/task DAG durum kayıtları güncellendi; M0-04 AI uygulama/prototip kapsamı `CLOSED (USER-VERIFIED PASS)`. Release/ürün kapıları açık.
-- **Testler:** Bu doküman-only turda Gradle/cihaz testleri `NOT RUN`; `git diff --check` ve kayıt/durum incelemesi `PASS`. Önceki uygulama kanıtları yukarıda korunur.
-- **Commit/PR:** Uygulama commit'i `ced5316016c839669b1851d4156150da4a2daffc`; kapanış kayıtları ayrıca aynı görev dalındaki yerel commit'tedir. Push/PR/merge yok.
+- **Worker:** `codex-root-dev02-20261106` / Android navigasyon ve UX kabul entegrasyonu
+- **Görev:** `DEV-02-GALLERY-NAVIGATION`
+- **Değişiklik durumu:** Kod, otomatik test, 40-vaka kabul kaydı, WORKLOG/HANDOFF ve DAG aynı yerel görev paketindedir. M0-05 değişiklikleri korunup ayrılmıştır.
+- **Testler:** JVM/build/lint/manifest/release izolasyonu `PASS`; API 35 instrumentation yürütmesi ve kullanıcı GUI kabulü `NOT RUN/PENDING`.
+- **Commit/PR:** Kod ve kayıtlar aynı yerel görev commit'indedir; kesin HEAD Git geçmişi ve teslim raporundadır. Push/PR/merge yok.
 
 
 ### 31.10.2026 v2.2 research handoff

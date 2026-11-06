@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
@@ -16,7 +15,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidReadOnlyMediaCatalog
-import io.github.kurdojotaro.picadoosh.ui.GalleryScreen
+import io.github.kurdojotaro.picadoosh.ui.PicadooshApp
 import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
 import java.util.concurrent.Executors
 
@@ -58,37 +57,36 @@ class MainActivity : ComponentActivity() {
         refreshPermissionState()
         setContent {
             PicadooshTheme {
-                when (AppLaunchContract.initialDestination) {
-                    AppDestination.GALLERY -> GalleryScreen(
-                        permission = permission,
-                        permissionChange = permissionChange,
-                        catalogResult = catalogResult,
-                        catalogLoading = catalogLoading,
-                        selectedItem = GalleryPresentation.retainSelection(
-                            selectedMedia,
-                            permission,
-                            catalogResult,
-                        ),
-                        thumbnailLoader = thumbnailLoader,
-                        catalogLimit = CATALOG_LIMIT,
-                        onRequestPermission = ::requestMediaPermission,
-                        onRefreshCatalog = ::refreshCatalog,
-                        onSelectItem = { selectedMedia = it },
-                        onCloseViewer = { selectedMedia = null },
-                        localAiState = localAiState,
-                        onVerifyLocalAiModel = { localAiController.verifyModelByUser() },
-                        onStartLocalAiIndex = {
-                            localAiController.startIndexingByUser(currentCatalogItems())
-                        },
-                        onPauseLocalAiIndex = { localAiController.pauseByUser() },
-                        onResumeLocalAiIndex = { localAiController.resumeByUser() },
-                        onCancelLocalAiWork = { localAiController.cancelByUser() },
-                        onClearLocalAiResults = { localAiController.clearSearchResultsByUser() },
-                        onLocalAiSearch = { query ->
-                            localAiController.searchByUser(query, currentCatalogItems())
-                        },
-                    )
-                }
+                PicadooshApp(
+                    initialDestination = AppLaunchContract.initialDestination,
+                    permission = permission,
+                    permissionChange = permissionChange,
+                    catalogResult = catalogResult,
+                    catalogLoading = catalogLoading,
+                    selectedItem = GalleryPresentation.retainSelection(
+                        selectedMedia,
+                        permission,
+                        catalogResult,
+                    ),
+                    thumbnailLoader = thumbnailLoader,
+                    catalogLimit = CATALOG_WINDOW_LIMIT,
+                    onRequestPermission = ::requestMediaPermission,
+                    onRefreshCatalog = ::refreshCatalog,
+                    onSelectItem = { selectedMedia = it },
+                    onCloseViewer = { selectedMedia = null },
+                    localAiState = localAiState,
+                    onVerifyLocalAiModel = { localAiController.verifyModelByUser() },
+                    onStartLocalAiIndex = {
+                        localAiController.startIndexingByUser(currentCatalogItems())
+                    },
+                    onPauseLocalAiIndex = { localAiController.pauseByUser() },
+                    onResumeLocalAiIndex = { localAiController.resumeByUser() },
+                    onCancelLocalAiWork = { localAiController.cancelByUser() },
+                    onClearLocalAiResults = { localAiController.clearSearchResultsByUser() },
+                    onLocalAiSearch = { query ->
+                        localAiController.searchByUser(query, currentCatalogItems())
+                    },
+                )
             }
         }
     }
@@ -152,7 +150,7 @@ class MainActivity : ComponentActivity() {
 
         catalogLoading = true
         backgroundExecutor.execute {
-            val result = mediaCatalog.readVisibleMedia(permissionAtStart, CATALOG_LIMIT)
+            val result = mediaCatalog.readVisibleMedia(permissionAtStart, CATALOG_WINDOW_LIMIT)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 catalogRequestGate.publishIfCurrent(requestGeneration) {
@@ -174,6 +172,6 @@ class MainActivity : ComponentActivity() {
         (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty()
 
     private companion object {
-        const val CATALOG_LIMIT = 500
+        const val CATALOG_WINDOW_LIMIT = 500
     }
 }

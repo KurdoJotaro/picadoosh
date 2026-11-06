@@ -41,6 +41,8 @@ class ReadOnlyMediaCatalogServiceTest {
             listOf(2L),
             (result as MediaCatalogResult.Available).items.map { it.mediaStoreId },
         )
+        assertTrue(result.isTruncated)
+        assertEquals(1, result.windowLimit)
     }
 
     @Test
@@ -86,7 +88,27 @@ class ReadOnlyMediaCatalogServiceTest {
             limit = 100,
         )
 
-        assertEquals(emptyList<MediaCatalogItem>(), (result as MediaCatalogResult.Available).items)
+        result as MediaCatalogResult.Available
+        assertEquals(emptyList<MediaCatalogItem>(), result.items)
+        assertEquals(false, result.isTruncated)
+        assertEquals(100, result.windowLimit)
+    }
+
+    @Test
+    fun `an exact bounded window is not claimed to be truncated without a probe row`() {
+        val result = ReadOnlyMediaCatalogService(
+            FakeSource(
+                items = mapOf(
+                    MediaKind.IMAGE to listOf(item(1, MediaKind.IMAGE, modified = 10)),
+                ),
+            ),
+        ).readVisibleMedia(
+            permission = MediaPermissionSnapshot(fullImageAccess = true),
+            limit = 1,
+        ) as MediaCatalogResult.Available
+
+        assertEquals(listOf(1L), result.items.map(MediaCatalogItem::mediaStoreId))
+        assertEquals(false, result.isTruncated)
     }
 
     @Test
