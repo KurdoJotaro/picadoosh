@@ -5,8 +5,8 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `ARCHIVE-SCALE-01 USER-VERIFIED 7/7 — FINAL REVIEW PASS — READY_TO_PR`.
-- **Dal/commit:** PR [#9](https://github.com/KurdoJotaro/picadoosh/pull/9) `MERGED`; `origin/main=4826cf583511b1b5931c1a497121dc9c3b42d521`. Ayrı `task/ARCHIVE-SCALE-01` worktree'si bu commit'ten açıldı. M0-05 ve önceki görev worktree'leri değiştirilmedi veya silinmedi. Yerel görev commit'i Git geçmişinde; push/PR/merge yapılmadı.
+- **Aşama:** `ARCHIVE-SCALE-01 USER-VERIFIED 7/7 — PR #10 OPEN — READY_FOR_REVIEW`.
+- **Dal/commit:** `origin/main=4826cf583511b1b5931c1a497121dc9c3b42d521`; yalnız `task/ARCHIVE-SCALE-01` private depoya normal push edildi ve [PR #10](https://github.com/KurdoJotaro/picadoosh/pull/10) `main` hedefiyle açık. M0-05 ve önceki görev worktree'leri değiştirilmedi veya silinmedi; merge yapılmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
@@ -30,7 +30,7 @@
 
 ## Sonraki somut görev
 
-Final güvenlik incelemesi ve kullanıcı kabulü tamamlandı; yalnız görev dalı private depoya gönderilip `main` hedefli PR incelemesine sunulur. Merge kullanıcı kararına bağlıdır. Merge sonrasında product-first DAG'daki sıradaki bağımsız geliştirme `DEV-03A-PROPOSALS-CATEGORIES`; 2.000 kayıt AI indeks tavanı ayrı açık `ARCHIVE-SCALE-02` işidir ve otomatik başlatılmaz.
+Final güvenlik incelemesi ve kullanıcı kabulü tamamlandı; PR #10 insan incelemesi/merge kararı bekler. Merge sonrasında product-first DAG'daki sıradaki bağımsız geliştirme `DEV-03A-PROPOSALS-CATEGORIES`; 2.000 kayıt AI indeks tavanı ayrı açık `ARCHIVE-SCALE-02` işidir ve otomatik başlatılmaz.
 
 ## Son devreden aktaran
 
@@ -38,7 +38,7 @@ Final güvenlik incelemesi ve kullanıcı kabulü tamamlandı; yalnız görev da
 - **Görev:** `ARCHIVE-SCALE-01-FINAL-REVIEW`
 - **Değişiklik durumu:** `origin/main...HEAD` sayfalama, kimlik, revizyon, izin/iptal ve AI veri bütünlüğü açısından incelendi; `BLOCKER NONE`. Yalnız kabul/kapanış belgeleri güncellendi; üretim kodu, izin, bağımlılık, model veya medya değişmedi.
 - **Testler:** XML raporlarında JVM `178/178 PASS`, failure/error/skipped `0`; kayıtlı debug/release build ve lint `PASS`. API35 gerçek MediaStore `200+200+200+1`, 500 sonrası thumbnail, permission fail-closed/regrant ve cold launch otomasyonu `PASS`; kullanıcı GUI kabulü `7/7 USER-VERIFIED PASS`. Xiaomi 14T, 12.000 medya ve kısmi seçili-medya 601 akışı `NOT RUN`.
-- **GitHub:** Final doküman commit'i ve güvenlik taraması sonrası yalnız `task/ARCHIVE-SCALE-01` normal push edilir; `main` doğrudan değiştirilmez, PR merge edilmez.
+- **GitHub:** Private depo ve Actions disabled politikası API ile doğrulandı. Yalnız `task/ARCHIVE-SCALE-01` normal push edildi; [PR #10](https://github.com/KurdoJotaro/picadoosh/pull/10) açık ve draft değildir. `main` doğrudan değiştirilmedi, PR merge edilmedi.
 
 
 ### 31.10.2026 v2.2 research handoff
