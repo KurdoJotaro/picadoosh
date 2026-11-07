@@ -5,37 +5,36 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `AI-SEARCH-QUALITY-01 USER-VERIFIED WITH OPEN QUALITY LIMITS — PR #8 OPEN — MERGE PENDING`.
-- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) `MERGED`; temel `origin/main=26e1ee5cfa7c533133daf69a4cb04dc8b2dae0fb`. Ayrı `task/AI-SEARCH-QUALITY-01` worktree'sinin inceleme başlangıcı `96218a0af8e3808e98bad6692f13316ced0a28b1`; final review commit/PR kimliği teslim raporundadır. M0-05, DEV-02 ve `main` çalışma alanlarına dokunulmadı.
+- **Aşama:** `PRODUCT-FIRST ROADMAP AUDITED — PR #9 OPEN — MERGE PENDING`.
+- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) ve PR [#8](https://github.com/KurdoJotaro/picadoosh/pull/8) `MERGED`; `origin/main=a730c69c29514f335566427837e8f0a1febdba85`. Temiz `task/PRODUCT-FIRST-ROADMAP` worktree'si bu commit'ten açıldı; plan commit'i `4ca17a7`. [PR #9](https://github.com/KurdoJotaro/picadoosh/pull/9) `main` hedefiyle açık, merge edilmedi. M0-05, DEV-02 ve AI-SEARCH-QUALITY-01 worktree'leri değiştirilmedi veya silinmedi.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
-- **Kanıtlanan kalite ayrımı:** `LocalVectorIndex` cosine skorunu azalan sırada, eşitlikte kararlı medya kimliğiyle sıralıyordu; fakat skor UI state'e taşınmadığı için ürün yalnız top-1 gösterebiliyordu. Önceden ölçülen 60 sorguluk sentetik corpus'ta top-1 P/R/F1 `0,85/0,80/0,82`, dar `top-0,01` bandı `0,74/0,84/0,79`; sabit eşik sınıfları ayıramadı. Bunlar gerçek fotoğraf doğruluğu değildir.
-- **Katalog/indeks doğruluğu:** Arama exact volume + MediaStore ID + URI + revision + size ve okunabilirlikle stale girdileri sonuçtan filtreler. Final incelemede 500 öğelik bounded katalog penceresini tam envanter sayıp pencere dışı indeks girdilerini silen `removeMissing` çağrısı güvenli bulunmadı ve kaldırıldı. Filtreleme sıralama limitinden önce fakat kalıcı indeksi silmeden yapılır. `114/112` farkının kesin nedeni kanıtlanmadı.
+- **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
 ## Tamamlanan iş
 
-- Cosine puanı katalog sonucu ile birlikte korunur. Varsayılan görünüm tepe skora en fazla `0,01` uzaklıktaki en çok 10 adayı sırasını bozmadan gösterir; kullanıcı açarsa en çok 20 aday gösterilir. UI bunları kesin eşleşme değil deneysel aday olarak etiketler.
-- Stale/değişmiş/okunamayan indeks kayıtları güncel katalogdan sonuç kartına dönüşemez. Bounded/kısmi/başarısız katalog kalıcı indeks silme yetkisi vermez; `searchCurrent` pencere dışı kayıtları non-destructive filtreler. Medya dosyası ve MediaStore değiştirilmez.
-- Picadoosh'a ait sentetik 36 sahne üzerinde `bina`, `kedi`, `araba`, `deniz`, `orman` için ayrı gold probe ve gerçek EmbeddingGemma sıralama tanısı eklendi. Test yalnız app-cache çizimlerini kullanır, MediaStore'u okumaz ve app-private rapor üretir. APK/test APK derleme `PASS`; bağlı API 35 cihaz bulunmadığı için inference yürütmesi `NOT RUN`.
-- Önceki tam JVM `171/171 PASS`; final güvenlik düzeltmesinden sonra etkilenen feature AI `21/21`, app `42/42`, debug/release build `PASS`. Benchmark androidTest derlemesi korunur. Final app lint debug `0 error / 11 warning`, release `0/10`; uyarılar sürüm önerileri, API35 hedefi, debug tipografi, `UseKtx` ve registry uyumsuzluğuyla atlanan iki lifecycle denetimidir.
+- Kanonik plan ve gerçek kod/modül yapısı KEEP/SIMPLIFY/DEFER/BLOCKED/VERIFY sınıflarıyla denetlendi. Uygulama kodu, bağımlılık, model ve medya değiştirilmedi.
+- Dört üretim sorumluluk sınırı, exact MediaStore kimliği/izin invalidasyonu, model-space sürümleme, fail-closed move journal/undo ve şifreli snapshot çekirdekleri `KEEP`.
+- Yeni framework/modül, toplu refactor, tekrar model araştırması ve paralel belge sistemi reddedildi. Büyük dosyalar ancak gerçek ürün akışı bir seam gerektirdiğinde küçük adımlarla ayrılacak.
+- `PROJECT_PLAN` ve DAG'a tarihli product-first katmanı eklendi; AGENTS/Worker Protocol'e sekiz soruluk hafif görev kapısı işlendi.
 
 ## Açık riskler / engeller
 
-- Exact kısa-sorgu probe'u API 35'te henüz yürütülmedi; sonuç üretmeden kalite PASS ilan edilmez. Önceki 60-sorgu sentetik ölçümü politika kanıtıdır, gerçek arşiv başarısı değildir.
-- Kullanıcı Pixel 8/API35'te `orman`, `kano`, `kitap`, `siyah beyaz` sorgularında uygun; `araba` ve `bina` sorgularında bazı doğru sonuçlar gördü. `kedi` ve `köpek` yanlış sonuç verdi; bazı sorgularda yalnız 1–2 güçlü aday, kopya dosyalardan tekrar ve genişletilmiş listede alakasız aday gözlendi. Bunlar `USER-VERIFIED` saha gözlemleridir; kalite sorunları çözülmüş sayılmaz.
-- 500 öğelik katalog gerçek paging değildir. Gerçek fotoğraf arşivi kalite/relevance, Xiaomi 14T/ARM64, büyük arşiv, dinamik ağ/ısı/pil, dağıtım notice/lisans ve `AI-LANG-01` kapıları açıktır.
+- 500 öğelik katalog gerçek paging değildir. Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; 12k hedefi kanıtlanmamıştır.
+- F-05 kişi/yüz işi kabul edilebilir lisans/provenance/mahremiyet kapılı model olmadığı için `BLOCKED`. Dahili önizleme resmî v0.1 değildir; kapsam değişikliği `USER_DECISION_REQUIRED`.
+- Gerçek uninstall/reinstall+SAF restore, process-death/power-loss, Xiaomi 14T/ARM64, 12k katalog, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı `NOT RUN`/`NOT VERIFIED` kalır.
+- Gerçek arşiv AI relevance ve API35 beş-sorgu probe'u kalite optimizasyon aşamasına ertelendi; sentetik metrikler gerçek arşiv PASS değildir.
 
 ## Sonraki somut görev
 
-1. v0.1 temel kapsamı için önce bağımlılık/lisans/P0 kapıları doğrulanarak `DEV-03`, ardından `DEV-04` planlanır; bu sıra M0-05 lisans ve güvenlik kapılarını gevşetmez.
-2. Model karşılaştırması, eşik/duplikasyon/relevance optimizasyonu, exact API35 beş-sorgu probe'u, gerçek arşiv ve Xiaomi 14T kalite/performance ölçümü sonraki kalite aşamasına ertelenmiştir.
+`ARCHIVE-SCALE-01`: M0-01, DEV-02 ve PR #8 birleşmiş `main` tabanında; salt-okunur MediaStore sayfalama/tamamlama, kısmi izin/iptal/restart checkpoint, bounded bellek ve non-destructive indeks uzlaştırması. Tek kabul çıktısı: API35 sentetik 500+ katalogda tekrar/kayıp olmadan tamamlanabilir tarama, restart devamı ve eksik pencere nedeniyle indeks silmeme kanıtı. Uygulama için ayrıca kullanıcı talimatı gerekir.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-ai-search-quality-20261107` / yerel arama sıralama, katalog uzlaştırma ve kalite probe geliştiricisi
-- **Görev:** `AI-SEARCH-QUALITY-01`
-- **Değişiklik durumu:** Skor/sunum politikası ve sentetik probe korunur; final review bounded katalogdan kalıcı indeks silme yolunu kaldırmıştır. Model/runtime/izin/medya mutasyonu değişmedi.
-- **Testler:** Önceki tam JVM `171/171 PASS`; final fix sonrası feature AI `21/21`, app `42/42`, debug/release build ve app lint `PASS` (`0 error`, debug/release `11/10 warning`); gerçek API35 kısa-sorgu instrumentation `NOT RUN`.
-- **Commit/uzak:** Yalnız `task/AI-SEARCH-QUALITY-01` normal push edildi; [PR #8](https://github.com/KurdoJotaro/picadoosh/pull/8) `main` hedefiyle açık ve draft değildir. Final HEAD teslim raporundadır; merge yapılmadı.
+- **Worker:** `codex-root-product-roadmap-20261107` / ürün sıralaması ve mimari denetim
+- **Görev:** `PRODUCT-FIRST-ROADMAP`
+- **Değişiklik durumu:** Yalnız kanonik plan/protokol/WORKLOG/HANDOFF belgeleri. Kod, Gradle, manifest ve bağımlılıklar değişmedi.
+- **Testler:** Dokümantasyon `diff --check`, değişen dosya kapsamı, karar invariantları ve secret/özel yol/boyut taraması `PASS`; uygulama/Gradle/manifest farkı yok. Android/Gradle/cihaz/benchmark/medya testleri bu görevde `NOT RUN`.
+- **GitHub:** Private repo ve Actions `Disabled` API ile yeniden doğrulandı. Yalnız `task/PRODUCT-FIRST-ROADMAP` normal push edildi; PR #9 açık, merge kullanıcı kararını bekliyor.
 
 
 ### 31.10.2026 v2.2 research handoff
