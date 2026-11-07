@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -45,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,10 +101,13 @@ fun GalleryScreen(
     permissionChange: MediaPermissionChange,
     catalogResult: MediaCatalogResult?,
     catalogLoading: Boolean,
+    catalogLoadingMore: Boolean = false,
+    catalogPageFailed: Boolean = false,
     selectedItem: MediaCatalogItem?,
     thumbnailLoader: MediaThumbnailLoader,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
+    onLoadNextCatalogPage: () -> Unit = {},
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     modifier: Modifier = Modifier,
@@ -143,10 +148,13 @@ fun GalleryScreen(
                     permissionChange = permissionChange,
                     catalogResult = catalogResult,
                     catalogLoading = catalogLoading,
+                    catalogLoadingMore = catalogLoadingMore,
+                    catalogPageFailed = catalogPageFailed,
                     thumbnailLoader = thumbnailLoader,
                     catalogLimit = catalogLimit,
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
+                    onLoadNextCatalogPage = onLoadNextCatalogPage,
                     onSelectItem = onSelectItem,
                     localAiState = localAiState,
                     onVerifyLocalAiModel = onVerifyLocalAiModel,
@@ -173,10 +181,13 @@ private fun GalleryCatalog(
     permissionChange: MediaPermissionChange,
     catalogResult: MediaCatalogResult?,
     catalogLoading: Boolean,
+    catalogLoadingMore: Boolean,
+    catalogPageFailed: Boolean,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
+    onLoadNextCatalogPage: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     localAiState: LocalAiSearchUiState,
     onVerifyLocalAiModel: () -> Unit,
@@ -356,9 +367,12 @@ private fun GalleryCatalog(
                 permission = permission,
                 result = catalogResult,
                 loading = catalogLoading,
+                loadingMore = catalogLoadingMore,
+                pageFailed = catalogPageFailed,
                 thumbnailLoader = thumbnailLoader,
                 catalogLimit = catalogLimit,
                 onSelectItem = onSelectItem,
+                onLoadNextPage = onLoadNextCatalogPage,
                 gridState = gridState,
                 localAiState = localAiState,
                 localAiEnabled = showLocalAi,
@@ -563,9 +577,12 @@ private fun GalleryResultContent(
     permission: MediaPermissionSnapshot,
     result: MediaCatalogResult?,
     loading: Boolean,
+    loadingMore: Boolean,
+    pageFailed: Boolean,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onSelectItem: (MediaCatalogItem) -> Unit,
+    onLoadNextPage: () -> Unit,
     gridState: LazyGridState,
     localAiState: LocalAiSearchUiState,
     localAiEnabled: Boolean,
@@ -660,6 +677,10 @@ private fun GalleryResultContent(
                 onSelectItem = onSelectItem,
                 gridState = gridState,
                 semanticMode = true,
+                hasMore = false,
+                loadingMore = false,
+                pageFailed = false,
+                onLoadNextPage = {},
                 modifier = modifier,
             )
         }
@@ -703,7 +724,7 @@ private fun GalleryResultContent(
                         )
                     }
                     is MediaCatalogResult.Available -> {
-                        if (result.items.isEmpty()) {
+                        if (result.items.isEmpty() && result.nextPageToken == null) {
                             CenteredState(modifier) {
                                 Text(stringResource(R.string.media_catalog_empty))
                             }
@@ -715,6 +736,10 @@ private fun GalleryResultContent(
                                 onSelectItem = onSelectItem,
                                 gridState = gridState,
                                 semanticMode = false,
+                                hasMore = result.nextPageToken != null,
+                                loadingMore = loadingMore,
+                                pageFailed = pageFailed,
+                                onLoadNextPage = onLoadNextPage,
                                 modifier = modifier,
                             )
                         }
@@ -733,6 +758,10 @@ private fun MediaGrid(
     onSelectItem: (MediaCatalogItem) -> Unit,
     gridState: LazyGridState,
     semanticMode: Boolean,
+    hasMore: Boolean,
+    loadingMore: Boolean,
+    pageFailed: Boolean,
+    onLoadNextPage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var filterName by rememberSaveable { mutableStateOf(GalleryFilter.ALL.name) }
@@ -803,7 +832,7 @@ private fun MediaGrid(
                 }
             }
         }
-        if (visibleItems.isEmpty()) {
+        if (visibleItems.isEmpty() && !hasMore) {
             CenteredState(Modifier.weight(1f)) {
                 Text(stringResource(R.string.gallery_filter_empty))
             }
@@ -818,6 +847,53 @@ private fun MediaGrid(
             ) {
                 items(visibleItems, key = { it.contentUri }) { item ->
                     MediaGridCell(item, thumbnailLoader, onSelectItem)
+                }
+                if (!semanticMode && hasMore) {
+                    item(
+                        key = "catalog-next-page",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        CatalogNextPageFooter(
+                            loading = loadingMore,
+                            failed = pageFailed,
+                            onLoadNextPage = onLoadNextPage,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogNextPageFooter(
+    loading: Boolean,
+    failed: Boolean,
+    onLoadNextPage: () -> Unit,
+) {
+    LaunchedEffect(loading, failed) {
+        if (!loading && !failed) onLoadNextPage()
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when {
+            loading -> {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.media_catalog_loading_more))
+            }
+            failed -> {
+                Text(
+                    stringResource(R.string.media_catalog_load_more_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = onLoadNextPage) {
+                    Text(stringResource(R.string.media_catalog_retry_more))
                 }
             }
         }

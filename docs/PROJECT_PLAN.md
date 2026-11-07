@@ -1381,7 +1381,7 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 | DEFER | Alternatif embedding, relevance/eşik, kopya çeşitliliği, GPU/NPU ve runtime optimizasyonu mevcut temel ürün akışlarını tamamlamaz. | Mevcut yerel prototipi koru; optimizasyonu gerçek ürün akışları ve cihaz kabulünden sonraya bırak. |
 | BLOCKED | F-05 kişi/yüz kümeleme için lisans/provenance/mahremiyet kapılarından geçmiş embedding modeli yoktur. | Yüze bağımlı DEV-03 alt paketi kapalı kalır; kapsam değişikliği yalnız `USER_DECISION_REQUIRED`. |
 | BLOCKED | Bağımsız uninstall/reinstall + SAF restore, gerçek process-death/power-loss ve gerçek medya taşıma kapıları tamamlanmadı. | Üretim kurtarma veya gerçek arşiv mutasyonu iddiası yok; yalnız ilgili insan/P0 kapılarıyla ilerle. |
-| VERIFY | Katalog yalnız 500 öğelik bounded penceredir; AI indeks dosyası en çok 2.000 kayıt ve her replace'te tüm dosyayı atomik yeniden yazma yaklaşımı kullanır. | 12.000 öğe hedefinden önce sayfalama/checkpoint ve ölçeklenebilir indeks kalıcılığı kanıtlanmalı. |
+| VERIFY | Galeri kataloğu API35 sentetik 601 öğede tamamlanabilir sayfalama ile doğrulandı; AI indeks dosyası hâlâ en çok 2.000 kayıt ve her replace'te tüm dosyayı atomik yeniden yazma yaklaşımı kullanır. | 12.000 öğe/Xiaomi kabulü QA-01'de; ölçeklenebilir AI indeks kalıcılığı ayrı `ARCHIVE-SCALE-02` işinde kanıtlanmalı. |
 | VERIFY | Activity-yerel Compose state bugünkü akışta çalışır; process recreation, uzun tarama/checkpoint ve büyük arşiv state restorasyonu kanıtlanmadı. | Framework seçmeden önce hedefli process-restart ve paging kabulüyle ölç. |
 | VERIFY | Pixel 8/API35 sentetik ve kullanıcı smoke kanıtı vardır; Xiaomi 14T, ARM64, 12k arşiv, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı yoktur. | QA aşamasında dürüst `NOT RUN` kapılarıyla gerçek cihaz kabulü yap. |
 
@@ -1402,4 +1402,4 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 
 - F-05 onaylı ilk sürüm kapsamıdır. `DEV-03B` engelliyken çalışan dahili önizleme hazırlanabilir fakat resmî `v0.1` kabulü ilan edilemez. F-05'i ertelemek/çıkarmak gerekirse durum `USER_DECISION_REQUIRED` olur.
 - 39 karar, P0 medya güvenliği/gizliliği, `AI-LANG-01` açık teknik rota, ST-01=C ve dağıtım kapıları aynen korunur.
-- **Sıradaki tek geliştirme görevi:** `ARCHIVE-SCALE-01`. Yeni model veya bağımlılık gerektirmez; uygulama koduna başlamak için ayrı kullanıcı talimatı gerekir. Bu görevin kabulü gerçek Xiaomi 12k testi değil, önce API35 sentetik 500+ sayfalama/restart/non-destructive indeks kanıtıdır. Xiaomi 12k doğrulaması `QA-01`de kalır.
+- **Güncel geçiş:** `ARCHIVE-SCALE-01` API35 sentetik 601 öğe otomasyonu ve 7/7 kullanıcı GUI kabulüyle tamamlandı; PR/merge kapısı sürer. Merge sonrasında sıradaki bağımsız geliştirme `DEV-03A-PROPOSALS-CATEGORIES` olur. Xiaomi 12k doğrulaması `QA-01`de, 2.000 kayıt AI indeks tavanı ayrı `ARCHIVE-SCALE-02` işinde kalır; hiçbirine otomatik geçilmez.

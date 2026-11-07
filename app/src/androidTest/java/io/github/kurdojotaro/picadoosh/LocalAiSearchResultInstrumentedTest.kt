@@ -47,7 +47,7 @@ class LocalAiSearchResultInstrumentedTest {
         )
 
         val fixture = readExactFixture(context.contentResolver)
-        val catalog = AndroidReadOnlyMediaCatalog(context.contentResolver)
+        val catalog = AndroidReadOnlyMediaCatalog(context, context.contentResolver)
         assertEquals(MediaUriReadability.READABLE, catalog.checkReadability(fixture))
         assertEquals(EXPECTED_IMAGE_SHA256, sha256(context.contentResolver, fixture.contentUri))
 

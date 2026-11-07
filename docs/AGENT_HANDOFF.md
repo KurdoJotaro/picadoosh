@@ -5,36 +5,40 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `PRODUCT-FIRST ROADMAP AUDITED — PR #9 OPEN — MERGE PENDING`.
-- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) ve PR [#8](https://github.com/KurdoJotaro/picadoosh/pull/8) `MERGED`; `origin/main=a730c69c29514f335566427837e8f0a1febdba85`. Temiz `task/PRODUCT-FIRST-ROADMAP` worktree'si bu commit'ten açıldı; plan commit'i `4ca17a7`. [PR #9](https://github.com/KurdoJotaro/picadoosh/pull/9) `main` hedefiyle açık, merge edilmedi. M0-05, DEV-02 ve AI-SEARCH-QUALITY-01 worktree'leri değiştirilmedi veya silinmedi.
+- **Aşama:** `ARCHIVE-SCALE-01 USER-VERIFIED 7/7 — PR #10 OPEN — READY_FOR_REVIEW`.
+- **Dal/commit:** `origin/main=4826cf583511b1b5931c1a497121dc9c3b42d521`; yalnız `task/ARCHIVE-SCALE-01` private depoya normal push edildi ve [PR #10](https://github.com/KurdoJotaro/picadoosh/pull/10) `main` hedefiyle açık. M0-05 ve önceki görev worktree'leri değiştirilmedi veya silinmedi; merge yapılmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
 ## Tamamlanan iş
 
-- Kanonik plan ve gerçek kod/modül yapısı KEEP/SIMPLIFY/DEFER/BLOCKED/VERIFY sınıflarıyla denetlendi. Uygulama kodu, bağımlılık, model ve medya değiştirilmedi.
-- Dört üretim sorumluluk sınırı, exact MediaStore kimliği/izin invalidasyonu, model-space sürümleme, fail-closed move journal/undo ve şifreli snapshot çekirdekleri `KEEP`.
-- Yeni framework/modül, toplu refactor, tekrar model araştırması ve paralel belge sistemi reddedildi. Büyük dosyalar ancak gerçek ürün akışı bir seam gerektirdiğinde küçük adımlarla ayrılacak.
-- `PROJECT_PLAN` ve DAG'a tarihli product-first katmanı eklendi; AGENTS/Worker Protocol'e sekiz soruluk hafif görev kapısı işlendi.
+- Sabit `500` penceresi yerine her somut MediaStore volume + medya türü için `DATE_MODIFIED DESC, _ID DESC` keyset sayfalama eklendi. Sayfa tokenı stream konumlarını ve volume version/generation revizyonunu taşır; katalog sorgu sırasında değişirse sonuç fail-closed `RefreshRequired` olur.
+- Galeri 200 öğelik metadata sayfalarını yalnız grid sonuna gelindikçe yükler. Exact `volume + kind + ID + URI` kimliği korunur; sayfa tekrarları birleştirmede elenir. Sonraki sayfa hatası mevcut görüntüyü silmez ve açık yeniden deneme sunar.
+- Thumbnail altyapısı yeniden yazılmadı: iki worker, 32 MiB LRU, iptal/generation gate ve 2048 px sınırı korunur; tüm medya aynı anda decode edilmez. Process/foreground dönüşünde eski token kullanılmaz, kullanıcıdan açık yeniden tarama istenir.
+- Eksik sayfa tam envanter değildir. AI indeks kayıtlarını, etiketleri veya kullanıcı kararlarını silen yeni yol yoktur; 2.000 kayıtlık AI indeks kapasitesi ayrı `ARCHIVE-SCALE-02` adayıdır.
+- Yalnız `Picadoosh-Synthetic-API35` adlı disposable Pixel 8/API35 emülatörüne, hash-kilitli 230 baytlık proje JPEG fixture'ının `PICADOOSH_AS01_0001..0601.jpg` adlarıyla 601 kopyası yerleştirildi. MediaStore 601 ayrı ad/ID kaydı gördü; ilk/son dosya hash'i beklenen `0893A95C...D3F837` ile eşleşti. Gerçek veya internetten edinilmiş medya kullanılmadı.
+- Gerçek üretim `AndroidReadOnlyMediaCatalog` yoluyla `200 + 200 + 200 + 1` sayfalama, 601 benzersiz URI/ID/ad, 500 sonrası öğenin okunabilirliği ve thumbnail decode'u API35 instrumentation'da `PASS`. İzin kaldırılınca fail-closed `PermissionRequired`, izin geri verilince aynı 601 öğelik akışın yeniden çalışması `PASS`. Cold process launch terminal düzeyinde `PASS`.
+- Kullanıcı disposable Pixel 8/API35 emülatöründe Galeri açılışı, katalog yenileme, 200 ve 400 sınırlarından geçiş, 500 sınırını aşıp 601. fotoğrafa erişim, 500 sonrası fotoğrafı tam ekran açma, viewer'dan Galeri'ye dönüş ve fotoğraf filtresi+tarih sıralamasını `7/7 USER-VERIFIED PASS` olarak doğruladı.
 
 ## Açık riskler / engeller
 
-- 500 öğelik katalog gerçek paging değildir. Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; 12k hedefi kanıtlanmamıştır.
+- API35 sentetik GUI kabulü tamamlandı. Kısmi seçili-medya izin modunun 601 öğelik cihaz akışı ayrıca `NOT RUN`; tam izin kaybı/geri verme otomatik test edildi.
+- Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; bu görev yalnız Galeri kataloğunu ölçekler. `ARCHIVE-SCALE-02` gereklidir.
 - F-05 kişi/yüz işi kabul edilebilir lisans/provenance/mahremiyet kapılı model olmadığı için `BLOCKED`. Dahili önizleme resmî v0.1 değildir; kapsam değişikliği `USER_DECISION_REQUIRED`.
 - Gerçek uninstall/reinstall+SAF restore, process-death/power-loss, Xiaomi 14T/ARM64, 12k katalog, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı `NOT RUN`/`NOT VERIFIED` kalır.
 - Gerçek arşiv AI relevance ve API35 beş-sorgu probe'u kalite optimizasyon aşamasına ertelendi; sentetik metrikler gerçek arşiv PASS değildir.
 
 ## Sonraki somut görev
 
-`ARCHIVE-SCALE-01`: M0-01, DEV-02 ve PR #8 birleşmiş `main` tabanında; salt-okunur MediaStore sayfalama/tamamlama, kısmi izin/iptal/restart checkpoint, bounded bellek ve non-destructive indeks uzlaştırması. Tek kabul çıktısı: API35 sentetik 500+ katalogda tekrar/kayıp olmadan tamamlanabilir tarama, restart devamı ve eksik pencere nedeniyle indeks silmeme kanıtı. Uygulama için ayrıca kullanıcı talimatı gerekir.
+Final güvenlik incelemesi ve kullanıcı kabulü tamamlandı; PR #10 insan incelemesi/merge kararı bekler. Merge sonrasında product-first DAG'daki sıradaki bağımsız geliştirme `DEV-03A-PROPOSALS-CATEGORIES`; 2.000 kayıt AI indeks tavanı ayrı açık `ARCHIVE-SCALE-02` işidir ve otomatik başlatılmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-product-roadmap-20261107` / ürün sıralaması ve mimari denetim
-- **Görev:** `PRODUCT-FIRST-ROADMAP`
-- **Değişiklik durumu:** Yalnız kanonik plan/protokol/WORKLOG/HANDOFF belgeleri. Kod, Gradle, manifest ve bağımlılıklar değişmedi.
-- **Testler:** Dokümantasyon `diff --check`, değişen dosya kapsamı, karar invariantları ve secret/özel yol/boyut taraması `PASS`; uygulama/Gradle/manifest farkı yok. Android/Gradle/cihaz/benchmark/medya testleri bu görevde `NOT RUN`.
-- **GitHub:** Private repo ve Actions `Disabled` API ile yeniden doğrulandı. Yalnız `task/PRODUCT-FIRST-ROADMAP` normal push edildi; PR #9 açık, merge kullanıcı kararını bekliyor.
+- **Worker:** `codex-root-archive-scale-final-review-20261107` / final kod-güvenlik incelemesi ve GitHub teslim worker'ı
+- **Görev:** `ARCHIVE-SCALE-01-FINAL-REVIEW`
+- **Değişiklik durumu:** `origin/main...HEAD` sayfalama, kimlik, revizyon, izin/iptal ve AI veri bütünlüğü açısından incelendi; `BLOCKER NONE`. Yalnız kabul/kapanış belgeleri güncellendi; üretim kodu, izin, bağımlılık, model veya medya değişmedi.
+- **Testler:** XML raporlarında JVM `178/178 PASS`, failure/error/skipped `0`; kayıtlı debug/release build ve lint `PASS`. API35 gerçek MediaStore `200+200+200+1`, 500 sonrası thumbnail, permission fail-closed/regrant ve cold launch otomasyonu `PASS`; kullanıcı GUI kabulü `7/7 USER-VERIFIED PASS`. Xiaomi 14T, 12.000 medya ve kısmi seçili-medya 601 akışı `NOT RUN`.
+- **GitHub:** Private depo ve Actions disabled politikası API ile doğrulandı. Yalnız `task/ARCHIVE-SCALE-01` normal push edildi; [PR #10](https://github.com/KurdoJotaro/picadoosh/pull/10) açık ve draft değildir. `main` doğrudan değiştirilmedi, PR merge edilmedi.
 
 
 ### 31.10.2026 v2.2 research handoff

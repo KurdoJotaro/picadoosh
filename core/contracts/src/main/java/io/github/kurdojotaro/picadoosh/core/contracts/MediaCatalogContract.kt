@@ -16,12 +16,53 @@ data class MediaCatalogItem(
     val modifiedEpochSeconds: Long,
 )
 
+data class MediaCatalogStreamKey(
+    val volumeName: String,
+    val kind: MediaKind,
+)
+
+data class MediaCatalogPagePosition(
+    val modifiedEpochSeconds: Long,
+    val mediaStoreId: Long,
+)
+
+data class MediaCatalogStreamPosition(
+    val stream: MediaCatalogStreamKey,
+    val position: MediaCatalogPagePosition,
+)
+
+data class MediaCatalogVolumeRevision(
+    val volumeName: String,
+    val version: String,
+    val generation: Long,
+)
+
+data class MediaCatalogPageToken(
+    val streamPositions: List<MediaCatalogStreamPosition>,
+    val volumeRevisions: List<MediaCatalogVolumeRevision>,
+) {
+    init {
+        require(streamPositions.map { it.stream }.distinct().size == streamPositions.size) {
+            "Media catalog page token contains duplicate streams"
+        }
+        require(volumeRevisions.map { it.volumeName }.distinct().size == volumeRevisions.size) {
+            "Media catalog page token contains duplicate volumes"
+        }
+    }
+
+    fun positionFor(stream: MediaCatalogStreamKey): MediaCatalogPagePosition? =
+        streamPositions.firstOrNull { it.stream == stream }?.position
+}
+
 sealed interface MediaCatalogResult {
     data class Available(
         val items: List<MediaCatalogItem>,
-        val isTruncated: Boolean = false,
+        val nextPageToken: MediaCatalogPageToken? = null,
         val windowLimit: Int? = null,
-    ) : MediaCatalogResult
+    ) : MediaCatalogResult {
+        val isTruncated: Boolean
+            get() = nextPageToken != null
+    }
 
     data object PermissionRequired : MediaCatalogResult
 
@@ -41,6 +82,7 @@ interface ReadOnlyMediaCatalog {
     fun readVisibleMedia(
         permission: MediaPermissionSnapshot,
         limit: Int,
+        after: MediaCatalogPageToken? = null,
     ): MediaCatalogResult
 
     fun checkReadability(item: MediaCatalogItem): MediaUriReadability
