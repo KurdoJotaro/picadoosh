@@ -5,7 +5,7 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `ARCHIVE-SCALE-01 API35 SYNTHETIC AUTOMATION PASS — USER GUI ACCEPTANCE PENDING — NO PUSH`.
+- **Aşama:** `ARCHIVE-SCALE-01 USER-VERIFIED 7/7 — FINAL REVIEW PASS — READY_TO_PR`.
 - **Dal/commit:** PR [#9](https://github.com/KurdoJotaro/picadoosh/pull/9) `MERGED`; `origin/main=4826cf583511b1b5931c1a497121dc9c3b42d521`. Ayrı `task/ARCHIVE-SCALE-01` worktree'si bu commit'ten açıldı. M0-05 ve önceki görev worktree'leri değiştirilmedi veya silinmedi. Yerel görev commit'i Git geçmişinde; push/PR/merge yapılmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
@@ -18,10 +18,11 @@
 - Eksik sayfa tam envanter değildir. AI indeks kayıtlarını, etiketleri veya kullanıcı kararlarını silen yeni yol yoktur; 2.000 kayıtlık AI indeks kapasitesi ayrı `ARCHIVE-SCALE-02` adayıdır.
 - Yalnız `Picadoosh-Synthetic-API35` adlı disposable Pixel 8/API35 emülatörüne, hash-kilitli 230 baytlık proje JPEG fixture'ının `PICADOOSH_AS01_0001..0601.jpg` adlarıyla 601 kopyası yerleştirildi. MediaStore 601 ayrı ad/ID kaydı gördü; ilk/son dosya hash'i beklenen `0893A95C...D3F837` ile eşleşti. Gerçek veya internetten edinilmiş medya kullanılmadı.
 - Gerçek üretim `AndroidReadOnlyMediaCatalog` yoluyla `200 + 200 + 200 + 1` sayfalama, 601 benzersiz URI/ID/ad, 500 sonrası öğenin okunabilirliği ve thumbnail decode'u API35 instrumentation'da `PASS`. İzin kaldırılınca fail-closed `PermissionRequired`, izin geri verilince aynı 601 öğelik akışın yeniden çalışması `PASS`. Cold process launch terminal düzeyinde `PASS`.
+- Kullanıcı disposable Pixel 8/API35 emülatöründe Galeri açılışı, katalog yenileme, 200 ve 400 sınırlarından geçiş, 500 sınırını aşıp 601. fotoğrafa erişim, 500 sonrası fotoğrafı tam ekran açma, viewer'dan Galeri'ye dönüş ve fotoğraf filtresi+tarih sıralamasını `7/7 USER-VERIFIED PASS` olarak doğruladı.
 
 ## Açık riskler / engeller
 
-- Compose grid'in gerçekten 200/400/500 eşiklerinde yükleme tetiklemesi, 500 sonrası kartın viewer'da açılması, geri dönüş/scroll ve filtre-sıralama davranışı GUI yasağı nedeniyle `USER MANUAL CHECK / NOT RUN`. Instrumentation katalog/thumbnail kanıtı bu ekran kabulünün yerine geçirilmez. Kısmi seçili-medya izin modu ayrıca `NOT RUN`; tam izin kaybı/geri verme otomatik test edildi.
+- API35 sentetik GUI kabulü tamamlandı. Kısmi seçili-medya izin modunun 601 öğelik cihaz akışı ayrıca `NOT RUN`; tam izin kaybı/geri verme otomatik test edildi.
 - Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; bu görev yalnız Galeri kataloğunu ölçekler. `ARCHIVE-SCALE-02` gereklidir.
 - F-05 kişi/yüz işi kabul edilebilir lisans/provenance/mahremiyet kapılı model olmadığı için `BLOCKED`. Dahili önizleme resmî v0.1 değildir; kapsam değişikliği `USER_DECISION_REQUIRED`.
 - Gerçek uninstall/reinstall+SAF restore, process-death/power-loss, Xiaomi 14T/ARM64, 12k katalog, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı `NOT RUN`/`NOT VERIFIED` kalır.
@@ -29,15 +30,15 @@
 
 ## Sonraki somut görev
 
-Kullanıcı yalnız açık durumdaki `Picadoosh-Synthetic-API35` emülatöründe Picadoosh'u açar, `Erişilebilir medyayı tara` ile başlatır; grid sonunda 200, 400 ve 500 eşiklerini geçip 601'e ulaşır; 500 sonrasındaki bir öğeyi açıp geri döner ve filtre/sıralamayı dener. Sonuç kullanıcı kanıtı olarak kaydedilmeden `ARCHIVE-SCALE-01 CLOSED` yazılmaz. Sonrasında ayrı `ARCHIVE-SCALE-02` ile 2.000 kayıt AI indeks tavanı ele alınabilir; otomatik geçiş yoktur.
+Final güvenlik incelemesi ve kullanıcı kabulü tamamlandı; yalnız görev dalı private depoya gönderilip `main` hedefli PR incelemesine sunulur. Merge kullanıcı kararına bağlıdır. Merge sonrasında product-first DAG'daki sıradaki bağımsız geliştirme `DEV-03A-PROPOSALS-CATEGORIES`; 2.000 kayıt AI indeks tavanı ayrı açık `ARCHIVE-SCALE-02` işidir ve otomatik başlatılmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-archive-scale-api35-20261107` / API35 sentetik kabul testçisi
-- **Görev:** `ARCHIVE-SCALE-01-API35-ACCEPTANCE`
-- **Değişiklik durumu:** Üretim kodu değişmedi. Yalnız gerçek MediaStore'u kullanan hedefli androidTest ve WORKLOG/HANDOFF eklendi. Yeni dependency/modül/izin/model yok; medya mutasyonu yok.
-- **Testler:** Önceki JVM `178/178`, debug/release/lint kanıtı korunur. Bu tur `assembleDebug + assembleDebugAndroidTest PASS`; API35 gerçek MediaStore sayfalama/500-sonrası thumbnail `PASS`, izin-yok fail-closed `PASS`, izin geri verme sonrası tekrar `PASS`, cold process launch `PASS`. İlk birleşik permission testi, izni instrumentation sürecinin içinden kaldırdığı için süreç Android tarafından sonlandırıldı ve dürüstçe `FAIL`; izin geçişi dışarı alınarak iki bağımsız teste ayrıldı, final sonuçlar `PASS`. GUI davranışı ve Xiaomi 14T `NOT RUN`.
-- **GitHub:** Bu görevde push/PR/merge yok. `main` ve diğer worktree'ler değiştirilmedi.
+- **Worker:** `codex-root-archive-scale-final-review-20261107` / final kod-güvenlik incelemesi ve GitHub teslim worker'ı
+- **Görev:** `ARCHIVE-SCALE-01-FINAL-REVIEW`
+- **Değişiklik durumu:** `origin/main...HEAD` sayfalama, kimlik, revizyon, izin/iptal ve AI veri bütünlüğü açısından incelendi; `BLOCKER NONE`. Yalnız kabul/kapanış belgeleri güncellendi; üretim kodu, izin, bağımlılık, model veya medya değişmedi.
+- **Testler:** XML raporlarında JVM `178/178 PASS`, failure/error/skipped `0`; kayıtlı debug/release build ve lint `PASS`. API35 gerçek MediaStore `200+200+200+1`, 500 sonrası thumbnail, permission fail-closed/regrant ve cold launch otomasyonu `PASS`; kullanıcı GUI kabulü `7/7 USER-VERIFIED PASS`. Xiaomi 14T, 12.000 medya ve kısmi seçili-medya 601 akışı `NOT RUN`.
+- **GitHub:** Final doküman commit'i ve güvenlik taraması sonrası yalnız `task/ARCHIVE-SCALE-01` normal push edilir; `main` doğrudan değiştirilmez, PR merge edilmez.
 
 
 ### 31.10.2026 v2.2 research handoff
