@@ -5,8 +5,8 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `PRODUCT-FIRST ROADMAP AUDITED — DOCUMENTATION PR PREPARATION`.
-- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) ve PR [#8](https://github.com/KurdoJotaro/picadoosh/pull/8) `MERGED`; `origin/main=a730c69c29514f335566427837e8f0a1febdba85`. Temiz `task/PRODUCT-FIRST-ROADMAP` worktree'si bu commit'ten açıldı. M0-05, DEV-02 ve AI-SEARCH-QUALITY-01 worktree'leri değiştirilmedi veya silinmedi.
+- **Aşama:** `PRODUCT-FIRST ROADMAP AUDITED — PR #9 OPEN — MERGE PENDING`.
+- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) ve PR [#8](https://github.com/KurdoJotaro/picadoosh/pull/8) `MERGED`; `origin/main=a730c69c29514f335566427837e8f0a1febdba85`. Temiz `task/PRODUCT-FIRST-ROADMAP` worktree'si bu commit'ten açıldı; plan commit'i `4ca17a7`. [PR #9](https://github.com/KurdoJotaro/picadoosh/pull/9) `main` hedefiyle açık, merge edilmedi. M0-05, DEV-02 ve AI-SEARCH-QUALITY-01 worktree'leri değiştirilmedi veya silinmedi.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
@@ -34,6 +34,7 @@
 - **Görev:** `PRODUCT-FIRST-ROADMAP`
 - **Değişiklik durumu:** Yalnız kanonik plan/protokol/WORKLOG/HANDOFF belgeleri. Kod, Gradle, manifest ve bağımlılıklar değişmedi.
 - **Testler:** Dokümantasyon `diff --check`, değişen dosya kapsamı, karar invariantları ve secret/özel yol/boyut taraması `PASS`; uygulama/Gradle/manifest farkı yok. Android/Gradle/cihaz/benchmark/medya testleri bu görevde `NOT RUN`.
+- **GitHub:** Private repo ve Actions `Disabled` API ile yeniden doğrulandı. Yalnız `task/PRODUCT-FIRST-ROADMAP` normal push edildi; PR #9 açık, merge kullanıcı kararını bekliyor.
 
 
 ### 31.10.2026 v2.2 research handoff
