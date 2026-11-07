@@ -123,3 +123,18 @@ DEV-00 / READ-FIRST yalnız belgeleri okuma, salt-okunur ortam incelemesi ve `do
 - AI modülüne medya mutasyonu için `Context`/`ContentResolver` verme; Android/JNI mutation rotaları için kontrollü statik tarama ve test kullan. Gradle modül çizgisi tek başına sandbox değildir.
 - Sistem yedeği/D2D ve ML Kit üçüncü taraf telemetri P0 veri-gizliliği kapısıdır; ML Kit adayları kanıtlanana kadar kullanılmaz.
 - Yedek–medya uzlaştırmada belirsiz içerik/duplicate eşleşmesi otomatik etiket transferi yapmaz; `UNKNOWN`/`REVIEW_NEEDED` durumu ve insan incelemesi kullanılır.
+
+## 10. Ürün-öncelikli görev kapısı
+
+Her önemli yeni geliştirme görevi başlamadan önce worker, mevcut WORKLOG/HANDOFF veya görev kaydında aşağıdaki sekiz soruya kısa ve denetlenebilir yanıt verir. Yeni belge sistemi ya da orkestrasyon katmanı oluşturulmaz.
+
+1. Bu görev neden şimdi gerekli?
+2. Hangi somut çalışan kullanıcı işlevini kazandırıyor?
+3. Mevcut mimariyle yapılabilir mi?
+4. Overengineering veya tekrarlanan araştırma içeriyor mu?
+5. Veri güvenliği ve onaylı ürün kararlarına etkisi nedir?
+6. Gerçekten hangi testler gereklidir?
+7. Hangi cihaz/ekran davranışıyla kabul edilecektir?
+8. Alternatif model veya yeni bağımlılık gerçekten zorunlu mudur?
+
+Yanıtlar kapsamı küçültmek için kullanılabilir; 39 onaylı kararı, P0 kapılarını veya zorunlu ilk sürüm işlevlerini sessizce değiştiremez. Bir kapsam değişikliği gerekiyorsa `USER_DECISION_REQUIRED` olarak durdurulur.

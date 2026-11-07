@@ -1362,3 +1362,44 @@ Resmî Android uyumluluk tablosuna göre Android Studio Rabbit 2, AGP 9.3.x ve G
 ### 30.4 Planlamayı kapatma ölçütü
 
 Ürün kararları, güvenlik sözleşmeleri, UI iş akışları, CI ve M0 kabul kapıları **Codex'e kontrollü devir için yeterince tanımlanmıştır**. Somut model/license finalisti, cihaz performansı, bağımsız yedek kurtarma ve MediaStore taşıma başarısı planlama esnasında kanıtlanmış değildir; icra/test kapılarına taşınmıştır. Kullanıcının ayrıca "kodlamaya geç" demesi beklenir.
+
+---
+
+## 31. Product-first yürütüm katmanı — 2026-11-07
+
+Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `main` (`a730c69c29514f335566427837e8f0a1febdba85`) üzerindeki uygulamayı ürün odaklı sıraya koyar. PR #7 ve #8 `main`e birleşmiştir. Amaç önce güvenli ve uçtan uca kullanılabilir Picadoosh, sonra alternatif model ve performans optimizasyonudur. Uygulanmamış cihaz davranışı doğrulanmış sayılmaz.
+
+### 31.1 Bağımsız mühendislik denetimi
+
+| Sınıf | Kanıta dayalı bulgu | Yürütüm kararı |
+|---|---|---|
+| KEEP | Dört üretim sorumluluk sınırı (`app`, contracts, storage, AI), ayrı Java runtime adaptörü ve test-only araç modülleri bağımlılık yönünü koruyor. | Yeni modül/framework ekleme; mevcut sınırlarla ilerle. |
+| KEEP | Exact volume + MediaStore ID + content URI kimliği, izin invalidasyonu ve manuel tarama; taşıma journal'ı, `UNKNOWN/no-retry`, bağımsız undo ve fail-closed şifreli snapshot sözleşmeleri P0'la uyumlu. | Güvenlik çekirdeklerini ürün UI'sına bağlarken semantiği koru. |
+| KEEP | AI indeksinin model/revision/tokenizer/preprocess/vektör uzayıyla sürümlenmesi ve bounded kataloğun kalıcı indeksi silmemesi doğru. | Kullanıcı etiketlerini yeniden üretilebilir embeddinglerden ayrı tut. |
+| SIMPLIFY | Büyük UI/controller ve storage sözleşmesi dosyaları bakım hotspot'udur; fakat kanıt olmadan toplu mimari refactor ürün değeri üretmez. | Yalnız yeni kullanıcı akışı gerçek bir ayrım gerektirdiğinde küçük use-case/screen sınırları çıkar. |
+| SIMPLIFY | Tarihsel araştırma ve durum kayıtları kapsamlıdır; yeni paralel belge sistemi eklemek güncel durumu görünmez kılar. | Bu tarihli katman, DAG, WORKLOG ve HANDOFF'u kullan; aynı kararı yeni belgelerde çoğaltma. |
+| DEFER | Alternatif embedding, relevance/eşik, kopya çeşitliliği, GPU/NPU ve runtime optimizasyonu mevcut temel ürün akışlarını tamamlamaz. | Mevcut yerel prototipi koru; optimizasyonu gerçek ürün akışları ve cihaz kabulünden sonraya bırak. |
+| BLOCKED | F-05 kişi/yüz kümeleme için lisans/provenance/mahremiyet kapılarından geçmiş embedding modeli yoktur. | Yüze bağımlı DEV-03 alt paketi kapalı kalır; kapsam değişikliği yalnız `USER_DECISION_REQUIRED`. |
+| BLOCKED | Bağımsız uninstall/reinstall + SAF restore, gerçek process-death/power-loss ve gerçek medya taşıma kapıları tamamlanmadı. | Üretim kurtarma veya gerçek arşiv mutasyonu iddiası yok; yalnız ilgili insan/P0 kapılarıyla ilerle. |
+| VERIFY | Katalog yalnız 500 öğelik bounded penceredir; AI indeks dosyası en çok 2.000 kayıt ve her replace'te tüm dosyayı atomik yeniden yazma yaklaşımı kullanır. | 12.000 öğe hedefinden önce sayfalama/checkpoint ve ölçeklenebilir indeks kalıcılığı kanıtlanmalı. |
+| VERIFY | Activity-yerel Compose state bugünkü akışta çalışır; process recreation, uzun tarama/checkpoint ve büyük arşiv state restorasyonu kanıtlanmadı. | Framework seçmeden önce hedefli process-restart ve paging kabulüyle ölç. |
+| VERIFY | Pixel 8/API35 sentetik ve kullanıcı smoke kanıtı vardır; Xiaomi 14T, ARM64, 12k arşiv, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı yoktur. | QA aşamasında dürüst `NOT RUN` kapılarıyla gerçek cihaz kabulü yap. |
+
+### 31.2 Ürün-öncelikli görev sırası ve tek kabul çıktıları
+
+| Sıra | Görev | Gerçek bağımlılık | Dar kapsam | Tek kabul çıktısı |
+|---:|---|---|---|---|
+| A | `ARCHIVE-SCALE-01` | M0-01, DEV-02 ve PR #8 birleşmiş `main` | Salt-okunur MediaStore sayfalama/tamamlama sözleşmesi; stable volume+ID; kısmi izin/iptal/restart checkpoint; bounded bellek; indeksin eksik pencerede silinmemesi. | API35 sentetik 500+ katalogda tekrar/kayıp olmadan tamamlanabilir tarama, restart devamı ve non-destructive indeks uzlaştırması otomatik kanıtlanır. |
+| B1 | `DEV-03A-PROPOSALS-CATEGORIES` | `ARCHIVE-SCALE-01`, M0-04, DEV-02 | Benzer fotoğraf önerileri; hazır/kullanıcı kategorileri; pozitif/negatif örnek; öneri grid/önizleme/seçim/geri bildirim; insan etiketini modelden ayırma. Yüz yok. | Sentetik fixture üzerinde öneri inceleme ve kategori düzeltmesi restart/model-space değişiminde korunur; hiçbir medya mutasyonu oluşmaz. |
+| B2 | `DEV-03B-PEOPLE-F05` | M0-05'in kabul edilebilir lisans/provenance/mahremiyet kapısı, DEV-03A | Yüz tespiti/embedding/küme, kişi düzeltme ve mahremiyet UX'i. | Lisanslı modelle sentetik yanlış-birleştirme/bölme ve insan düzeltmesi cihazda doğrulanır. Durum: `BLOCKED`. |
+| C1 | `DEV-04A-MOVE-UNDO-UX` | M0-02, DEV-02; gerçek medya için ayrıca P0+insan kapısı | Açık uygulama ve OS onaylı taşıma/undo ekranı, journal/UNKNOWN görünürlüğü. | Önce yalnız sentetik öğede onay-ret-UNKNOWN-undo uçtan uca UI kabulü; gerçek medya kapalı. |
+| C2 | `DEV-04B-BACKUP-RECOVERY-UX` | M0-03, PL-CRYPTO-01, DEV-02 | Şifreli metadata yedek seçimi, fark önizleme, bağımsız parola kurtarma ve fail-closed restore. | Uninstall/reinstall sonrası kullanıcı seçili SAF yedeği + parola ile sentetik metadata geri gelir; yanlış parola/bozuk yedek veri değiştirmez. |
+| C3 | `DEV-04C-CONTROLS-DIAGNOSTICS-WIDGETS` | DEV-02; ilgili C1/C2 rotaları | Ayarlar, izin/tarama kontrolü, redakte tanı ve onaylı üç güvenli widget. | Release build'de üç widget ve ayar rotaları çalışır; widget/diagnostics medya mutasyonu veya hassas veri sızıntısı oluşturmaz. |
+| D | `QA-01-XIAOMI-ACCEPTANCE` | A, B1, C1-C3; B2 ya tamamlanmış ya da açık kullanıcı kapsam kararı | Xiaomi 14T/API35; 12k salt-okunur katalog, izin değişimi, uzun kullanım, RAM/ısı/pil, process death/checkpoint, bağımsız restore; mutasyon sentetikten sonra ayrı onaylı kontrollü öğe. | Tarihli cihaz matrisi tüm P0 sonuçlarını `PASS/FAIL/NOT RUN` kanıtıyla verir; başarısız kapı release'i durdurur. |
+| E | `AI-OPT-01` | Ürün akışları ve QA ölçümleri; AI-LANG-01 insan kararı açık | Alternatif embedding, Türkçe Recall@K/nDCG, çeşitlilik/kopya ve runtime maliyeti. | Aynı sabit gold set ve cihaz bütçesinde mevcut modele karşı ölçümlü karar; kullanıcı etiketleri korunur. |
+
+### 31.3 İlk sürüm kapsamı ve en yakın görev
+
+- F-05 onaylı ilk sürüm kapsamıdır. `DEV-03B` engelliyken çalışan dahili önizleme hazırlanabilir fakat resmî `v0.1` kabulü ilan edilemez. F-05'i ertelemek/çıkarmak gerekirse durum `USER_DECISION_REQUIRED` olur.
+- 39 karar, P0 medya güvenliği/gizliliği, `AI-LANG-01` açık teknik rota, ST-01=C ve dağıtım kapıları aynen korunur.
+- **Sıradaki tek geliştirme görevi:** `ARCHIVE-SCALE-01`. Yeni model veya bağımlılık gerektirmez; uygulama koduna başlamak için ayrı kullanıcı talimatı gerekir. Bu görevin kabulü gerçek Xiaomi 12k testi değil, önce API35 sentetik 500+ sayfalama/restart/non-destructive indeks kanıtıdır. Xiaomi 12k doğrulaması `QA-01`de kalır.

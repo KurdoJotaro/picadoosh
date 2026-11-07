@@ -21,6 +21,10 @@
 3. Başka worker'ın sahip olduğu dosyalara dokunma; çakışmayı bildir.
 4. Görev sınırını ve izin gerektiren adımları açıkça kaydet.
 
+## Ürün-öncelikli görev ön denetimi
+
+Önemli bir geliştirme görevi `IN_PROGRESS` olmadan önce mevcut görev kaydına şu kısa özet eklenir: neden şimdi; kullanıcıya kazandırdığı çalışan işlev; mevcut mimariyle uygulanabilirlik; overengineering/araştırma tekrarı; güvenlik ve karar etkisi; gerekli testler; cihaz/ekran kabulü; yeni model/bağımlılığın zorunluluğu. Her başlık için bir cümle yeterlidir. Sonuç kapsam daraltma, `DEFER`, `BLOCKED` veya uygulama olabilir; onaylı kapsam değişikliği gerekiyorsa `USER_DECISION_REQUIRED` kullanılır. Ayrı plan belgesi ya da otomatik orchestrator kurulmaz.
+
 ## Uygulama ve kapanış
 
 - Her **atomik/mantıksal değişiklik seti** ayrı worklog kaydıyla takip edilir. Her tuş vuruşu için kayıt gerekmez.

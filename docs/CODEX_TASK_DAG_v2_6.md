@@ -24,9 +24,26 @@
 
 - **DEV-02:** PR #7 ile `main`e merge edilmiştir. Galeri-first navigasyon, Akıllı arama rotası ve dürüst Kategoriler/Kişiler placeholder'ları kullanıcı tarafından API35'te doğrulandı; Ayarlar geri dönüşü, process recreation ve yürütülmemiş instrumentation kapıları kendi kayıtlarında açık kalır.
 - **M0-04:** Yerel arama uygulama/prototipi `CLOSED (USER-VERIFIED PASS)`: kullanıcı sonuç görünürlüğü, fotoğrafı açma ve Galeri'ye dönüşü doğruladı. Bu, gerçek fotoğraf arşivi relevance kabulü değildir. Xiaomi 14T/ARM64 performansı, bu sonuç-rendering değişikliğinin API 35 instrumentation yürütmesi, dinamik ağ/uzun süreli ısı-pil ve dağıtım/lisans kapıları açık kalır. 39 onaylı karar ve açık `AI-LANG-01` değişmedi.
-- **AI-SEARCH-QUALITY-01:** Cosine sırası/skoru UI'ya taşındı ve bounded katalog filtresi kalıcı indeksi silmeyecek biçimde fail-safe yapıldı. Kullanıcı bazı sorgularda doğru, `kedi/köpek` sorgularında yanlış ve genişletilmiş listede alakasız/kopya sonuçlar gördü; kalite optimizasyonu sonraki sürüme ertelendi. Exact API35 beş-sorgu probe'u `NOT RUN`; gerçek arşiv kalite PASS değildir.
+- **AI-SEARCH-QUALITY-01:** PR #8 ile `main`e merge edilmiştir. Cosine sırası/skoru UI'ya taşındı ve bounded katalog filtresi kalıcı indeksi silmeyecek biçimde fail-safe yapıldı. Kullanıcı bazı sorgularda doğru, `kedi/köpek` sorgularında yanlış ve genişletilmiş listede alakasız/kopya sonuçlar gördü; kalite optimizasyonu sonraki sürüme ertelendi. Exact API35 beş-sorgu probe'u `NOT RUN`; gerçek arşiv kalite PASS değildir.
 - Bu DAG/model kaydındaki M0-04, yerel AI arama görevidir. `PROJECT_PLAN.md` §22.3'te eski numaralandırmayla M0-04 diye etiketlenen yedek/kurtarma P0 gereksinimi bu kapanışın kapsamı dışındadır ve yürürlükte kalır.
-- **Ürün önceliği:** v0.1 temel kapsamında, uygun bağımlılık/lisans/P0 kapıları doğrulandıktan sonra `DEV-03`, ardından `DEV-04` hedeflenir. `M0-05` açık/engelli kalır; bu öncelik yüz modeli lisans, mahremiyet ve güvenlik kapılarını gevşetmez veya DEV-03'ün M0-05'e bağlı kişi özelliklerini sahte tamamlanmış saymaz.
+- **Ürün önceliği:** Aşağıdaki 2026-11-07 product-first katmanı eski genel sıraya göre yürütüm önceliğidir. Önce büyük arşiv temeli, sonra yüz modelinden bağımsız DEV-03, ardından DEV-04 ve gerçek cihaz kabulü gelir. `M0-05` açık/engelli kalır; F-05 kapsam değişikliği insan kararı olmadan yapılamaz.
+
+## Product-first yürütüm katmanı — 2026-11-07
+
+Her satır tek kabul çıktısı üretir; bağımsız parçalar gereksiz yere M0-05'e bağlanmaz.
+
+| Sıra | ID | Bağımlılık | Tek kabul çıktısı | Durum |
+|---:|---|---|---|---|
+| A | `ARCHIVE-SCALE-01` | M0-01, DEV-02, PR #8 | API35 sentetik 500+ katalogda tamamlanabilir sayfalama, restart devamı ve eksik pencere nedeniyle indeks silmeme kanıtı | `NEXT / READY FOR USER AUTHORIZATION` |
+| B1 | `DEV-03A-PROPOSALS-CATEGORIES` | A, M0-04, DEV-02 | Sentetik öneri/kategori inceleme ve insan düzeltmesinin restart/model-space değişiminde korunması; medya mutasyonu sıfır | `PLANNED` |
+| B2 | `DEV-03B-PEOPLE-F05` | M0-05 kabul edilebilir model/provenance/mahremiyet, B1 | Sentetik kişi kümesinde yanlış birleştirme/bölme ve kullanıcı düzeltmesi cihaz kanıtı | `BLOCKED` |
+| C1 | `DEV-04A-MOVE-UNDO-UX` | M0-02, DEV-02 | Yalnız sentetik öğede uygulama+OS onayı, ret, UNKNOWN ve undo uçtan uca UI kabulü | `PLANNED` |
+| C2 | `DEV-04B-BACKUP-RECOVERY-UX` | M0-03, PL-CRYPTO-01, DEV-02 | Uninstall/reinstall sonrası SAF yedeği+parolayla sentetik metadata restore; yanlış parola/bozuk dosya fail-closed | `PLANNED` |
+| C3 | `DEV-04C-CONTROLS-DIAGNOSTICS-WIDGETS` | DEV-02; ilgili C1/C2 rotaları | Release'te ayarlar/tarama/tanı ve üç güvenli widget; medya mutasyonu ve hassas veri sızıntısı sıfır | `PLANNED` |
+| D | `QA-01-XIAOMI-ACCEPTANCE` | A, B1, C1-C3; B2 veya kullanıcı kapsam kararı | Xiaomi 14T 12k salt-okunur katalog, izin/restart/checkpoint/restore/RAM/ısı/pil sonuç matrisi | `PLANNED` |
+| E | `AI-OPT-01` | Ürün akışları + QA ölçümü | Sabit gold set/cihaz bütçesinde alternatif model ve relevance ölçümü; kullanıcı etiketleri korunur | `DEFERRED` |
+
+`DEV-03B` engelliyken dahili önizleme üretilebilir fakat F-05 tamamlanmadan veya kullanıcı açık kapsam değişikliği vermeden resmî `v0.1` ilan edilemez (`USER_DECISION_REQUIRED`). 39 karar, P0 ve açık `AI-LANG-01` değişmez.
 
 ## Bağımlılık ve ekrana özel güvenlik
 - `:app` yalnız UI + onay göstergeleri; `:feature:ai` yalnız embedding/öneri; `:core:storage` move journal/izin/backup; `:core:contracts` dar portlar.
