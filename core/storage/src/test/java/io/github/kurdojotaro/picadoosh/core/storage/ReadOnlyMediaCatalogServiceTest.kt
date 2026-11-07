@@ -1,7 +1,11 @@
 package io.github.kurdojotaro.picadoosh.core.storage
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPagePosition
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogStreamKey
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogVolumeRevision
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaUriReadability
@@ -79,6 +83,136 @@ class ReadOnlyMediaCatalogServiceTest {
         )
 
         assertEquals(listOf(MediaKind.IMAGE, MediaKind.VIDEO), source.queriedKinds)
+    }
+
+    @Test
+    fun `more than five hundred synthetic rows page without gaps or duplicates`() {
+        val allItems = (1L..1_205L).map { id ->
+            val kind = if (id % 2L == 0L) MediaKind.IMAGE else MediaKind.VIDEO
+            val volume = if (id % 3L == 0L) "secondary" else "external_primary"
+            item(id, kind, modified = 10_000 - id).copy(
+                volumeName = volume,
+                contentUri = "content://$volume/${kind.name.lowercase()}/$id",
+            )
+        }
+        val service = ReadOnlyMediaCatalogService(
+            FakeSource(
+                items = allItems.groupBy(MediaCatalogItem::kind),
+                revisions = listOf(revision(), revision("secondary")),
+            ),
+        )
+        val loaded = mutableListOf<MediaCatalogItem>()
+        var token: MediaCatalogPageToken? = null
+
+        do {
+            val page = service.readVisibleMedia(
+                permission = MediaPermissionSnapshot(selectedVisualAccess = true),
+                limit = 200,
+                after = token,
+            ) as MediaCatalogResult.Available
+            loaded += page.items
+            token = page.nextPageToken
+        } while (token != null)
+
+        assertEquals(1_205, loaded.size)
+        assertEquals(1_205, loaded.map { it.contentUri }.distinct().size)
+        assertEquals(allItems, loaded)
+    }
+
+    @Test
+    fun `equal timestamps use descending id across page boundary`() {
+        val service = ReadOnlyMediaCatalogService(
+            FakeSource(
+                items = mapOf(
+                    MediaKind.IMAGE to (1L..7L).map { id ->
+                        item(id, MediaKind.IMAGE, modified = 100)
+                    },
+                ),
+            ),
+        )
+        val first = service.readVisibleMedia(
+            MediaPermissionSnapshot(fullImageAccess = true),
+            limit = 3,
+        ) as MediaCatalogResult.Available
+        val second = service.readVisibleMedia(
+            MediaPermissionSnapshot(fullImageAccess = true),
+            limit = 3,
+            after = first.nextPageToken,
+        ) as MediaCatalogResult.Available
+
+        assertEquals(listOf(7L, 6L, 5L), first.items.map(MediaCatalogItem::mediaStoreId))
+        assertEquals(listOf(4L, 3L, 2L), second.items.map(MediaCatalogItem::mediaStoreId))
+    }
+
+    @Test
+    fun `image video and concrete volumes merge in deterministic order`() {
+        val secondaryImage = item(9, MediaKind.IMAGE, modified = 100).copy(
+            volumeName = "secondary",
+            contentUri = "content://secondary/image/9",
+        )
+        val source = FakeSource(
+            items = mapOf(
+                MediaKind.IMAGE to listOf(
+                    item(9, MediaKind.IMAGE, modified = 100),
+                    secondaryImage,
+                ),
+                MediaKind.VIDEO to listOf(item(9, MediaKind.VIDEO, modified = 100)),
+            ),
+            revisions = listOf(revision(), revision("secondary")),
+        )
+
+        val result = ReadOnlyMediaCatalogService(source).readVisibleMedia(
+            MediaPermissionSnapshot(selectedVisualAccess = true),
+            limit = 10,
+        ) as MediaCatalogResult.Available
+
+        assertEquals(
+            listOf(
+                "external_primary|IMAGE",
+                "external_primary|VIDEO",
+                "secondary|IMAGE",
+            ),
+            result.items.map { "${it.volumeName}|${it.kind}" },
+        )
+    }
+
+    @Test
+    fun `catalog revision change during page fails closed`() {
+        val result = ReadOnlyMediaCatalogService(
+            FakeSource(
+                items = mapOf(MediaKind.IMAGE to listOf(item(1, MediaKind.IMAGE, 10))),
+                revisionChangesAfterQuery = true,
+            ),
+        ).readVisibleMedia(
+            MediaPermissionSnapshot(fullImageAccess = true),
+            limit = 10,
+        )
+
+        assertEquals(MediaCatalogResult.RefreshRequired, result)
+    }
+
+    @Test
+    fun `page token survives a new service instance without repeating rows`() {
+        val source = FakeSource(
+            items = mapOf(
+                MediaKind.IMAGE to (1L..5L).map { id ->
+                    item(id, MediaKind.IMAGE, modified = id)
+                },
+            ),
+        )
+        val permission = MediaPermissionSnapshot(fullImageAccess = true)
+        val first = ReadOnlyMediaCatalogService(source).readVisibleMedia(
+            permission,
+            limit = 2,
+        ) as MediaCatalogResult.Available
+        val second = ReadOnlyMediaCatalogService(source).readVisibleMedia(
+            permission,
+            limit = 2,
+            after = first.nextPageToken,
+        ) as MediaCatalogResult.Available
+
+        assertEquals(listOf(5L, 4L), first.items.map(MediaCatalogItem::mediaStoreId))
+        assertEquals(listOf(3L, 2L), second.items.map(MediaCatalogItem::mediaStoreId))
     }
 
     @Test
@@ -181,13 +315,41 @@ class ReadOnlyMediaCatalogServiceTest {
         private val queryFailure: RuntimeException? = null,
         private val readable: Boolean = true,
         private val readFailure: Exception? = null,
+        private val revisions: List<MediaCatalogVolumeRevision> = listOf(revision()),
+        private val revisionChangesAfterQuery: Boolean = false,
     ) : MediaStoreQuerySource {
         val queriedKinds = mutableListOf<MediaKind>()
+        private var queryCount = 0
 
-        override fun query(kind: MediaKind, limit: Int): List<MediaCatalogItem> {
-            queriedKinds += kind
+        override fun volumeRevisions(): List<MediaCatalogVolumeRevision> =
+            if (revisionChangesAfterQuery && queryCount > 0) {
+                revisions.map { it.copy(generation = it.generation + 1) }
+            } else {
+                revisions
+            }
+
+        override fun query(
+            stream: MediaCatalogStreamKey,
+            after: MediaCatalogPagePosition?,
+            limit: Int,
+        ): List<MediaCatalogItem> {
+            queriedKinds += stream.kind
+            queryCount++
             queryFailure?.let { throw it }
-            return items[kind].orEmpty()
+            return items[stream.kind].orEmpty()
+                .asSequence()
+                .filter { it.volumeName == stream.volumeName }
+                .filter { candidate ->
+                    after == null || candidate.modifiedEpochSeconds < after.modifiedEpochSeconds ||
+                        (candidate.modifiedEpochSeconds == after.modifiedEpochSeconds &&
+                            candidate.mediaStoreId < after.mediaStoreId)
+                }
+                .sortedWith(
+                    compareByDescending<MediaCatalogItem> { it.modifiedEpochSeconds }
+                        .thenByDescending { it.mediaStoreId },
+                )
+                .take(limit)
+                .toList()
         }
 
         override fun canOpen(contentUri: String): Boolean {
@@ -197,6 +359,12 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     companion object {
+        private fun revision(volume: String = "external_primary") = MediaCatalogVolumeRevision(
+            volumeName = volume,
+            version = "synthetic-v1",
+            generation = 1,
+        )
+
         private fun item(id: Long, kind: MediaKind, modified: Long) = MediaCatalogItem(
             mediaStoreId = id,
             volumeName = "external_primary",

@@ -5,36 +5,37 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `PRODUCT-FIRST ROADMAP AUDITED — PR #9 OPEN — MERGE PENDING`.
-- **Dal/commit:** PR [#7](https://github.com/KurdoJotaro/picadoosh/pull/7) ve PR [#8](https://github.com/KurdoJotaro/picadoosh/pull/8) `MERGED`; `origin/main=a730c69c29514f335566427837e8f0a1febdba85`. Temiz `task/PRODUCT-FIRST-ROADMAP` worktree'si bu commit'ten açıldı; plan commit'i `4ca17a7`. [PR #9](https://github.com/KurdoJotaro/picadoosh/pull/9) `main` hedefiyle açık, merge edilmedi. M0-05, DEV-02 ve AI-SEARCH-QUALITY-01 worktree'leri değiştirilmedi veya silinmedi.
+- **Aşama:** `ARCHIVE-SCALE-01 LOCAL IMPLEMENTED — AUTOMATED PASS — API35 USER SMOKE PENDING — NO PUSH`.
+- **Dal/commit:** PR [#9](https://github.com/KurdoJotaro/picadoosh/pull/9) `MERGED`; `origin/main=4826cf583511b1b5931c1a497121dc9c3b42d521`. Ayrı `task/ARCHIVE-SCALE-01` worktree'si bu commit'ten açıldı. M0-05 ve önceki görev worktree'leri değiştirilmedi veya silinmedi. Yerel görev commit'i Git geçmişinde; push/PR/merge yapılmadı.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
 ## Tamamlanan iş
 
-- Kanonik plan ve gerçek kod/modül yapısı KEEP/SIMPLIFY/DEFER/BLOCKED/VERIFY sınıflarıyla denetlendi. Uygulama kodu, bağımlılık, model ve medya değiştirilmedi.
-- Dört üretim sorumluluk sınırı, exact MediaStore kimliği/izin invalidasyonu, model-space sürümleme, fail-closed move journal/undo ve şifreli snapshot çekirdekleri `KEEP`.
-- Yeni framework/modül, toplu refactor, tekrar model araştırması ve paralel belge sistemi reddedildi. Büyük dosyalar ancak gerçek ürün akışı bir seam gerektirdiğinde küçük adımlarla ayrılacak.
-- `PROJECT_PLAN` ve DAG'a tarihli product-first katmanı eklendi; AGENTS/Worker Protocol'e sekiz soruluk hafif görev kapısı işlendi.
+- Sabit `500` penceresi yerine her somut MediaStore volume + medya türü için `DATE_MODIFIED DESC, _ID DESC` keyset sayfalama eklendi. Sayfa tokenı stream konumlarını ve volume version/generation revizyonunu taşır; katalog sorgu sırasında değişirse sonuç fail-closed `RefreshRequired` olur.
+- Galeri 200 öğelik metadata sayfalarını yalnız grid sonuna gelindikçe yükler. Exact `volume + kind + ID + URI` kimliği korunur; sayfa tekrarları birleştirmede elenir. Sonraki sayfa hatası mevcut görüntüyü silmez ve açık yeniden deneme sunar.
+- Thumbnail altyapısı yeniden yazılmadı: iki worker, 32 MiB LRU, iptal/generation gate ve 2048 px sınırı korunur; tüm medya aynı anda decode edilmez. Process/foreground dönüşünde eski token kullanılmaz, kullanıcıdan açık yeniden tarama istenir.
+- Eksik sayfa tam envanter değildir. AI indeks kayıtlarını, etiketleri veya kullanıcı kararlarını silen yeni yol yoktur; 2.000 kayıtlık AI indeks kapasitesi ayrı `ARCHIVE-SCALE-02` adayıdır.
 
 ## Açık riskler / engeller
 
-- 500 öğelik katalog gerçek paging değildir. Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; 12k hedefi kanıtlanmamıştır.
+- Pixel 8/API35 emülatörü ADB'de bağlı değildi. Gerçek Android MediaProvider üzerinde 500+ sentetik koleksiyon, 500 sonrası item açma, kısmi izin değişimi ve kullanıcı GUI akışı `NOT RUN`; JVM'deki 1.205 sentetik kayıt testi bunun yerine cihaz kabulü sayılmaz.
+- Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; bu görev yalnız Galeri kataloğunu ölçekler. `ARCHIVE-SCALE-02` gereklidir.
 - F-05 kişi/yüz işi kabul edilebilir lisans/provenance/mahremiyet kapılı model olmadığı için `BLOCKED`. Dahili önizleme resmî v0.1 değildir; kapsam değişikliği `USER_DECISION_REQUIRED`.
 - Gerçek uninstall/reinstall+SAF restore, process-death/power-loss, Xiaomi 14T/ARM64, 12k katalog, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı `NOT RUN`/`NOT VERIFIED` kalır.
 - Gerçek arşiv AI relevance ve API35 beş-sorgu probe'u kalite optimizasyon aşamasına ertelendi; sentetik metrikler gerçek arşiv PASS değildir.
 
 ## Sonraki somut görev
 
-`ARCHIVE-SCALE-01`: M0-01, DEV-02 ve PR #8 birleşmiş `main` tabanında; salt-okunur MediaStore sayfalama/tamamlama, kısmi izin/iptal/restart checkpoint, bounded bellek ve non-destructive indeks uzlaştırması. Tek kabul çıktısı: API35 sentetik 500+ katalogda tekrar/kayıp olmadan tamamlanabilir tarama, restart devamı ve eksik pencere nedeniyle indeks silmeme kanıtı. Uygulama için ayrıca kullanıcı talimatı gerekir.
+Kullanıcı yalnız disposable Pixel 8/API35 sentetik ortamında yeni debug APK'yı çalıştırır: medya erişimini verir, taramayı başlatır, grid sonunda yüklenen sayıyı 500'ün üstüne çıkarır, 500 sonrası bir öğeyi açıp geri döner ve filtre/sıralamayı dener. Bu kullanıcı kanıtı alınmadan `ARCHIVE-SCALE-01 CLOSED` yazılmaz. Sonrasında ayrı `ARCHIVE-SCALE-02` ile 2.000 kayıt AI indeks tavanı ele alınabilir; otomatik geçiş yoktur.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-product-roadmap-20261107` / ürün sıralaması ve mimari denetim
-- **Görev:** `PRODUCT-FIRST-ROADMAP`
-- **Değişiklik durumu:** Yalnız kanonik plan/protokol/WORKLOG/HANDOFF belgeleri. Kod, Gradle, manifest ve bağımlılıklar değişmedi.
-- **Testler:** Dokümantasyon `diff --check`, değişen dosya kapsamı, karar invariantları ve secret/özel yol/boyut taraması `PASS`; uygulama/Gradle/manifest farkı yok. Android/Gradle/cihaz/benchmark/medya testleri bu görevde `NOT RUN`.
-- **GitHub:** Private repo ve Actions `Disabled` API ile yeniden doğrulandı. Yalnız `task/PRODUCT-FIRST-ROADMAP` normal push edildi; PR #9 açık, merge kullanıcı kararını bekliyor.
+- **Worker:** `codex-root-archive-scale-20261107` / salt-okunur katalog sayfalama geliştiricisi
+- **Görev:** `ARCHIVE-SCALE-01`
+- **Değişiklik durumu:** Katalog sözleşmesi/Android sorgusu, sayfa birleştirme ve Galeri grid-sonu yükleme; testler ve WORKLOG/HANDOFF. Yeni dependency/modül/izin/model yok; medya mutasyonu yok.
+- **Testler:** JVM app `44/44`, contracts `81/81`, storage `32/32`, feature AI `21/21`; toplam `178/178 PASS`. Debug ve unsigned release APK, app androidTest APK derleme, debug/release lint `PASS`; lint `0 error`, debug/release `12/11` uyarı-kaydı ve iki lifecycle denetimi registry uyumsuzluğu nedeniyle `SKIPPED/NOT RUN`. ADB cihazı yok; API35 yürütmesi `NOT RUN`.
+- **GitHub:** Bu görevde push/PR/merge yok. `main` ve diğer worktree'ler değiştirilmedi.
 
 
 ### 31.10.2026 v2.2 research handoff

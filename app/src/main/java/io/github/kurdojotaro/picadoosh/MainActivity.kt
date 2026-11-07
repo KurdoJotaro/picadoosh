@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
@@ -23,7 +24,7 @@ class MainActivity : ComponentActivity() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private val catalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
-    private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(contentResolver) }
+    private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
     private val thumbnailLoaderDelegate = lazy { MediaThumbnailLoader(contentResolver) }
     private val thumbnailLoader by thumbnailLoaderDelegate
     private val localAiControllerDelegate = lazy {
@@ -42,6 +43,8 @@ class MainActivity : ComponentActivity() {
     private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
     private var catalogResult by mutableStateOf<MediaCatalogResult?>(null)
     private var catalogLoading by mutableStateOf(false)
+    private var catalogLoadingMore by mutableStateOf(false)
+    private var catalogPageFailed by mutableStateOf(false)
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
 
@@ -63,15 +66,18 @@ class MainActivity : ComponentActivity() {
                     permissionChange = permissionChange,
                     catalogResult = catalogResult,
                     catalogLoading = catalogLoading,
+                    catalogLoadingMore = catalogLoadingMore,
+                    catalogPageFailed = catalogPageFailed,
                     selectedItem = GalleryPresentation.retainSelection(
                         selectedMedia,
                         permission,
                         catalogResult,
                     ),
                     thumbnailLoader = thumbnailLoader,
-                    catalogLimit = CATALOG_WINDOW_LIMIT,
+                    catalogLimit = CATALOG_PAGE_SIZE,
                     onRequestPermission = ::requestMediaPermission,
                     onRefreshCatalog = ::refreshCatalog,
+                    onLoadNextCatalogPage = ::loadNextCatalogPage,
                     onSelectItem = { selectedMedia = it },
                     onCloseViewer = { selectedMedia = null },
                     localAiState = localAiState,
@@ -119,6 +125,8 @@ class MainActivity : ComponentActivity() {
     private fun invalidateCatalogRequests() {
         catalogRequestGate.invalidate()
         catalogLoading = false
+        catalogLoadingMore = false
+        catalogPageFailed = false
         selectedMedia = null
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.invalidate()
         if (localAiControllerDelegate.isInitialized()) localAiController.invalidateCatalog()
@@ -139,18 +147,39 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshCatalog() {
+        requestCatalogPage(after = null, append = false)
+    }
+
+    private fun loadNextCatalogPage() {
+        if (catalogLoading || catalogLoadingMore) return
+        val current = catalogResult as? MediaCatalogResult.Available ?: return
+        val nextPageToken = current.nextPageToken ?: return
+        requestCatalogPage(after = nextPageToken, append = true)
+    }
+
+    private fun requestCatalogPage(
+        after: MediaCatalogPageToken?,
+        append: Boolean,
+    ) {
         val requestGeneration = catalogRequestGate.beginRequest()
         val permissionAtStart = permissionReader.readCurrent()
         permission = permissionAtStart
         if (!permissionAtStart.canReadVisualMedia) {
             catalogLoading = false
+            catalogLoadingMore = false
+            catalogPageFailed = false
             catalogResult = MediaCatalogResult.PermissionRequired
             return
         }
 
-        catalogLoading = true
+        catalogPageFailed = false
+        if (append) catalogLoadingMore = true else catalogLoading = true
         backgroundExecutor.execute {
-            val result = mediaCatalog.readVisibleMedia(permissionAtStart, CATALOG_WINDOW_LIMIT)
+            val result = mediaCatalog.readVisibleMedia(
+                permission = permissionAtStart,
+                limit = CATALOG_PAGE_SIZE,
+                after = after,
+            )
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 catalogRequestGate.publishIfCurrent(requestGeneration) {
@@ -159,10 +188,20 @@ class MainActivity : ComponentActivity() {
                         permissionChange = permissionAfterQuery.changeFrom(permissionAtStart)
                         permission = permissionAfterQuery
                         catalogResult = MediaCatalogResult.AccessRevokedOrMissing
+                    } else if (append && result == MediaCatalogResult.QueryFailed) {
+                        catalogPageFailed = true
+                    } else if (append && result is MediaCatalogResult.Available) {
+                        val current = catalogResult as? MediaCatalogResult.Available
+                        catalogResult = if (current == null) {
+                            MediaCatalogResult.RefreshRequired
+                        } else {
+                            CatalogPageAccumulator.append(current, result)
+                        }
                     } else {
                         catalogResult = result
                     }
                     catalogLoading = false
+                    catalogLoadingMore = false
                 }
             }
         }
@@ -172,6 +211,6 @@ class MainActivity : ComponentActivity() {
         (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty()
 
     private companion object {
-        const val CATALOG_WINDOW_LIMIT = 500
+        const val CATALOG_PAGE_SIZE = 200
     }
 }
