@@ -293,6 +293,7 @@ internal class LocalAiSearchController(
                 index = index,
             )
             session.startByUser(candidates)
+            var persistedIndexCount = safeIndexCount()
             publishIfCurrent(taskGeneration) {
                 copy(
                     taskStatus = if (candidates.isEmpty()) {
@@ -302,15 +303,33 @@ internal class LocalAiSearchController(
                     },
                     completed = 0,
                     total = candidates.size,
-                    indexedCount = safeIndexCount(),
+                    indexedCount = persistedIndexCount,
                     failure = null,
                 )
             }
             if (candidates.isEmpty()) return
             val activeRuntime = ensureRuntime(taskGeneration)
             while (session.progress().state == IndexSessionState.RUNNING) {
-                awaitUserControl(taskGeneration)
+                if (pauseRequested) {
+                    session.pauseByUser()
+                    val paused = session.progress()
+                    persistedIndexCount = paused.storedEntryCount ?: persistedIndexCount
+                    publishIfCurrent(taskGeneration) {
+                        copy(
+                            taskStatus = LocalAiTaskStatus.PAUSED,
+                            completed = paused.completed,
+                            indexedCount = persistedIndexCount,
+                        )
+                    }
+                    awaitUserControl(taskGeneration)
+                    if (!cancelRequested && generation.get() == taskGeneration && !closed) {
+                        session.resumeByUser()
+                    }
+                } else {
+                    awaitUserControl(taskGeneration)
+                }
                 if (cancelRequested || generation.get() != taskGeneration) {
+                    session.cancelByUser()
                     publishIfCurrent(taskGeneration) { copy(taskStatus = LocalAiTaskStatus.CANCELLED) }
                     return
                 }
@@ -321,12 +340,14 @@ internal class LocalAiSearchController(
                 requirePermissionUnchanged(permissionAtStart)
                 val vector = activeRuntime.embed(EmbeddingInput.ImageBytes(bytes))
                 if (cancelRequested || generation.get() != taskGeneration) {
+                    session.cancelByUser()
                     publishIfCurrent(taskGeneration) { copy(taskStatus = LocalAiTaskStatus.CANCELLED) }
                     return
                 }
                 requirePermissionUnchanged(permissionAtStart)
                 session.acceptEmbedding(candidate, vector)
                 val progress = session.progress()
+                persistedIndexCount = progress.storedEntryCount ?: persistedIndexCount
                 publishIfCurrent(taskGeneration) {
                     copy(
                         taskStatus = if (pauseRequested) {
@@ -336,7 +357,7 @@ internal class LocalAiSearchController(
                         },
                         completed = progress.completed,
                         total = progress.total,
-                        indexedCount = safeIndexCount(),
+                        indexedCount = persistedIndexCount,
                     )
                 }
             }
@@ -345,7 +366,7 @@ internal class LocalAiSearchController(
                     taskStatus = LocalAiTaskStatus.COMPLETED,
                     completed = candidates.size,
                     total = candidates.size,
-                    indexedCount = safeIndexCount(),
+                    indexedCount = persistedIndexCount,
                     failure = null,
                 )
             }

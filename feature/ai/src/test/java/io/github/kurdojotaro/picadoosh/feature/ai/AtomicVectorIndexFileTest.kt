@@ -54,6 +54,46 @@ class AtomicVectorIndexFileTest {
         }
     }
 
+    @Test
+    fun batchUpsertPreservesExistingEntriesAndReplacesOnlyMatchingIdentity() {
+        val file = temporaryFolder.newFolder("batch").resolve("vectors.bin")
+        val store = AtomicVectorIndexFile(file, "space", 8)
+        store.replace(entry(1, revision = 10))
+
+        val count = store.replaceBatch(
+            listOf(
+                entry(1, revision = 11),
+                entry(2, revision = 20),
+                entry(3, revision = 30),
+            ),
+        )
+
+        assertEquals(3, count)
+        assertEquals(
+            listOf(1L to 11L, 2L to 20L, 3L to 30L),
+            store.loadAll()
+                .sortedBy { it.identity.mediaStoreId }
+                .map { it.identity.mediaStoreId to it.identity.modifiedEpochSeconds },
+        )
+    }
+
+    @Test
+    fun failedStagingWriteLeavesThePreviousChecksumValidIndexUntouched() {
+        val file = temporaryFolder.newFolder("failed-write").resolve("vectors.bin")
+        val store = AtomicVectorIndexFile(file, "space", 8)
+        store.replace(entry(1, revision = 10))
+        val original = Files.readAllBytes(file.toPath())
+        val staging = File(file.parentFile, ".${file.name}.partial")
+        assertEquals(true, staging.mkdir())
+
+        assertThrows(Exception::class.java) {
+            store.replaceBatch(listOf(entry(2, revision = 20)))
+        }
+
+        assertEquals(true, original.contentEquals(Files.readAllBytes(file.toPath())))
+        assertEquals(listOf(1L), store.loadAll().map { it.identity.mediaStoreId })
+    }
+
     private fun entry(id: Long, revision: Long): VectorIndexEntry {
         val value = (1.0 / kotlin.math.sqrt(8.0)).toFloat()
         return VectorIndexEntry(

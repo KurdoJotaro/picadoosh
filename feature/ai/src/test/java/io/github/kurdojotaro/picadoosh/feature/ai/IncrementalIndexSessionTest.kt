@@ -66,6 +66,86 @@ class IncrementalIndexSessionTest {
         assertNull(session.progress().failedStableKey)
     }
 
+    @Test
+    fun checkpointsInBoundedBatchesAndFlushesBeforePauseAndCancel() {
+        val recordingStore = RecordingVectorIndexStore("space", 2)
+        val batched = IncrementalIndexSession(
+            vectorSpaceId = "space",
+            expectedDimension = 2,
+            index = LocalVectorIndex(recordingStore),
+            checkpointSize = 3,
+        )
+        val candidates = (1L..7L).map(::candidate)
+        batched.startByUser(candidates)
+
+        repeat(2) {
+            val item = batched.nextCandidate()!!
+            batched.acceptEmbedding(item, vector(1f, 0f))
+            assertEquals(0, batched.progress().completed)
+        }
+        batched.pauseByUser()
+        assertEquals(2, batched.progress().completed)
+        assertEquals(listOf(2), recordingStore.batchSizes)
+
+        batched.resumeByUser()
+        repeat(2) {
+            val item = batched.nextCandidate()!!
+            batched.acceptEmbedding(item, vector(1f, 0f))
+        }
+        batched.cancelByUser()
+
+        assertEquals(IndexSessionState.CANCELLED, batched.progress().state)
+        assertEquals(4, batched.progress().completed)
+        assertEquals(listOf(2, 2), recordingStore.batchSizes)
+        assertEquals(4, recordingStore.loadAll().size)
+    }
+
+    @Test
+    fun cancellationDropsOnlyTheUnacceptedInFlightEmbeddingAndKeepsCheckpointedWork() {
+        val recordingStore = RecordingVectorIndexStore("space", 2)
+        val batched = IncrementalIndexSession(
+            vectorSpaceId = "space",
+            expectedDimension = 2,
+            index = LocalVectorIndex(recordingStore),
+            checkpointSize = 3,
+        )
+        val first = candidate(1)
+        val second = candidate(2)
+        batched.startByUser(listOf(first, second))
+        batched.nextCandidate()
+        batched.acceptEmbedding(first, vector(1f, 0f))
+        assertEquals(second, batched.nextCandidate())
+
+        batched.cancelByUser()
+
+        assertEquals(IndexSessionState.CANCELLED, batched.progress().state)
+        assertEquals(1, batched.progress().completed)
+        assertEquals(listOf(1L), recordingStore.loadAll().map { it.identity.mediaStoreId })
+    }
+
+    @Test
+    fun tenThousandItemsUseBoundedCheckpointsInsteadOfTenThousandRewrites() {
+        val recordingStore = RecordingVectorIndexStore("space", 2)
+        val batched = IncrementalIndexSession(
+            vectorSpaceId = "space",
+            expectedDimension = 2,
+            index = LocalVectorIndex(recordingStore),
+        )
+        val candidates = (1L..10_000L).map(::candidate)
+        batched.startByUser(candidates)
+
+        while (batched.progress().state == IndexSessionState.RUNNING) {
+            val item = batched.nextCandidate() ?: break
+            batched.acceptEmbedding(item, vector(1f, 0f))
+        }
+
+        assertEquals(IndexSessionState.COMPLETED, batched.progress().state)
+        assertEquals(10_000, batched.progress().completed)
+        assertEquals(79, recordingStore.batchSizes.size)
+        assertEquals(List(78) { 128 } + 16, recordingStore.batchSizes)
+        assertEquals(10_000, recordingStore.loadAll().size)
+    }
+
     private fun candidate(
         id: Long,
         kind: IndexableMediaKind = IndexableMediaKind.IMAGE,
@@ -82,4 +162,24 @@ class IncrementalIndexSessionTest {
 
     private fun vector(x: Float, y: Float): EmbeddingVector =
         EmbeddingVector.checked(floatArrayOf(x, y), 2, VectorNormalization.L2)
+
+    private class RecordingVectorIndexStore(
+        override val vectorSpaceId: String,
+        override val dimension: Int,
+    ) : VectorIndexStore {
+        private val entries = linkedMapOf<String, VectorIndexEntry>()
+        val batchSizes = mutableListOf<Int>()
+
+        override fun loadAll(): List<VectorIndexEntry> = entries.values.toList()
+
+        override fun replaceBatch(entries: List<VectorIndexEntry>): Int {
+            batchSizes += entries.size
+            entries.forEach { entry -> this.entries[entry.identity.stableKey] = entry }
+            return this.entries.size
+        }
+
+        override fun remove(stableKey: String) {
+            entries.remove(stableKey)
+        }
+    }
 }
