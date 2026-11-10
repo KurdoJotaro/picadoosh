@@ -19,6 +19,7 @@ import io.github.kurdojotaro.picadoosh.feature.ai.MediaIndexIdentity
 import io.github.kurdojotaro.picadoosh.feature.ai.ModelArtifactVerification
 import io.github.kurdojotaro.picadoosh.feature.ai.ModelArtifactVerifier
 import io.github.kurdojotaro.picadoosh.feature.ai.OfflineEmbeddingRuntime
+import io.github.kurdojotaro.picadoosh.feature.ai.VectorIndexStore
 import io.github.kurdojotaro.picadoosh.feature.ai.runtime.LiteRtOfflineEmbeddingRuntime
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -37,6 +38,21 @@ internal class LocalAiSearchController(
     private val runtimeFactory: () -> OfflineEmbeddingRuntime = {
         LiteRtOfflineEmbeddingRuntime(EmbeddingGemma2ProductConfig.manifest)
     },
+    private val modelFile: File = File(
+        checkNotNull(context.getExternalFilesDir("models")) {
+            "App-private external model directory is unavailable"
+        },
+        EmbeddingGemma2ProductConfig.MODEL_FILE_NAME,
+    ),
+    private val indexStore: VectorIndexStore = AtomicVectorIndexFile(
+        file = File(context.noBackupFilesDir, "ai/embeddinggemma2-256.index"),
+        vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
+        dimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
+    ),
+    private val artifactVerifier: (File) -> ModelArtifactVerification = { file ->
+        ModelArtifactVerifier.verify(file, EmbeddingGemma2ProductConfig.artifactExpectation)
+    },
+    private val imageBytesReader: ((MediaCatalogItem) -> ByteArray)? = null,
 ) : AutoCloseable {
     private val generation = AtomicLong(0)
     private val generationPublisher = LocalAiGenerationPublisher(
@@ -45,17 +61,6 @@ internal class LocalAiSearchController(
         postToMain = postToMain,
     )
     private val controlLock = Object()
-    private val modelFile: File = File(
-        checkNotNull(context.getExternalFilesDir("models")) {
-            "App-private external model directory is unavailable"
-        },
-        EmbeddingGemma2ProductConfig.MODEL_FILE_NAME,
-    )
-    private val indexStore = AtomicVectorIndexFile(
-        file = File(context.noBackupFilesDir, "ai/embeddinggemma2-256.index"),
-        vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
-        dimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
-    )
     private val index = LocalVectorIndex(indexStore)
 
     @Volatile
@@ -76,13 +81,14 @@ internal class LocalAiSearchController(
         publish { copy(modelStatus = LocalAiModelStatus.VERIFYING, failure = null) }
         executor.execute {
             try {
-                when (ModelArtifactVerifier.verify(
-                    modelFile,
-                    EmbeddingGemma2ProductConfig.artifactExpectation,
-                )) {
+                when (artifactVerifier(modelFile)) {
                     is ModelArtifactVerification.Verified -> publishIfCurrent(taskGeneration) {
                         copy(
-                            modelStatus = LocalAiModelStatus.READY,
+                            modelStatus = if (runtime == null) {
+                                LocalAiModelStatus.VERIFIED
+                            } else {
+                                LocalAiModelStatus.READY
+                            },
                             indexedCount = safeIndexCount(),
                             failure = null,
                         )
@@ -115,6 +121,10 @@ internal class LocalAiSearchController(
                     taskStatus = LocalAiTaskStatus.FAILED,
                     completed = 0,
                     total = 0,
+                    succeededThisRun = 0,
+                    failedThisRun = 0,
+                    persistedThisRun = 0,
+                    existingIndexedCount = 0,
                     failure = LocalAiFailure.MEDIA_UNAVAILABLE,
                 )
             }
@@ -125,6 +135,12 @@ internal class LocalAiSearchController(
             publish {
                 copy(
                     taskStatus = LocalAiTaskStatus.FAILED,
+                    completed = 0,
+                    total = 0,
+                    succeededThisRun = 0,
+                    failedThisRun = 0,
+                    persistedThisRun = 0,
+                    existingIndexedCount = 0,
                     failure = LocalAiFailure.PERMISSION_CHANGED,
                 )
             }
@@ -138,6 +154,10 @@ internal class LocalAiSearchController(
                 taskStatus = LocalAiTaskStatus.INDEXING,
                 completed = 0,
                 total = images.size,
+                succeededThisRun = 0,
+                failedThisRun = 0,
+                persistedThisRun = 0,
+                existingIndexedCount = 0,
                 resultItems = null,
                 searchAttempted = false,
                 failure = null,
@@ -151,7 +171,7 @@ internal class LocalAiSearchController(
     fun pauseByUser() {
         if (state.taskStatus != LocalAiTaskStatus.INDEXING) return
         pauseRequested = true
-        publish { copy(taskStatus = LocalAiTaskStatus.PAUSED) }
+        publish { copy(taskStatus = LocalAiTaskStatus.PAUSING) }
     }
 
     fun resumeByUser() {
@@ -164,18 +184,16 @@ internal class LocalAiSearchController(
     }
 
     fun cancelByUser() {
-        if (!state.busy) return
+        if (!state.busy || state.taskStatus == LocalAiTaskStatus.CANCELLING) return
+        val cancellingSearch = state.taskStatus == LocalAiTaskStatus.SEARCHING
         cancelRequested = true
-        if (state.taskStatus == LocalAiTaskStatus.SEARCHING) {
-            generation.incrementAndGet()
-            publish {
-                copy(
-                    taskStatus = LocalAiTaskStatus.CANCELLED,
-                    resultItems = null,
-                    searchAttempted = true,
-                    failure = null,
-                )
-            }
+        publish {
+            copy(
+                taskStatus = LocalAiTaskStatus.CANCELLING,
+                resultItems = if (cancellingSearch) null else resultItems,
+                searchAttempted = cancellingSearch || searchAttempted,
+                failure = null,
+            )
         }
         synchronized(controlLock) {
             pauseRequested = false
@@ -191,6 +209,10 @@ internal class LocalAiSearchController(
                 taskStatus = LocalAiTaskStatus.IDLE,
                 completed = 0,
                 total = 0,
+                succeededThisRun = 0,
+                failedThisRun = 0,
+                persistedThisRun = 0,
+                existingIndexedCount = 0,
                 resultItems = null,
                 searchAttempted = false,
                 failure = null,
@@ -225,9 +247,10 @@ internal class LocalAiSearchController(
         executor.execute {
             try {
                 val activeRuntime = ensureRuntime(taskGeneration)
+                requireTaskActive(taskGeneration)
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
                 val vector = activeRuntime.embed(EmbeddingInput.Text(query.trim()))
-                if (cancelRequested || generation.get() != taskGeneration) return@execute
+                requireTaskActive(taskGeneration)
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
                 val currentImageKeys = currentCatalog.asSequence()
                     .filter { item -> item.kind == MediaKind.IMAGE }
@@ -241,13 +264,22 @@ internal class LocalAiSearchController(
                         readabilityProvider(item) == MediaUriReadability.READABLE
                     },
                 )
-                if (cancelRequested || generation.get() != taskGeneration) return@execute
+                requireTaskActive(taskGeneration)
                 requirePermissionUnchanged(permissionAtStart)
                 publishIfCurrent(taskGeneration) {
                     copy(
                         taskStatus = LocalAiTaskStatus.COMPLETED,
                         indexedCount = safeIndexCount(),
                         resultItems = resolved,
+                        failure = null,
+                    )
+                }
+            } catch (_: TaskCancelledException) {
+                publishIfCurrent(taskGeneration) {
+                    copy(
+                        taskStatus = LocalAiTaskStatus.CANCELLED,
+                        resultItems = null,
+                        searchAttempted = true,
                         failure = null,
                     )
                 }
@@ -269,6 +301,10 @@ internal class LocalAiSearchController(
                 taskStatus = if (busy) LocalAiTaskStatus.CANCELLED else LocalAiTaskStatus.IDLE,
                 completed = 0,
                 total = 0,
+                succeededThisRun = 0,
+                failedThisRun = 0,
+                persistedThisRun = 0,
+                existingIndexedCount = 0,
                 resultItems = null,
                 searchAttempted = false,
                 failure = null,
@@ -293,6 +329,8 @@ internal class LocalAiSearchController(
                 index = index,
             )
             session.startByUser(candidates)
+            var persistedIndexCount = safeIndexCount()
+            val existingIndexCount = persistedIndexCount
             publishIfCurrent(taskGeneration) {
                 copy(
                     taskStatus = if (candidates.isEmpty()) {
@@ -302,52 +340,108 @@ internal class LocalAiSearchController(
                     },
                     completed = 0,
                     total = candidates.size,
-                    indexedCount = safeIndexCount(),
+                    succeededThisRun = 0,
+                    failedThisRun = 0,
+                    persistedThisRun = 0,
+                    existingIndexedCount = existingIndexCount,
+                    indexedCount = persistedIndexCount,
                     failure = null,
                 )
             }
             if (candidates.isEmpty()) return
+            requireTaskActive(taskGeneration)
             val activeRuntime = ensureRuntime(taskGeneration)
+            requireTaskActive(taskGeneration)
             while (session.progress().state == IndexSessionState.RUNNING) {
-                awaitUserControl(taskGeneration)
-                if (cancelRequested || generation.get() != taskGeneration) {
-                    publishIfCurrent(taskGeneration) { copy(taskStatus = LocalAiTaskStatus.CANCELLED) }
+                if (pauseRequested) {
+                    session.pauseByUser()
+                    val paused = session.progress()
+                    persistedIndexCount = paused.storedEntryCount ?: persistedIndexCount
+                    publishIfCurrent(taskGeneration) {
+                        copy(
+                            taskStatus = LocalAiTaskStatus.PAUSED,
+                            completed = paused.processed,
+                            succeededThisRun = paused.succeeded,
+                            failedThisRun = paused.failed,
+                            persistedThisRun = paused.persisted,
+                            indexedCount = persistedIndexCount,
+                        )
+                    }
+                    awaitUserControl(taskGeneration)
+                    if (!cancelRequested && generation.get() == taskGeneration && !closed) {
+                        session.resumeByUser()
+                    }
+                } else {
+                    awaitUserControl(taskGeneration)
+                }
+                if (cancelRequested || generation.get() != taskGeneration || closed) {
+                    finishIndexCancellation(taskGeneration, session, persistedIndexCount)
                     return
                 }
                 requirePermissionUnchanged(permissionAtStart)
                 val candidate = session.nextCandidate() ?: break
-                val item = checkNotNull(candidatesByStableKey[candidate.identity.stableKey])
-                val bytes = readExactImage(item)
-                requirePermissionUnchanged(permissionAtStart)
-                val vector = activeRuntime.embed(EmbeddingInput.ImageBytes(bytes))
-                if (cancelRequested || generation.get() != taskGeneration) {
-                    publishIfCurrent(taskGeneration) { copy(taskStatus = LocalAiTaskStatus.CANCELLED) }
+                try {
+                    val item = checkNotNull(candidatesByStableKey[candidate.identity.stableKey])
+                    val bytes = readExactImage(item)
+                    requirePermissionUnchanged(permissionAtStart)
+                    requireTaskActive(taskGeneration)
+                    val vector = activeRuntime.embed(EmbeddingInput.ImageBytes(bytes))
+                    if (cancelRequested || generation.get() != taskGeneration || closed) {
+                        finishIndexCancellation(taskGeneration, session, persistedIndexCount)
+                        return
+                    }
+                    requirePermissionUnchanged(permissionAtStart)
+                    session.acceptEmbedding(candidate, vector)
+                } catch (_: TaskCancelledException) {
+                    finishIndexCancellation(taskGeneration, session, persistedIndexCount)
+                    return
+                } catch (failure: Throwable) {
+                    session.failCurrent(candidate)
+                    val failed = session.progress()
+                    persistedIndexCount = failed.storedEntryCount ?: persistedIndexCount
+                    publishIndexFailure(
+                        taskGeneration = taskGeneration,
+                        failure = classify(failure),
+                        progress = failed,
+                        persistedIndexCount = persistedIndexCount,
+                    )
                     return
                 }
-                requirePermissionUnchanged(permissionAtStart)
-                session.acceptEmbedding(candidate, vector)
                 val progress = session.progress()
+                persistedIndexCount = progress.storedEntryCount ?: persistedIndexCount
                 publishIfCurrent(taskGeneration) {
                     copy(
                         taskStatus = if (pauseRequested) {
-                            LocalAiTaskStatus.PAUSED
+                            LocalAiTaskStatus.PAUSING
                         } else {
                             LocalAiTaskStatus.INDEXING
                         },
-                        completed = progress.completed,
+                        completed = progress.processed,
                         total = progress.total,
-                        indexedCount = safeIndexCount(),
+                        succeededThisRun = progress.succeeded,
+                        failedThisRun = progress.failed,
+                        persistedThisRun = progress.persisted,
+                        indexedCount = persistedIndexCount,
                     )
                 }
             }
+            val completed = session.progress()
+            persistedIndexCount = completed.storedEntryCount ?: persistedIndexCount
             publishIfCurrent(taskGeneration) {
                 copy(
                     taskStatus = LocalAiTaskStatus.COMPLETED,
-                    completed = candidates.size,
-                    total = candidates.size,
-                    indexedCount = safeIndexCount(),
+                    completed = completed.processed,
+                    total = completed.total,
+                    succeededThisRun = completed.succeeded,
+                    failedThisRun = completed.failed,
+                    persistedThisRun = completed.persisted,
+                    indexedCount = persistedIndexCount,
                     failure = null,
                 )
+            }
+        } catch (_: TaskCancelledException) {
+            publishIfCurrent(taskGeneration) {
+                copy(taskStatus = LocalAiTaskStatus.CANCELLED, failure = null)
             }
         } catch (failure: Throwable) {
             publishFailure(taskGeneration, classify(failure))
@@ -356,15 +450,18 @@ internal class LocalAiSearchController(
 
     private fun ensureRuntime(taskGeneration: Long): OfflineEmbeddingRuntime {
         runtime?.let { return it }
+        requireTaskActive(taskGeneration)
         publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.VERIFYING) }
-        val verified = ModelArtifactVerifier.verify(
-            modelFile,
-            EmbeddingGemma2ProductConfig.artifactExpectation,
-        ) as? ModelArtifactVerification.Verified ?: throw ModelUnavailableException()
+        val verified = artifactVerifier(modelFile) as? ModelArtifactVerification.Verified
+            ?: throw ModelUnavailableException()
+        publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.VERIFIED) }
+        requireTaskActive(taskGeneration)
+        publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.INITIALIZING) }
         val created = runtimeFactory()
         created.initialize(verified, File(context.codeCacheDir, "embeddinggemma2-runtime"))
         runtime = created
         publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.READY) }
+        requireTaskActive(taskGeneration)
         return created
     }
 
@@ -374,7 +471,7 @@ internal class LocalAiSearchController(
         if (readabilityProvider(item) != MediaUriReadability.READABLE) throw MediaUnavailableException()
         val uri = Uri.parse(item.contentUri)
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw MediaUnavailableException()
-        val bytes = contentResolver.openInputStream(uri)?.use { input ->
+        val bytes = imageBytesReader?.invoke(item) ?: contentResolver.openInputStream(uri)?.use { input ->
             val output = ByteArrayOutputStream(item.sizeBytes.toInt())
             val buffer = ByteArray(64 * 1024)
             var total = 0
@@ -396,6 +493,12 @@ internal class LocalAiSearchController(
         if (permissionProvider() != expected) throw PermissionChangedException()
     }
 
+    private fun requireTaskActive(taskGeneration: Long) {
+        if (cancelRequested || generation.get() != taskGeneration || closed) {
+            throw TaskCancelledException()
+        }
+    }
+
     private fun awaitUserControl(taskGeneration: Long) {
         synchronized(controlLock) {
             while (pauseRequested && !cancelRequested && generation.get() == taskGeneration && !closed) {
@@ -405,6 +508,47 @@ internal class LocalAiSearchController(
     }
 
     private fun safeIndexCount(): Int = indexStore.loadAll().size
+
+    private fun finishIndexCancellation(
+        taskGeneration: Long,
+        session: IncrementalIndexSession,
+        previousIndexCount: Int,
+    ) {
+        session.cancelByUser()
+        val cancelled = session.progress()
+        publishIfCurrent(taskGeneration) {
+            copy(
+                taskStatus = LocalAiTaskStatus.CANCELLED,
+                completed = cancelled.processed,
+                total = cancelled.total,
+                succeededThisRun = cancelled.succeeded,
+                failedThisRun = cancelled.failed,
+                persistedThisRun = cancelled.persisted,
+                indexedCount = cancelled.storedEntryCount ?: previousIndexCount,
+                failure = null,
+            )
+        }
+    }
+
+    private fun publishIndexFailure(
+        taskGeneration: Long,
+        failure: LocalAiFailure,
+        progress: io.github.kurdojotaro.picadoosh.feature.ai.IndexProgress,
+        persistedIndexCount: Int,
+    ) {
+        publishIfCurrent(taskGeneration) {
+            copy(
+                taskStatus = LocalAiTaskStatus.FAILED,
+                completed = progress.processed,
+                total = progress.total,
+                succeededThisRun = progress.succeeded,
+                failedThisRun = progress.failed,
+                persistedThisRun = progress.persisted,
+                indexedCount = persistedIndexCount,
+                failure = failure,
+            )
+        }
+    }
 
     private fun MediaCatalogItem.toIndexIdentity() = MediaIndexIdentity(
         contentUri = contentUri,
@@ -465,6 +609,7 @@ internal class LocalAiSearchController(
     }
 
     private class ModelUnavailableException : Exception()
+    private class TaskCancelledException : Exception()
     private class PermissionChangedException : Exception()
     private class MediaUnavailableException : Exception()
     private class MediaTooLargeException : Exception()

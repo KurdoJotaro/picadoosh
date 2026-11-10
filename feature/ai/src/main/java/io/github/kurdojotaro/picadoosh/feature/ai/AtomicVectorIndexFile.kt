@@ -84,11 +84,16 @@ class AtomicVectorIndexFile(
     }
 
     @Synchronized
-    override fun replace(entry: VectorIndexEntry) {
-        validate(entry)
-        val entries = loadAll().associateByTo(linkedMapOf()) { it.identity.stableKey }
-        entries[entry.identity.stableKey] = entry
-        persist(entries.values.toList())
+    override fun replaceBatch(entries: List<VectorIndexEntry>): Int {
+        require(entries.isNotEmpty()) { "An index checkpoint must not be empty" }
+        entries.forEach(::validate)
+        require(entries.map { it.identity.stableKey }.distinct().size == entries.size) {
+            "An index checkpoint must contain unique media identities"
+        }
+        val existingByKey = loadAll().associateByTo(linkedMapOf()) { it.identity.stableKey }
+        entries.forEach { entry -> existingByKey[entry.identity.stableKey] = entry }
+        persist(existingByKey.values.toList())
+        return existingByKey.size
     }
 
     @Synchronized
@@ -161,7 +166,7 @@ class AtomicVectorIndexFile(
         const val SHA256_BYTES = 32
         const val MIN_FILE_SIZE = 8L + 4 + 4 + 1 + 4 + 4 + SHA256_BYTES
         const val MAX_FILE_SIZE = 64L * 1024L * 1024L
-        const val MAX_ENTRIES = 2_000
+        const val MAX_ENTRIES = 10_000
         const val MAX_DIMENSION = 4_096
         const val MAX_SHORT_TEXT = 256
         const val MAX_URI_TEXT = 4_096

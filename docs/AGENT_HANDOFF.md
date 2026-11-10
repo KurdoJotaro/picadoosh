@@ -4,41 +4,45 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-11-07 (Europe/Istanbul)
-- **Aşama:** `ARCHIVE-SCALE-01 USER-VERIFIED 7/7 — PR #10 OPEN — READY_FOR_REVIEW`.
-- **Dal/commit:** `origin/main=4826cf583511b1b5931c1a497121dc9c3b42d521`; yalnız `task/ARCHIVE-SCALE-01` private depoya normal push edildi ve [PR #10](https://github.com/KurdoJotaro/picadoosh/pull/10) `main` hedefiyle açık. M0-05 ve önceki görev worktree'leri değiştirilmedi veya silinmedi; merge yapılmadı.
+- **Tarih:** 2026-11-10 (Europe/Istanbul)
+- **Aşama:** `ARCHIVE-SCALE-02 AUTOMATED API35 PASS — USER MANUAL ACCEPTANCE PENDING — NO PUSH`.
+- **Dal/commit:** Yalnız `task/ARCHIVE-SCALE-02`; taban ve doğrulanmış `origin/main` `8e604714470ef75680c89b95f248d2bea5196093` (PR #10 squash merge). Bu kaydı taşıyan yerel görev dalı HEAD'i teslim raporunda verilir. M0-05 ve önceki worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
 ## Tamamlanan iş
 
-- Sabit `500` penceresi yerine her somut MediaStore volume + medya türü için `DATE_MODIFIED DESC, _ID DESC` keyset sayfalama eklendi. Sayfa tokenı stream konumlarını ve volume version/generation revizyonunu taşır; katalog sorgu sırasında değişirse sonuç fail-closed `RefreshRequired` olur.
-- Galeri 200 öğelik metadata sayfalarını yalnız grid sonuna gelindikçe yükler. Exact `volume + kind + ID + URI` kimliği korunur; sayfa tekrarları birleştirmede elenir. Sonraki sayfa hatası mevcut görüntüyü silmez ve açık yeniden deneme sunar.
-- Thumbnail altyapısı yeniden yazılmadı: iki worker, 32 MiB LRU, iptal/generation gate ve 2048 px sınırı korunur; tüm medya aynı anda decode edilmez. Process/foreground dönüşünde eski token kullanılmaz, kullanıcıdan açık yeniden tarama istenir.
-- Eksik sayfa tam envanter değildir. AI indeks kayıtlarını, etiketleri veya kullanıcı kararlarını silen yeni yol yoktur; 2.000 kayıtlık AI indeks kapasitesi ayrı `ARCHIVE-SCALE-02` adayıdır.
-- Yalnız `Picadoosh-Synthetic-API35` adlı disposable Pixel 8/API35 emülatörüne, hash-kilitli 230 baytlık proje JPEG fixture'ının `PICADOOSH_AS01_0001..0601.jpg` adlarıyla 601 kopyası yerleştirildi. MediaStore 601 ayrı ad/ID kaydı gördü; ilk/son dosya hash'i beklenen `0893A95C...D3F837` ile eşleşti. Gerçek veya internetten edinilmiş medya kullanılmadı.
-- Gerçek üretim `AndroidReadOnlyMediaCatalog` yoluyla `200 + 200 + 200 + 1` sayfalama, 601 benzersiz URI/ID/ad, 500 sonrası öğenin okunabilirliği ve thumbnail decode'u API35 instrumentation'da `PASS`. İzin kaldırılınca fail-closed `PermissionRequired`, izin geri verilince aynı 601 öğelik akışın yeniden çalışması `PASS`. Cold process launch terminal düzeyinde `PASS`.
-- Kullanıcı disposable Pixel 8/API35 emülatöründe Galeri açılışı, katalog yenileme, 200 ve 400 sınırlarından geçiş, 500 sınırını aşıp 601. fotoğrafa erişim, 500 sonrası fotoğrafı tam ekran açma, viewer'dan Galeri'ye dönüş ve fotoğraf filtresi+tarih sıralamasını `7/7 USER-VERIFIED PASS` olarak doğruladı.
+- PR #10'un `MERGED`, hedefin `main` ve merge commit'in `8e604714470ef75680c89b95f248d2bea5196093` olduğu GitHub API + Git nesnesiyle doğrulandı; yeni temiz worktree bu committen açıldı.
+- Tek 2.000 kayıt kapısı `AtomicVectorIndexFile.MAX_ENTRIES` idi. Ayrıca her `replace`, `loadAll + persist` ile bütün dosyayı yeniden yazıyordu. Biçim/sürüm/checksum ve atomik staging korunarak kapasite 10.000'e çıkarıldı; `replaceBatch/upsertBatch` ve 128 öğelik checkpoint eklendi.
+- Pause, kullanıcı iptali, başarısız öğe ve tamamlanma checkpoint'i kalıcılaştırır. Yarım/staging yazım hatasında önceki checksumlu indeks korunur; otomatik retry yoktur. Aynı `vectorSpaceId`, boyut, stable volume+MediaStore ID ve deterministic cosine tie-break korunur.
+- Doğrulanmış `0/601` UI kök nedeni giderildi: işlenen/başarılı/başarısız sayaçları kalıcı checkpoint sayısından ayrıldı; ilk başarıdan itibaren ilerleme görünür, 128 öğelik checkpoint değişmedi. Önceki indeks sayısı ve bu oturumda kalıcılaşan kayıt ayrı gösterilir.
+- İptal isteği `CANCELLING`, duraklatma isteği `PAUSING` olarak hemen yayımlanır. Senkron JNI çağrısı güvenli biçimde tamamlanır fakat iptalden sonra sonucu kabul edilmez ve yeni inference başlamaz. Runtime durumu model SHA doğrulamasından ayrılarak `VERIFIED → INITIALIZING → READY` olur.
+- 601 katalog riski için footer etkisi somut `MediaCatalogPageToken` ile anahtarlanır; deterministik test `200+200+200+1` sayfalarını 601 benzersiz kayıt ve terminal token ile korur. Tarihsel 601→600 olayının kesin Compose zamanlaması cihaz tekrarı olmadan kanıtlanmış sayılmaz.
+- 10.000 adet 256-boyutlu deterministik embeddingde dosya `11.218.972 B`; tek atomik write/read/top-100 search sırasıyla `103/76/70 ms`. Yaklaşık host-JVM heap farkı write/read `81.684.968/29.565.200 B`. 128 checkpoint ile `79` yazım, `453.623.015 B` toplam yeniden yazım ve `6.350 ms` ölçüldü. Bunlar tek Windows/JBR sentetik koşusudur, Android/Xiaomi garantisi değildir.
+- API35/x86_64 ayrı test UID'sinde 2.001/5.000/10.000 persist+reopen+top-100 testleri `4/4 PASS`. 10k dosya `11.258.980 B`, write/reopen/search `469/344/351 ms`; PSS `29.925→62.601 KiB`. 128 checkpoint testi `79` atomik yazım, `455.241.119 B` toplam yeniden yazım ve `33.923 ms`; PSS `63.011→66.036 KiB`. Bunlar tek Pixel 8 AVD sentetik koşusudur, Xiaomi/ARM64 garantisi değildir.
+- App-private izole indekslerle runtime-init/inference iptali, pause/resume, paused→cancel ve controller recreate/checkpoint devamı `5/5 PASS`. Gerçek salt-okunur katalog yolu exact `200+200+200+1`, 601 benzersiz MediaStore kaydı ve 500 sonrası thumbnail için `1/1 PASS`.
+- Galeri 200 öğelik sayfalama ve arama sırası değiştirilmedi. Açık indeksleme yalnız o anda Galeri'de birikmiş erişilebilir fotoğraf penceresini alır; eksik pencere tam envanter sayılmaz, başka indeks kayıtlarını veya kullanıcı etiket/karar/yedeklerini silmez.
 
 ## Açık riskler / engeller
 
-- API35 sentetik GUI kabulü tamamlandı. Kısmi seçili-medya izin modunun 601 öğelik cihaz akışı ayrıca `NOT RUN`; tam izin kaybı/geri verme otomatik test edildi.
-- Kalıcı AI indeks formatı en çok 2.000 kayıt tutar ve replace'te tüm dosyayı yeniden yazar; bu görev yalnız Galeri kataloğunu ölçekler. `ARCHIVE-SCALE-02` gereklidir.
+- Gerçek process-death, kullanıcı tarafından başlatılacak gerçek modelle 601 fotoğraf indeksleme/pause/resume/cancel ekran akışı, Xiaomi 14T/ARM64 ve gerçek arşiv `NOT RUN`.
+- Galeride henüz yüklenmemiş sayfalar açık indeksleme kapsamına girmez. Bu güvenli ve non-destructive'dir; tam arşiv kullanıcı deneyimi API35 kabulünde açıkça kontrol edilmelidir.
+- Host-JVM ölçümünde 10k write transient heap farkı yaklaşık 81,7 MB'dir. Android PSS/RSS, termal ve pil ölçümü yapılmadan cihaz performansı iddia edilmez.
 - F-05 kişi/yüz işi kabul edilebilir lisans/provenance/mahremiyet kapılı model olmadığı için `BLOCKED`. Dahili önizleme resmî v0.1 değildir; kapsam değişikliği `USER_DECISION_REQUIRED`.
 - Gerçek uninstall/reinstall+SAF restore, process-death/power-loss, Xiaomi 14T/ARM64, 12k katalog, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı `NOT RUN`/`NOT VERIFIED` kalır.
 - Gerçek arşiv AI relevance ve API35 beş-sorgu probe'u kalite optimizasyon aşamasına ertelendi; sentetik metrikler gerçek arşiv PASS değildir.
 
 ## Sonraki somut görev
 
-Final güvenlik incelemesi ve kullanıcı kabulü tamamlandı; PR #10 insan incelemesi/merge kararı bekler. Merge sonrasında product-first DAG'daki sıradaki bağımsız geliştirme `DEV-03A-PROPOSALS-CATEGORIES`; 2.000 kayıt AI indeks tavanı ayrı açık `ARCHIVE-SCALE-02` işidir ve otomatik başlatılmaz.
+Kullanıcı kurulu güncel debug APK'da modeli doğrular; 601 görünür fotoğrafla indekslemeyi açıkça başlatır, ilk öğeden itibaren `işlenen/başarılı/checkpoint` sayaçlarını gözler, pause/resume yapar ve iptal sırasında `İptal ediliyor` → final kalıcı sayaç geçişini doğrular. Worker bu gerçek model indekslemesini başlatmaz. Kabul sonrası sıradaki bağımsız hedef `DEV-03A-PROPOSALS-CATEGORIES`, otomatik başlanmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-archive-scale-final-review-20261107` / final kod-güvenlik incelemesi ve GitHub teslim worker'ı
-- **Görev:** `ARCHIVE-SCALE-01-FINAL-REVIEW`
-- **Değişiklik durumu:** `origin/main...HEAD` sayfalama, kimlik, revizyon, izin/iptal ve AI veri bütünlüğü açısından incelendi; `BLOCKER NONE`. Yalnız kabul/kapanış belgeleri güncellendi; üretim kodu, izin, bağımlılık, model veya medya değişmedi.
-- **Testler:** XML raporlarında JVM `178/178 PASS`, failure/error/skipped `0`; kayıtlı debug/release build ve lint `PASS`. API35 gerçek MediaStore `200+200+200+1`, 500 sonrası thumbnail, permission fail-closed/regrant ve cold launch otomasyonu `PASS`; kullanıcı GUI kabulü `7/7 USER-VERIFIED PASS`. Xiaomi 14T, 12.000 medya ve kısmi seçili-medya 601 akışı `NOT RUN`.
-- **GitHub:** Private depo ve Actions disabled politikası API ile doğrulandı. Yalnız `task/ARCHIVE-SCALE-01` normal push edildi; [PR #10](https://github.com/KurdoJotaro/picadoosh/pull/10) açık ve draft değildir. `main` doğrudan değiştirilmedi, PR merge edilmedi.
+- **Worker:** `codex-root-archive-scale-02-closeout-20261110` / AI indeks-runtime-sayfalama kapanış geliştiricisi ve API35 test worker'ı
+- **Görev:** `ARCHIVE-SCALE-02-CLOSEOUT`
+- **Değişiklik durumu:** Mevcut format/checkpoint mimarisi korunarak progress semantiği, güvenli kontrol durumları, model/runtime aşamaları ve sayfa-token tetikleyicisi düzeltildi; yeni framework/modül/dependency/model/izin/ağ/telemetri veya medya mutasyonu yoktur.
+- **Testler:** Son kodda contracts `81`, storage `32`, feature AI `31`, app `48`; toplam `192/192 PASS`, failure/error/skipped `0`, tüm JVM görevleri `--rerun-tasks` ile gerçekten yürütüldü. Debug/release APK, app+feature AI androidTest APK ve lint `PASS`; lint `0 error`, debug/release `12/11` mevcut uyarı. API35 instrumentation `10/10 PASS` (10k `4`, control `5`, 601 katalog `1`). Test öncesi/sonrası model `387.710.976 B` + beklenen SHA, indeks `114` + aynı SHA, dosya/MediaStore `601/601` korundu; test dizinleri temizlendi. `git diff --check` ve statik güvenlik taramaları `PASS`.
+- **Git:** Başlangıç HEAD `1968096bbf6f3b776743e61ccc71e4e09f81d599`; task dalında beklenen kod/test/belge değişiklikleri var. Final API35 kanıtından sonra yerel commit ve temiz worktree doğrulanır. Push/PR/merge yoktur.
 
 
 ### 31.10.2026 v2.2 research handoff

@@ -21,21 +21,36 @@ enum class IndexSessionState {
 
 data class IndexProgress(
     val state: IndexSessionState,
-    val completed: Int,
     val total: Int,
+    val processed: Int,
+    val succeeded: Int,
+    val failed: Int,
+    val skipped: Int,
+    val persisted: Int,
     val failedStableKey: String? = null,
+    val storedEntryCount: Int? = null,
 )
 
 class IncrementalIndexSession(
     private val vectorSpaceId: String,
     private val expectedDimension: Int,
     private val index: LocalVectorIndex,
+    private val checkpointSize: Int = DEFAULT_CHECKPOINT_SIZE,
 ) {
     private var candidates: List<IndexCandidate> = emptyList()
     private var cursor = 0
     private var state = IndexSessionState.IDLE
     private var activeCandidate: IndexCandidate? = null
     private var failedStableKey: String? = null
+    private val pendingEntries = mutableListOf<VectorIndexEntry>()
+    private var persistedCursor = 0
+    private var storedEntryCount: Int? = null
+
+    init {
+        require(checkpointSize in 1..MAX_CHECKPOINT_SIZE) {
+            "checkpointSize is outside the accepted range"
+        }
+    }
 
     fun startByUser(candidates: List<IndexCandidate>) {
         check(state == IndexSessionState.IDLE) { "Indexing can only start from IDLE" }
@@ -64,9 +79,10 @@ class IncrementalIndexSession(
             "Embedding does not belong to the active candidate"
         }
         require(vector.dimension == expectedDimension) { "Unexpected embedding dimension" }
-        index.upsert(VectorIndexEntry(candidate.identity, vectorSpaceId, vector))
+        pendingEntries += VectorIndexEntry(candidate.identity, vectorSpaceId, vector)
         cursor += 1
         activeCandidate = null
+        if (pendingEntries.size >= checkpointSize || cursor >= candidates.size) checkpoint()
         if (cursor >= candidates.size) state = IndexSessionState.COMPLETED
     }
 
@@ -74,6 +90,7 @@ class IncrementalIndexSession(
         check(state == IndexSessionState.RUNNING && activeCandidate == candidate) {
             "Failure does not belong to the active candidate"
         }
+        checkpoint()
         failedStableKey = candidate.identity.stableKey
         activeCandidate = null
         state = IndexSessionState.FAILED
@@ -83,6 +100,7 @@ class IncrementalIndexSession(
         check(state == IndexSessionState.RUNNING && activeCandidate == null) {
             "Indexing can only pause between items"
         }
+        checkpoint()
         state = IndexSessionState.PAUSED
     }
 
@@ -95,14 +113,32 @@ class IncrementalIndexSession(
         check(state == IndexSessionState.RUNNING || state == IndexSessionState.PAUSED) {
             "Only an active session can be cancelled"
         }
-        check(activeCandidate == null) { "An in-flight item must finish before cancellation" }
+        activeCandidate = null
+        checkpoint()
         state = IndexSessionState.CANCELLED
     }
 
     fun progress(): IndexProgress = IndexProgress(
         state = state,
-        completed = cursor,
         total = candidates.size,
+        processed = cursor + if (failedStableKey == null) 0 else 1,
+        succeeded = cursor,
+        failed = if (failedStableKey == null) 0 else 1,
+        skipped = 0,
+        persisted = persistedCursor,
         failedStableKey = failedStableKey,
+        storedEntryCount = storedEntryCount,
     )
+
+    private fun checkpoint() {
+        if (pendingEntries.isEmpty()) return
+        storedEntryCount = index.upsertBatch(pendingEntries.toList())
+        pendingEntries.clear()
+        persistedCursor = cursor
+    }
+
+    private companion object {
+        const val DEFAULT_CHECKPOINT_SIZE = 128
+        const val MAX_CHECKPOINT_SIZE = 1_024
+    }
 }

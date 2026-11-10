@@ -36,7 +36,12 @@ interface VectorIndexStore {
 
     fun loadAll(): List<VectorIndexEntry>
 
-    fun replace(entry: VectorIndexEntry)
+    fun replace(entry: VectorIndexEntry) {
+        replaceBatch(listOf(entry))
+    }
+
+    /** Atomically upserts one checkpoint and returns the resulting entry count. */
+    fun replaceBatch(entries: List<VectorIndexEntry>): Int
 
     fun remove(stableKey: String)
 }
@@ -45,6 +50,15 @@ class LocalVectorIndex(private val store: VectorIndexStore) {
     fun upsert(entry: VectorIndexEntry) {
         validate(entry)
         store.replace(entry)
+    }
+
+    fun upsertBatch(entries: List<VectorIndexEntry>): Int {
+        require(entries.isNotEmpty()) { "An index checkpoint must not be empty" }
+        entries.forEach(::validate)
+        require(entries.map { it.identity.stableKey }.distinct().size == entries.size) {
+            "An index checkpoint must contain unique media identities"
+        }
+        return store.replaceBatch(entries)
     }
 
     fun pendingIdentities(candidates: List<MediaIndexIdentity>): List<MediaIndexIdentity> {
@@ -106,8 +120,9 @@ class InMemoryVectorIndexStore(
 
     override fun loadAll(): List<VectorIndexEntry> = entries.values.toList()
 
-    override fun replace(entry: VectorIndexEntry) {
-        entries[entry.identity.stableKey] = entry
+    override fun replaceBatch(entries: List<VectorIndexEntry>): Int {
+        entries.forEach { entry -> this.entries[entry.identity.stableKey] = entry }
+        return this.entries.size
     }
 
     override fun remove(stableKey: String) {
