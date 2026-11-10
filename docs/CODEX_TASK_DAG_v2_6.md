@@ -35,7 +35,7 @@ Her satır tek kabul çıktısı üretir; bağımsız parçalar gereksiz yere M0
 | Sıra | ID | Bağımlılık | Tek kabul çıktısı | Durum |
 |---:|---|---|---|---|
 | A | `ARCHIVE-SCALE-01` | M0-01, DEV-02, PR #8 | API35 sentetik 500+ katalogda tamamlanabilir sayfalama, restart devamı ve eksik pencere nedeniyle indeks silmeme kanıtı | `CLOSED / PR #10 MERGED` |
-| A2 | `ARCHIVE-SCALE-02` | A, M0-04 | 10k türetilmiş embedding için atomik/checkpointli kalıcılık, reopen ve cosine arama; eksik katalogda prune yok | `LOCAL AUTOMATED PASS / API35 USER ACCEPTANCE PENDING` |
+| A2 | `ARCHIVE-SCALE-02` | A, M0-04 | 10k türetilmiş embedding için atomik/checkpointli kalıcılık, reopen ve cosine arama; eksik katalogda prune yok | `AUTOMATED API35 PASS / USER MANUAL ACCEPTANCE PENDING` |
 | B1 | `DEV-03A-PROPOSALS-CATEGORIES` | A, M0-04, DEV-02 | Sentetik öneri/kategori inceleme ve insan düzeltmesinin restart/model-space değişiminde korunması; medya mutasyonu sıfır | `PLANNED` |
 | B2 | `DEV-03B-PEOPLE-F05` | M0-05 kabul edilebilir model/provenance/mahremiyet, B1 | Sentetik kişi kümesinde yanlış birleştirme/bölme ve kullanıcı düzeltmesi cihaz kanıtı | `BLOCKED` |
 | C1 | `DEV-04A-MOVE-UNDO-UX` | M0-02, DEV-02 | Yalnız sentetik öğede uygulama+OS onayı, ret, UNKNOWN ve undo uçtan uca UI kabulü | `PLANNED` |

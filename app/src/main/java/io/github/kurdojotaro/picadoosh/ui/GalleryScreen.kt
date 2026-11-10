@@ -82,6 +82,7 @@ import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.ThumbnailFailure
 import io.github.kurdojotaro.picadoosh.ThumbnailLoadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
@@ -425,7 +426,15 @@ private fun LocalAiSearchControls(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                stringResource(R.string.local_ai_progress, state.completed, state.total),
+                stringResource(
+                    R.string.local_ai_progress,
+                    state.completed,
+                    state.total,
+                    state.succeededThisRun,
+                    state.failedThisRun,
+                    state.persistedThisRun,
+                    state.existingIndexedCount,
+                ),
                 style = MaterialTheme.typography.labelSmall,
             )
         }
@@ -440,11 +449,12 @@ private fun LocalAiSearchControls(
             ) { Text(stringResource(R.string.local_ai_verify_model)) }
             Button(
                 modifier = Modifier.weight(1f),
-                enabled = canIndex && state.modelStatus == LocalAiModelStatus.READY && !state.busy,
+                enabled = canIndex && state.modelCanRun && !state.busy,
                 onClick = onStartIndex,
             ) { Text(stringResource(R.string.local_ai_start_index)) }
         }
         if (state.taskStatus == LocalAiTaskStatus.INDEXING ||
+            state.taskStatus == LocalAiTaskStatus.PAUSING ||
             state.taskStatus == LocalAiTaskStatus.PAUSED
         ) {
             Row(
@@ -453,6 +463,7 @@ private fun LocalAiSearchControls(
             ) {
                 Button(
                     modifier = Modifier.weight(1f),
+                    enabled = state.taskStatus != LocalAiTaskStatus.PAUSING,
                     onClick = if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
                         onResumeIndex
                     } else {
@@ -486,7 +497,7 @@ private fun LocalAiSearchControls(
             modifier = Modifier.fillMaxWidth(),
             enabled = query.isNotBlank() &&
                 state.indexedCount > 0 &&
-                state.modelStatus == LocalAiModelStatus.READY &&
+                state.modelCanRun &&
                 !state.busy,
             onClick = onSearch,
         ) {
@@ -550,9 +561,18 @@ private fun LocalAiSearchUiState.localAiStatusText(): String {
             },
         )
     }
+    if (taskStatus != LocalAiTaskStatus.CANCELLING) {
+        when (modelStatus) {
+            LocalAiModelStatus.VERIFYING -> return stringResource(R.string.local_ai_model_verifying)
+            LocalAiModelStatus.INITIALIZING -> return stringResource(R.string.local_ai_model_initializing)
+            else -> Unit
+        }
+    }
     return when (taskStatus) {
         LocalAiTaskStatus.INDEXING -> stringResource(R.string.local_ai_status_indexing)
+        LocalAiTaskStatus.PAUSING -> stringResource(R.string.local_ai_status_pausing)
         LocalAiTaskStatus.PAUSED -> stringResource(R.string.local_ai_status_paused)
+        LocalAiTaskStatus.CANCELLING -> stringResource(R.string.local_ai_status_cancelling)
         LocalAiTaskStatus.SEARCHING -> stringResource(R.string.local_ai_status_searching)
         LocalAiTaskStatus.CANCELLED -> stringResource(R.string.local_ai_status_cancelled)
         LocalAiTaskStatus.COMPLETED -> stringResource(
@@ -564,6 +584,8 @@ private fun LocalAiSearchUiState.localAiStatusText(): String {
             when (modelStatus) {
                 LocalAiModelStatus.UNCHECKED -> R.string.local_ai_model_unchecked
                 LocalAiModelStatus.VERIFYING -> R.string.local_ai_model_verifying
+                LocalAiModelStatus.VERIFIED -> R.string.local_ai_model_verified
+                LocalAiModelStatus.INITIALIZING -> R.string.local_ai_model_initializing
                 LocalAiModelStatus.MISSING -> R.string.local_ai_model_missing
                 LocalAiModelStatus.READY -> R.string.local_ai_model_ready
                 LocalAiModelStatus.INVALID -> R.string.local_ai_model_invalid
@@ -677,7 +699,7 @@ private fun GalleryResultContent(
                 onSelectItem = onSelectItem,
                 gridState = gridState,
                 semanticMode = true,
-                hasMore = false,
+                nextPageToken = null,
                 loadingMore = false,
                 pageFailed = false,
                 onLoadNextPage = {},
@@ -736,7 +758,7 @@ private fun GalleryResultContent(
                                 onSelectItem = onSelectItem,
                                 gridState = gridState,
                                 semanticMode = false,
-                                hasMore = result.nextPageToken != null,
+                                nextPageToken = result.nextPageToken,
                                 loadingMore = loadingMore,
                                 pageFailed = pageFailed,
                                 onLoadNextPage = onLoadNextPage,
@@ -758,7 +780,7 @@ private fun MediaGrid(
     onSelectItem: (MediaCatalogItem) -> Unit,
     gridState: LazyGridState,
     semanticMode: Boolean,
-    hasMore: Boolean,
+    nextPageToken: MediaCatalogPageToken?,
     loadingMore: Boolean,
     pageFailed: Boolean,
     onLoadNextPage: () -> Unit,
@@ -832,7 +854,7 @@ private fun MediaGrid(
                 }
             }
         }
-        if (visibleItems.isEmpty() && !hasMore) {
+        if (visibleItems.isEmpty() && nextPageToken == null) {
             CenteredState(Modifier.weight(1f)) {
                 Text(stringResource(R.string.gallery_filter_empty))
             }
@@ -848,12 +870,13 @@ private fun MediaGrid(
                 items(visibleItems, key = { it.contentUri }) { item ->
                     MediaGridCell(item, thumbnailLoader, onSelectItem)
                 }
-                if (!semanticMode && hasMore) {
+                if (!semanticMode && nextPageToken != null) {
                     item(
                         key = "catalog-next-page",
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
                         CatalogNextPageFooter(
+                            pageToken = nextPageToken,
                             loading = loadingMore,
                             failed = pageFailed,
                             onLoadNextPage = onLoadNextPage,
@@ -867,11 +890,12 @@ private fun MediaGrid(
 
 @Composable
 private fun CatalogNextPageFooter(
+    pageToken: MediaCatalogPageToken,
     loading: Boolean,
     failed: Boolean,
     onLoadNextPage: () -> Unit,
 ) {
-    LaunchedEffect(loading, failed) {
+    LaunchedEffect(pageToken, loading, failed) {
         if (!loading && !failed) onLoadNextPage()
     }
     Column(

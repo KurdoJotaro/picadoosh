@@ -81,10 +81,13 @@ class IncrementalIndexSessionTest {
         repeat(2) {
             val item = batched.nextCandidate()!!
             batched.acceptEmbedding(item, vector(1f, 0f))
-            assertEquals(0, batched.progress().completed)
+            assertEquals(it + 1, batched.progress().processed)
+            assertEquals(it + 1, batched.progress().succeeded)
+            assertEquals(0, batched.progress().persisted)
         }
         batched.pauseByUser()
-        assertEquals(2, batched.progress().completed)
+        assertEquals(2, batched.progress().succeeded)
+        assertEquals(2, batched.progress().persisted)
         assertEquals(listOf(2), recordingStore.batchSizes)
 
         batched.resumeByUser()
@@ -95,7 +98,8 @@ class IncrementalIndexSessionTest {
         batched.cancelByUser()
 
         assertEquals(IndexSessionState.CANCELLED, batched.progress().state)
-        assertEquals(4, batched.progress().completed)
+        assertEquals(4, batched.progress().succeeded)
+        assertEquals(4, batched.progress().persisted)
         assertEquals(listOf(2, 2), recordingStore.batchSizes)
         assertEquals(4, recordingStore.loadAll().size)
     }
@@ -119,7 +123,8 @@ class IncrementalIndexSessionTest {
         batched.cancelByUser()
 
         assertEquals(IndexSessionState.CANCELLED, batched.progress().state)
-        assertEquals(1, batched.progress().completed)
+        assertEquals(1, batched.progress().succeeded)
+        assertEquals(1, batched.progress().persisted)
         assertEquals(listOf(1L), recordingStore.loadAll().map { it.identity.mediaStoreId })
     }
 
@@ -140,10 +145,98 @@ class IncrementalIndexSessionTest {
         }
 
         assertEquals(IndexSessionState.COMPLETED, batched.progress().state)
-        assertEquals(10_000, batched.progress().completed)
+        assertEquals(10_000, batched.progress().succeeded)
+        assertEquals(10_000, batched.progress().persisted)
         assertEquals(79, recordingStore.batchSizes.size)
         assertEquals(List(78) { 128 } + 16, recordingStore.batchSizes)
         assertEquals(10_000, recordingStore.loadAll().size)
+    }
+
+    @Test
+    fun progressAdvancesBeforeCheckpointAndPersistsExactlyAtOneHundredTwentyEight() {
+        val recordingStore = RecordingVectorIndexStore("space", 2)
+        val batched = IncrementalIndexSession(
+            vectorSpaceId = "space",
+            expectedDimension = 2,
+            index = LocalVectorIndex(recordingStore),
+        )
+        batched.startByUser((1L..129L).map(::candidate))
+
+        repeat(127) { index ->
+            val item = batched.nextCandidate()!!
+            batched.acceptEmbedding(item, vector(1f, 0f))
+            assertEquals(index + 1, batched.progress().processed)
+            assertEquals(index + 1, batched.progress().succeeded)
+            assertEquals(0, batched.progress().persisted)
+        }
+
+        val item128 = batched.nextCandidate()!!
+        batched.acceptEmbedding(item128, vector(1f, 0f))
+        assertEquals(128, batched.progress().processed)
+        assertEquals(128, batched.progress().succeeded)
+        assertEquals(128, batched.progress().persisted)
+        assertEquals(listOf(128), recordingStore.batchSizes)
+
+        val item129 = batched.nextCandidate()!!
+        batched.acceptEmbedding(item129, vector(1f, 0f))
+        assertEquals(129, batched.progress().succeeded)
+        assertEquals(129, batched.progress().persisted)
+        assertEquals(listOf(128, 1), recordingStore.batchSizes)
+    }
+
+    @Test
+    fun cancellingAtOneHundredFourteenFlushesOnlySuccessfulEmbeddings() {
+        val recordingStore = RecordingVectorIndexStore("space", 2)
+        val batched = IncrementalIndexSession(
+            vectorSpaceId = "space",
+            expectedDimension = 2,
+            index = LocalVectorIndex(recordingStore),
+        )
+        batched.startByUser((1L..601L).map(::candidate))
+        repeat(114) {
+            val item = batched.nextCandidate()!!
+            batched.acceptEmbedding(item, vector(1f, 0f))
+        }
+        batched.nextCandidate()
+
+        batched.cancelByUser()
+
+        val progress = batched.progress()
+        assertEquals(IndexSessionState.CANCELLED, progress.state)
+        assertEquals(114, progress.processed)
+        assertEquals(114, progress.succeeded)
+        assertEquals(0, progress.failed)
+        assertEquals(0, progress.skipped)
+        assertEquals(114, progress.persisted)
+        assertEquals(114, recordingStore.loadAll().size)
+        assertEquals(listOf(114), recordingStore.batchSizes)
+    }
+
+    @Test
+    fun failureCountsOnlyFailedCandidateAndFlushesPriorSuccesses() {
+        val recordingStore = RecordingVectorIndexStore("space", 2)
+        val batched = IncrementalIndexSession(
+            vectorSpaceId = "space",
+            expectedDimension = 2,
+            index = LocalVectorIndex(recordingStore),
+            checkpointSize = 3,
+        )
+        val candidates = (1L..3L).map(::candidate)
+        batched.startByUser(candidates)
+        repeat(2) {
+            val item = batched.nextCandidate()!!
+            batched.acceptEmbedding(item, vector(1f, 0f))
+        }
+        batched.failCurrent(batched.nextCandidate()!!)
+
+        val progress = batched.progress()
+        assertEquals(IndexSessionState.FAILED, progress.state)
+        assertEquals(3, progress.processed)
+        assertEquals(2, progress.succeeded)
+        assertEquals(1, progress.failed)
+        assertEquals(0, progress.skipped)
+        assertEquals(2, progress.persisted)
+        assertEquals(2, recordingStore.loadAll().size)
     }
 
     private fun candidate(

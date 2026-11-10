@@ -21,6 +21,19 @@ class LocalAiGalleryPresentationTest {
     }
 
     @Test
+    fun cancellingSearchRemainsWorkingUntilTheNativeCallReturns() {
+        assertEquals(
+            LocalAiGalleryContent.Searching,
+            content(
+                state = LocalAiSearchUiState(
+                    taskStatus = LocalAiTaskStatus.CANCELLING,
+                    searchAttempted = true,
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun keepsFailuresDistinctFromAnEmptyResultSet() {
         val failed = content(
             state = LocalAiSearchUiState(

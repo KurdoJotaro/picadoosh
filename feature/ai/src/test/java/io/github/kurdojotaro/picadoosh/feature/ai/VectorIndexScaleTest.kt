@@ -46,7 +46,8 @@ class VectorIndexScaleTest {
         }
 
         assertEquals(IndexSessionState.COMPLETED, session.progress().state)
-        assertEquals(10_000, session.progress().completed)
+        assertEquals(10_000, session.progress().succeeded)
+        assertEquals(10_000, session.progress().persisted)
         assertEquals(79, measuringStore.writeCount)
         assertEquals(10_000, measuringStore.loadAll().size)
         println(

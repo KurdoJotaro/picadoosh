@@ -21,8 +21,12 @@ enum class IndexSessionState {
 
 data class IndexProgress(
     val state: IndexSessionState,
-    val completed: Int,
     val total: Int,
+    val processed: Int,
+    val succeeded: Int,
+    val failed: Int,
+    val skipped: Int,
+    val persisted: Int,
     val failedStableKey: String? = null,
     val storedEntryCount: Int? = null,
 )
@@ -116,8 +120,12 @@ class IncrementalIndexSession(
 
     fun progress(): IndexProgress = IndexProgress(
         state = state,
-        completed = persistedCursor,
         total = candidates.size,
+        processed = cursor + if (failedStableKey == null) 0 else 1,
+        succeeded = cursor,
+        failed = if (failedStableKey == null) 0 else 1,
+        skipped = 0,
+        persisted = persistedCursor,
         failedStableKey = failedStableKey,
         storedEntryCount = storedEntryCount,
     )

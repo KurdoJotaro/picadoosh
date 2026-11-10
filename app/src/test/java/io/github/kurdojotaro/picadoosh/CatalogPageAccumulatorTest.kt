@@ -55,10 +55,38 @@ class CatalogPageAccumulatorTest {
         assertEquals(1L, accumulated.items.last().mediaStoreId)
     }
 
-    private fun token() = MediaCatalogPageToken(
+    @Test
+    fun `six hundred one item archive keeps final single item and terminal token`() {
+        val pages = (1L..601L).reversed().chunked(200)
+        var accumulated = MediaCatalogResult.Available(
+            items = pages.first().map { id -> item(id, id) },
+            nextPageToken = token(1),
+            windowLimit = 200,
+        )
+        val observedSizes = mutableListOf(accumulated.items.size)
+
+        pages.drop(1).forEachIndexed { index, ids ->
+            val finalPage = index == pages.drop(1).lastIndex
+            accumulated = CatalogPageAccumulator.append(
+                accumulated,
+                MediaCatalogResult.Available(
+                    items = ids.map { id -> item(id, id) },
+                    nextPageToken = if (finalPage) null else token((index + 2).toLong()),
+                    windowLimit = 200,
+                ),
+            )
+            observedSizes += accumulated.items.size
+        }
+
+        assertEquals(listOf(200, 400, 600, 601), observedSizes)
+        assertEquals(601, accumulated.items.map { it.contentUri }.distinct().size)
+        assertEquals(null, accumulated.nextPageToken)
+    }
+
+    private fun token(generation: Long = 1) = MediaCatalogPageToken(
         streamPositions = emptyList(),
         volumeRevisions = listOf(
-            MediaCatalogVolumeRevision("external_primary", "synthetic-v1", 1),
+            MediaCatalogVolumeRevision("external_primary", "synthetic-v1", generation),
         ),
     )
 

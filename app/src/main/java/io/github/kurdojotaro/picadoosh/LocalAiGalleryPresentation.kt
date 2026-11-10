@@ -24,7 +24,9 @@ internal object LocalAiGalleryPresentation {
         expanded: Boolean,
     ): LocalAiGalleryContent {
         if (!state.searchAttempted) return LocalAiGalleryContent.Gallery
-        if (state.taskStatus == LocalAiTaskStatus.SEARCHING) {
+        if (state.taskStatus == LocalAiTaskStatus.SEARCHING ||
+            state.taskStatus == LocalAiTaskStatus.CANCELLING
+        ) {
             return LocalAiGalleryContent.Searching
         }
         if (state.taskStatus == LocalAiTaskStatus.CANCELLED) {
