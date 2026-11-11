@@ -120,6 +120,45 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     @Test
+    fun `provider visible download jpeg and webp remain newest across six hundred one rows`() {
+        val existing = (1L..601L).map { id ->
+            item(id, MediaKind.IMAGE, modified = 10_000 - id).copy(
+                displayName = "archive-$id.jpg",
+                relativePath = "Pictures/PicadooshArchiveScale01/Run_601/",
+            )
+        }
+        val downloads = (602L..607L).map { id ->
+            val webp = id % 2L == 0L
+            item(id, MediaKind.IMAGE, modified = 20_000 + id).copy(
+                displayName = "download-$id.${if (webp) "webp" else "jpeg"}",
+                mimeType = if (webp) "image/webp" else "image/jpeg",
+                relativePath = "Download/",
+            )
+        }
+        val service = ReadOnlyMediaCatalogService(
+            FakeSource(items = mapOf(MediaKind.IMAGE to existing + downloads)),
+        )
+        val loaded = mutableListOf<MediaCatalogItem>()
+        var token: MediaCatalogPageToken? = null
+
+        do {
+            val page = service.readVisibleMedia(
+                permission = MediaPermissionSnapshot(fullImageAccess = true),
+                limit = 200,
+                after = token,
+            ) as MediaCatalogResult.Available
+            loaded += page.items
+            token = page.nextPageToken
+        } while (token != null)
+
+        assertEquals(607, loaded.size)
+        assertEquals(607, loaded.map { it.contentUri }.distinct().size)
+        assertEquals(downloads.reversed().map { it.contentUri }, loaded.take(6).map { it.contentUri })
+        assertEquals(setOf("image/jpeg", "image/webp"), loaded.take(6).map { it.mimeType }.toSet())
+        assertTrue(loaded.take(6).all { it.relativePath == "Download/" })
+    }
+
+    @Test
     fun `equal timestamps use descending id across page boundary`() {
         val service = ReadOnlyMediaCatalogService(
             FakeSource(

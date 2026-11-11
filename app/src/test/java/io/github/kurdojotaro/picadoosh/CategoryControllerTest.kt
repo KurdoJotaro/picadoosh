@@ -140,6 +140,25 @@ class CategoryControllerTest {
         assertEquals(publishedBeforeClose, states.size)
     }
 
+    @Test
+    fun providerVisibleDownloadWebpCanBeAnExplicitCategoryExample() {
+        val store = FakeCategoryStore()
+        val states = mutableListOf<CategoryUiState>()
+        val controller = controller(store, emptyIndex(), states)
+        val download = item(42, relativePath = "Download/").copy(
+            displayName = "downloaded.webp",
+            mimeType = "image/webp",
+        )
+        controller.refresh(listOf(download), isComplete = false)
+
+        controller.createCategory("İndirilenler", download)
+
+        val content = states.last().userCategories.single()
+        assertEquals(listOf(download.contentUri), content.acceptedItems.map { it.contentUri })
+        assertEquals("İndirilenler", content.category.displayName)
+        controller.close()
+    }
+
     private fun controller(
         store: FakeCategoryStore,
         index: InMemoryVectorIndexStore,
