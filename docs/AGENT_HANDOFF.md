@@ -5,7 +5,7 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-11 (Europe/Istanbul)
-- **Aşama:** `DEV-03A IMPLEMENTED LOCALLY — DOWNLOAD DISCOVERY FIXED — AUTOMATED PASS — NEW APK INSTALL/USER ACCEPTANCE PENDING — NO PUSH`.
+- **Aşama:** `DEV-03A IMPLEMENTED LOCALLY — DOWNLOAD DISCOVERY FIXED — AUTOMATED PASS — CONTROLLED APK INSTALL PASS — USER ACCEPTANCE PENDING — NO PUSH`.
 - **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Bu kaydı taşıyan yerel görev dalı HEAD'i teslim raporunda verilir. M0-05 ve bütün önceki worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
@@ -34,7 +34,7 @@
 
 ## Açık riskler / engeller
 
-- Altı Chrome JPEG/WebP kaydı `MediaStore.Images/external_primary` içinde tam izinle erişilebilir normal resim kayıtlarıdır; doğrudan `MediaStore.Downloads` erişimi için geçerli SAF sınırlaması bu Images sorgusuna yanlış uygulanmıştı. Katalog kaybının gerçek nedeni platform erişim sınırı değil, çok sütunlu sort yönü ile azalan keyset sayfalamasının çelişmesiydi. Yerel düzeltme ve regresyonlar `PASS`; ancak düzeltilmiş APK korunan AVD'ye henüz kurulmadığından exact `607`, viewer ve kategori örneği Android/UI kabulü `NOT RUN`.
+- Altı Chrome JPEG/WebP kaydı `MediaStore.Images/external_primary` içinde tam izinle erişilebilir normal resim kayıtlarıdır; doğrudan `MediaStore.Downloads` erişimi için geçerli SAF sınırlaması bu Images sorgusuna yanlış uygulanmıştı. Katalog kaybının gerçek nedeni platform erişim sınırı değil, çok sütunlu sort yönü ile azalan keyset sayfalamasının çelişmesiydi. Yerel düzeltme ve regresyonlar `PASS`; exact hash'li düzeltilmiş APK korunan AVD'ye `install -r` ile veri temizlemeden kuruldu. Android/UI'da `607`, viewer ve kategori örneği kabulü kullanıcı tarafından henüz `NOT RUN`.
 - API35 salt-okunur katalog testinde kullanılan Gradle connected-test görevi, koşu sonunda UTP'yi hedef APK'yı kaldıracak biçimde yapılandırdı: kullanılan komutta `android.injected.androidTest.leaveApksInstalledAfterRun` yoktu; yerel AGP 9.5 bytecode'unda varsayılanın `false` olduğu ve bunun `uninstallApksAfterTest=true` olarak UTP'ye geçtiği doğrulandı. Test sonrasında paket yokluğu ayrıca gözlendi. Doğrudan `pm uninstall` satırı yakalanmadığı için bundan daha güçlü bir süreç iddiası yapılmaz. Bunun sonucu app-private 601 kayıtlık AI indeks ve app-specific external model kayboldu; shared fixture `601/601` korundu. Kullanıcı onayıyla exact `Picadoosh-Synthetic-API35`/API35 AVD'ye güncel APK `install -r` ile kuruldu ve pinlenmiş model `.partial` + cihaz SHA-256 kapısıyla geri aktarıldı. Final model `387.710.976 B` ve SHA-256 `92DCBEA108899E5D6E30D919B0744F90D9967E80C67A4AB5503AC16D54F62EB0`; dosya sistemi ve MediaStore exact `601/601 PASS`. Eski embedding indeksi yedeksiz olduğu için geri kazanılmadı ve indeksleme otomatik başlatılmadı.
 - DEV-03A kullanıcı GUI kabulü, kategori oluşturma/kabul/ret/reopen akışı, gerçek process recreation ve kategori restore incelemesi `NOT RUN`/`PENDING`; görev `CLOSED` değildir.
 - Kategori SQLite DB'si sistem Auto Backup/OEM D2D kapsamından bilerek dışlanır. Kategori/kararlar mevcut şifreli metadata snapshot biçimine export edilebilir ve roundtrip testi vardır; fakat kullanıcı başlatmalı üretim backup/restore UX'i ve REVIEW_NEEDED restore uygulaması DEV-04 kapsamındadır. Bu nedenle açıkça alınmış şifreli snapshot olmadan uninstall sonrası karar kurtarma bugün garanti edilmez.
@@ -50,7 +50,7 @@
 
 ## Sonraki somut görev
 
-Kullanıcı ayrı onay verirse SHA-256 `411E540C00450D2EF0909C7BA71AE9008F55055D3D70A321D1C8446765A2C382` olan güncel debug APK korunan `Picadoosh-Synthetic-API35` AVD'ye yalnız `adb install -r` ile, uninstall/data-clear olmadan kurulur. Ardından kullanıcı tek akışta yeniden tarama sonrası `607` öğeyi, altı yeni öğeden birini viewer'da açmayı ve Kategoriler'de örnek seçebilmeyi doğrular. Android instrumentation/connected Gradle görevi çalıştırılmaz; otomatik AI indeksleme başlatılmaz.
+Kullanıcı kurulu yeni APK'yı açar ve tek akışta: (1) Galeri'de bir kez yenileme sonrası `607` öğeyi, (2) altı yeni JPEG/WebP'den birini viewer'da açmayı, (3) Kategoriler'de aynı öğeyi örnek seçebilmeyi doğrular. “Modeli doğrula” ile modelin app içi exact bütünlük kapısı ayrıca kontrol edilebilir; AI indeksleme başlatılmaz. Android instrumentation/connected Gradle görevi çalıştırılmaz.
 
 ## Son devreden aktaran
 
