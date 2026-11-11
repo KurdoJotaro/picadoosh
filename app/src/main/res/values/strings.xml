@@ -7,7 +7,6 @@
     <string name="navigation_categories">Kategoriler</string>
     <string name="navigation_people">Kişiler</string>
     <string name="navigation_settings">Ayarlar</string>
-    <string name="categories_route_description">Kategoriler alanı hazır. Gerçek yerel kategorizasyon DEV-03 kapsamında geliştirilecek.</string>
     <string name="people_route_description">Kişiler alanı hazır. Yüz modeli ve kişi kümeleri doğrulanmadan sonuç gösterilmez.</string>
     <string name="route_no_synthetic_results">Bu ekranda sahte kategori, kişi veya öneri sonucu üretilmez.</string>
     <string name="open_local_search">Yerel AI aramayı aç</string>

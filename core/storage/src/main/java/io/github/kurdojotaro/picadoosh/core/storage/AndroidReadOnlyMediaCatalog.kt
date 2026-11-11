@@ -64,6 +64,7 @@ private class AndroidMediaStoreQuerySource(
             MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.RELATIVE_PATH,
         )
         val queryArgs = Bundle().apply {
             putStringArray(
@@ -118,6 +119,7 @@ private class AndroidMediaStoreQuerySource(
         val mimeColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
         val sizeColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
         val modifiedColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+        val relativePathColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
 
         return buildList {
             while (size < limit && moveToNext()) {
@@ -141,6 +143,7 @@ private class AndroidMediaStoreQuerySource(
                         mimeType = getString(mimeColumn),
                         sizeBytes = getLong(sizeColumn),
                         modifiedEpochSeconds = modified,
+                        relativePath = getString(relativePathColumn),
                     ),
                 )
             }

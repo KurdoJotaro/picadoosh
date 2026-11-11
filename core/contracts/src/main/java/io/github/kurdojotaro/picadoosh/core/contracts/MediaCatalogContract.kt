@@ -14,6 +14,8 @@ data class MediaCatalogItem(
     val mimeType: String?,
     val sizeBytes: Long,
     val modifiedEpochSeconds: Long,
+    /** MediaStore-owned metadata used only for source-folder grouping; never a raw filesystem path. */
+    val relativePath: String? = null,
 )
 
 data class MediaCatalogStreamKey(

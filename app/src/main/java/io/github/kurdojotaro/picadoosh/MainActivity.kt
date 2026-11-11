@@ -16,8 +16,13 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidReadOnlyMediaCatalog
+import io.github.kurdojotaro.picadoosh.core.storage.SQLiteUserCategoryStore
+import io.github.kurdojotaro.picadoosh.feature.ai.AtomicVectorIndexFile
+import io.github.kurdojotaro.picadoosh.feature.ai.CategorySuggestionEngine
+import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingGemma2ProductConfig
 import io.github.kurdojotaro.picadoosh.ui.PicadooshApp
 import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
+import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -27,6 +32,13 @@ class MainActivity : ComponentActivity() {
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
     private val thumbnailLoaderDelegate = lazy { MediaThumbnailLoader(contentResolver) }
     private val thumbnailLoader by thumbnailLoaderDelegate
+    private val vectorIndexStore by lazy {
+        AtomicVectorIndexFile(
+            file = File(noBackupFilesDir, "ai/embeddinggemma2-256.index"),
+            vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
+            dimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
+        )
+    }
     private val localAiControllerDelegate = lazy {
         LocalAiSearchController(
             context = this,
@@ -34,10 +46,21 @@ class MainActivity : ComponentActivity() {
             permissionProvider = permissionReader::readCurrent,
             readabilityProvider = mediaCatalog::checkReadability,
             postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
-            publishState = { localAiState = it },
+            publishState = ::publishLocalAiState,
+            indexStore = vectorIndexStore,
         )
     }
     private val localAiController by localAiControllerDelegate
+    private val categoryControllerDelegate = lazy {
+        CategoryController(
+            store = SQLiteUserCategoryStore(this),
+            suggestionEngine = CategorySuggestionEngine(vectorIndexStore),
+            vectorSpaceId = vectorIndexStore.vectorSpaceId,
+            postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
+            publishState = { categoryState = it },
+        )
+    }
+    private val categoryController by categoryControllerDelegate
     private var permissionInitialized = false
     private var permission by mutableStateOf(MediaPermissionSnapshot())
     private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
@@ -47,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private var catalogPageFailed by mutableStateOf(false)
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
+    private var categoryState by mutableStateOf(CategoryUiState())
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -58,6 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshPermissionState()
+        categoryController.invalidateCatalog()
         setContent {
             PicadooshTheme {
                 PicadooshApp(
@@ -92,6 +117,10 @@ class MainActivity : ComponentActivity() {
                     onLocalAiSearch = { query ->
                         localAiController.searchByUser(query, currentCatalogItems())
                     },
+                    categoryState = categoryState,
+                    onCreateCategory = categoryController::createCategory,
+                    onAcceptCategorySuggestion = categoryController::accept,
+                    onRejectCategorySuggestion = categoryController::reject,
                 )
             }
         }
@@ -108,6 +137,7 @@ class MainActivity : ComponentActivity() {
         backgroundExecutor.shutdownNow()
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.close()
         if (localAiControllerDelegate.isInitialized()) localAiController.close()
+        if (categoryControllerDelegate.isInitialized()) categoryController.close()
         super.onDestroy()
     }
 
@@ -130,6 +160,7 @@ class MainActivity : ComponentActivity() {
         selectedMedia = null
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.invalidate()
         if (localAiControllerDelegate.isInitialized()) localAiController.invalidateCatalog()
+        if (categoryControllerDelegate.isInitialized()) categoryController.invalidateCatalog()
         if (catalogResult is MediaCatalogResult.Available) {
             catalogResult = MediaCatalogResult.RefreshRequired
         }
@@ -202,6 +233,7 @@ class MainActivity : ComponentActivity() {
                     }
                     catalogLoading = false
                     catalogLoadingMore = false
+                    refreshCategoriesIfAvailable()
                 }
             }
         }
@@ -209,6 +241,22 @@ class MainActivity : ComponentActivity() {
 
     private fun currentCatalogItems(): List<MediaCatalogItem> =
         (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty()
+
+    private fun refreshCategoriesIfAvailable() {
+        val available = catalogResult as? MediaCatalogResult.Available ?: return
+        categoryController.refresh(
+            items = available.items,
+            isComplete = available.nextPageToken == null,
+        )
+    }
+
+    private fun publishLocalAiState(next: LocalAiSearchUiState) {
+        val indexChanged = next.indexedCount != localAiState.indexedCount
+        val completedIndexing = next.taskStatus == LocalAiTaskStatus.COMPLETED &&
+            localAiState.taskStatus != LocalAiTaskStatus.COMPLETED
+        localAiState = next
+        if (indexChanged || completedIndexing) refreshCategoriesIfAvailable()
+    }
 
     private companion object {
         const val CATALOG_PAGE_SIZE = 200

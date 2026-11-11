@@ -925,7 +925,7 @@ private fun CatalogNextPageFooter(
 }
 
 @Composable
-private fun MediaGridCell(
+internal fun MediaGridCell(
     item: MediaCatalogItem,
     thumbnailLoader: MediaThumbnailLoader,
     onSelectItem: (MediaCatalogItem) -> Unit,
@@ -975,7 +975,7 @@ private fun MediaGridCell(
 }
 
 @Composable
-private fun MediaViewer(
+internal fun MediaViewer(
     item: MediaCatalogItem,
     thumbnailLoader: MediaThumbnailLoader,
     onBack: () -> Unit,
@@ -1035,7 +1035,7 @@ private fun MediaViewer(
 }
 
 @Composable
-private fun AsyncThumbnail(
+internal fun AsyncThumbnail(
     contentUri: String,
     loader: MediaThumbnailLoader,
     requestedEdge: Int,

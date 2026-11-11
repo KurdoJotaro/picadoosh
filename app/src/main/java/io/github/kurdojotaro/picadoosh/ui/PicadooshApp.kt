@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
+import io.github.kurdojotaro.picadoosh.CategoryUiState
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
@@ -38,6 +39,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
 
 @Composable
 fun PicadooshApp(
@@ -64,6 +66,10 @@ fun PicadooshApp(
     onCancelLocalAiWork: () -> Unit,
     onClearLocalAiResults: () -> Unit,
     onLocalAiSearch: (String) -> Unit,
+    categoryState: CategoryUiState,
+    onCreateCategory: (String, MediaCatalogItem) -> Unit,
+    onAcceptCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
+    onRejectCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
 ) {
     var navigationState by rememberSaveable(stateSaver = AppNavigationStateSaver) {
         mutableStateOf(
@@ -145,17 +151,23 @@ fun PicadooshApp(
                     modifier = Modifier.padding(contentPadding),
                 )
 
-                AppDestination.CATEGORIES -> DeferredFeatureScreen(
-                    title = stringResource(R.string.navigation_categories),
-                    message = stringResource(R.string.categories_route_description),
-                    onOpenSearch = {
+                AppDestination.CATEGORIES -> CategoriesScreen(
+                    state = categoryState,
+                    localAiModelStatus = localAiState.modelStatus,
+                    selectedItem = selectedItem,
+                    thumbnailLoader = thumbnailLoader,
+                    onRefreshCatalog = onRefreshCatalog,
+                    onLoadNextCatalogPage = onLoadNextCatalogPage,
+                    onSelectItem = onSelectItem,
+                    onCloseViewer = onCloseViewer,
+                    onCreateCategory = onCreateCategory,
+                    onAcceptSuggestion = onAcceptCategorySuggestion,
+                    onRejectSuggestion = onRejectCategorySuggestion,
+                    onOpenLocalAi = {
                         navigationState = AppNavigation.selectTopLevel(
                             navigationState,
                             AppDestination.SMART,
                         )
-                    },
-                    onOpenSettings = {
-                        navigationState = AppNavigation.openSettings(navigationState)
                     },
                     modifier = Modifier.padding(contentPadding),
                 )
