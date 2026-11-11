@@ -83,6 +83,37 @@ class CatalogPageAccumulatorTest {
         assertEquals(null, accumulated.nextPageToken)
     }
 
+    @Test
+    fun `refresh keeps six newer downloads ahead of six hundred one archived images`() {
+        val downloads = (602L..607L).map { id -> item(id, 20_000 + id) }
+        val archive = (1L..601L).map { id -> item(id, 10_000 - id) }
+        val pages = (downloads + archive)
+            .sortedWith(compareByDescending<MediaCatalogItem> { it.modifiedEpochSeconds }
+                .thenByDescending { it.mediaStoreId })
+            .chunked(200)
+        var accumulated = MediaCatalogResult.Available(
+            items = pages.first(),
+            nextPageToken = token(2),
+            windowLimit = 200,
+        )
+
+        pages.drop(1).forEachIndexed { index, items ->
+            accumulated = CatalogPageAccumulator.append(
+                accumulated,
+                MediaCatalogResult.Available(
+                    items = items,
+                    nextPageToken = if (index == pages.drop(1).lastIndex) null else token(index + 3L),
+                    windowLimit = 200,
+                ),
+            )
+        }
+
+        assertEquals(607, accumulated.items.size)
+        assertEquals((607L downTo 602L).toList(), accumulated.items.take(6).map { it.mediaStoreId })
+        assertEquals(607, accumulated.items.map { it.contentUri }.distinct().size)
+        assertEquals(null, accumulated.nextPageToken)
+    }
+
     private fun token(generation: Long = 1) = MediaCatalogPageToken(
         streamPositions = emptyList(),
         volumeRevisions = listOf(

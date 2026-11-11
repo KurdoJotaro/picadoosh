@@ -67,29 +67,19 @@ private class AndroidMediaStoreQuerySource(
             MediaStore.MediaColumns.RELATIVE_PATH,
         )
         val queryArgs = Bundle().apply {
-            putStringArray(
-                ContentResolver.QUERY_ARG_SORT_COLUMNS,
-                arrayOf(MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns._ID),
-            )
-            putInt(
-                ContentResolver.QUERY_ARG_SORT_DIRECTION,
-                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING,
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SORT_ORDER,
+                MediaStoreCatalogQuerySpec.SORT_ORDER,
             )
             putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
             if (after != null) {
                 putString(
                     ContentResolver.QUERY_ARG_SQL_SELECTION,
-                    "(${MediaStore.MediaColumns.DATE_MODIFIED} < ?) OR " +
-                        "(${MediaStore.MediaColumns.DATE_MODIFIED} = ? AND " +
-                        "${MediaStore.MediaColumns._ID} < ?)",
+                    MediaStoreCatalogQuerySpec.AFTER_SELECTION,
                 )
                 putStringArray(
                     ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                    arrayOf(
-                        after.modifiedEpochSeconds.toString(),
-                        after.modifiedEpochSeconds.toString(),
-                        after.mediaStoreId.toString(),
-                    ),
+                    MediaStoreCatalogQuerySpec.afterSelectionArgs(after),
                 )
             }
         }
