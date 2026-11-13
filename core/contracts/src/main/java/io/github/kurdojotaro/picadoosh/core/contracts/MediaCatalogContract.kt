@@ -5,6 +5,23 @@ enum class MediaKind {
     VIDEO,
 }
 
+enum class MediaCatalogSort {
+    NEWEST_FIRST,
+    OLDEST_FIRST,
+    ;
+
+    fun opposite(): MediaCatalogSort = when (this) {
+        NEWEST_FIRST -> OLDEST_FIRST
+        OLDEST_FIRST -> NEWEST_FIRST
+    }
+}
+
+enum class MediaCatalogFilter {
+    ALL,
+    IMAGES,
+    VIDEOS,
+}
+
 data class MediaCatalogItem(
     val mediaStoreId: Long,
     val volumeName: String,
@@ -42,6 +59,8 @@ data class MediaCatalogVolumeRevision(
 data class MediaCatalogPageToken(
     val streamPositions: List<MediaCatalogStreamPosition>,
     val volumeRevisions: List<MediaCatalogVolumeRevision>,
+    val sort: MediaCatalogSort = MediaCatalogSort.NEWEST_FIRST,
+    val filter: MediaCatalogFilter = MediaCatalogFilter.ALL,
 ) {
     init {
         require(streamPositions.map { it.stream }.distinct().size == streamPositions.size) {
@@ -54,16 +73,18 @@ data class MediaCatalogPageToken(
 
     fun positionFor(stream: MediaCatalogStreamKey): MediaCatalogPagePosition? =
         streamPositions.firstOrNull { it.stream == stream }?.position
+
 }
 
 sealed interface MediaCatalogResult {
     data class Available(
         val items: List<MediaCatalogItem>,
         val nextPageToken: MediaCatalogPageToken? = null,
+        val previousPageToken: MediaCatalogPageToken? = null,
         val windowLimit: Int? = null,
     ) : MediaCatalogResult {
         val isTruncated: Boolean
-            get() = nextPageToken != null
+            get() = nextPageToken != null || previousPageToken != null
     }
 
     data object PermissionRequired : MediaCatalogResult
@@ -85,6 +106,8 @@ interface ReadOnlyMediaCatalog {
         permission: MediaPermissionSnapshot,
         limit: Int,
         after: MediaCatalogPageToken? = null,
+        sort: MediaCatalogSort = MediaCatalogSort.NEWEST_FIRST,
+        filter: MediaCatalogFilter = MediaCatalogFilter.ALL,
     ): MediaCatalogResult
 
     fun checkReadability(item: MediaCatalogItem): MediaUriReadability

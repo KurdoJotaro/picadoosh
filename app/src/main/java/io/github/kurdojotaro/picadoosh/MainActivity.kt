@@ -10,8 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogSort
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
@@ -30,6 +32,9 @@ class MainActivity : ComponentActivity() {
     private val catalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
+    private val indexCandidateSource by lazy {
+        MediaCatalogIndexCandidateSource(mediaCatalog, permissionReader::readCurrent)
+    }
     private val thumbnailLoaderDelegate = lazy { MediaThumbnailLoader(contentResolver) }
     private val thumbnailLoader by thumbnailLoaderDelegate
     private val vectorIndexStore by lazy {
@@ -68,6 +73,11 @@ class MainActivity : ComponentActivity() {
     private var catalogLoading by mutableStateOf(false)
     private var catalogLoadingMore by mutableStateOf(false)
     private var catalogPageFailed by mutableStateOf(false)
+    private var catalogSort by mutableStateOf(MediaCatalogSort.NEWEST_FIRST)
+    private var catalogFilter by mutableStateOf(MediaCatalogFilter.ALL)
+    private var catalogJump by mutableStateOf(CatalogJump.NONE)
+    private var catalogJumpSequence by mutableStateOf(0L)
+    private var catalogWindow: CatalogWindow? = null
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
     private var categoryState by mutableStateOf(CategoryUiState())
@@ -81,6 +91,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        catalogSort = savedInstanceState?.getString(STATE_CATALOG_SORT)
+            ?.let { value -> runCatching { MediaCatalogSort.valueOf(value) }.getOrNull() }
+            ?: MediaCatalogSort.NEWEST_FIRST
+        catalogFilter = savedInstanceState?.getString(STATE_CATALOG_FILTER)
+            ?.let { value -> runCatching { MediaCatalogFilter.valueOf(value) }.getOrNull() }
+            ?: MediaCatalogFilter.ALL
         refreshPermissionState()
         categoryController.invalidateCatalog()
         setContent {
@@ -93,6 +109,10 @@ class MainActivity : ComponentActivity() {
                     catalogLoading = catalogLoading,
                     catalogLoadingMore = catalogLoadingMore,
                     catalogPageFailed = catalogPageFailed,
+                    catalogSort = catalogSort,
+                    catalogFilter = catalogFilter,
+                    catalogJump = catalogJump,
+                    catalogJumpSequence = catalogJumpSequence,
                     selectedItem = GalleryPresentation.retainSelection(
                         selectedMedia,
                         permission,
@@ -103,19 +123,23 @@ class MainActivity : ComponentActivity() {
                     onRequestPermission = ::requestMediaPermission,
                     onRefreshCatalog = ::refreshCatalog,
                     onLoadNextCatalogPage = ::loadNextCatalogPage,
+                    onLoadPreviousCatalogPage = ::loadPreviousCatalogPage,
+                    onCatalogQueryChange = ::changeCatalogQuery,
+                    onJumpToCatalogStart = ::jumpToCatalogStart,
+                    onJumpToCatalogEnd = ::jumpToCatalogEnd,
                     onSelectItem = { selectedMedia = it },
                     onCloseViewer = { selectedMedia = null },
                     localAiState = localAiState,
                     onVerifyLocalAiModel = { localAiController.verifyModelByUser() },
                     onStartLocalAiIndex = {
-                        localAiController.startIndexingByUser(currentCatalogItems())
+                        localAiController.startIndexingByUser(::enumerateIndexCandidates)
                     },
                     onPauseLocalAiIndex = { localAiController.pauseByUser() },
                     onResumeLocalAiIndex = { localAiController.resumeByUser() },
                     onCancelLocalAiWork = { localAiController.cancelByUser() },
                     onClearLocalAiResults = { localAiController.clearSearchResultsByUser() },
                     onLocalAiSearch = { query ->
-                        localAiController.searchByUser(query, currentCatalogItems())
+                        localAiController.searchByUser(query, ::enumerateIndexCandidates)
                     },
                     categoryState = categoryState,
                     onCreateCategory = categoryController::createCategory,
@@ -141,6 +165,12 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_CATALOG_SORT, catalogSort.name)
+        outState.putString(STATE_CATALOG_FILTER, catalogFilter.name)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun requestMediaPermission() {
         invalidateCatalogRequests()
         permissionLauncher.launch(
@@ -157,6 +187,7 @@ class MainActivity : ComponentActivity() {
         catalogLoading = false
         catalogLoadingMore = false
         catalogPageFailed = false
+        catalogWindow = null
         selectedMedia = null
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.invalidate()
         if (localAiControllerDelegate.isInitialized()) localAiController.invalidateCatalog()
@@ -178,19 +209,45 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshCatalog() {
-        requestCatalogPage(after = null, append = false)
+        requestCatalogPage(token = null, mode = CatalogLoadMode.START)
     }
 
     private fun loadNextCatalogPage() {
         if (catalogLoading || catalogLoadingMore) return
-        val current = catalogResult as? MediaCatalogResult.Available ?: return
-        val nextPageToken = current.nextPageToken ?: return
-        requestCatalogPage(after = nextPageToken, append = true)
+        val nextPageToken = catalogWindow?.nextPageToken ?: return
+        requestCatalogPage(token = nextPageToken, mode = CatalogLoadMode.APPEND)
+    }
+
+    private fun loadPreviousCatalogPage() {
+        if (catalogLoading || catalogLoadingMore) return
+        val previousPageToken = catalogWindow?.previousPageToken ?: return
+        requestCatalogPage(token = previousPageToken, mode = CatalogLoadMode.PREPEND)
+    }
+
+    private fun changeCatalogQuery(sort: MediaCatalogSort, filter: MediaCatalogFilter) {
+        if (catalogSort == sort && catalogFilter == filter) return
+        catalogRequestGate.invalidate()
+        catalogSort = sort
+        catalogFilter = filter
+        catalogWindow = null
+        catalogResult = null
+        selectedMedia = null
+        requestCatalogPage(token = null, mode = CatalogLoadMode.START)
+    }
+
+    private fun jumpToCatalogStart() {
+        if (catalogLoading || catalogLoadingMore) return
+        requestCatalogPage(token = null, mode = CatalogLoadMode.START)
+    }
+
+    private fun jumpToCatalogEnd() {
+        if (catalogLoading || catalogLoadingMore) return
+        requestCatalogPage(token = null, mode = CatalogLoadMode.END)
     }
 
     private fun requestCatalogPage(
-        after: MediaCatalogPageToken?,
-        append: Boolean,
+        token: MediaCatalogPageToken?,
+        mode: CatalogLoadMode,
     ) {
         val requestGeneration = catalogRequestGate.beginRequest()
         val permissionAtStart = permissionReader.readCurrent()
@@ -204,12 +261,24 @@ class MainActivity : ComponentActivity() {
         }
 
         catalogPageFailed = false
-        if (append) catalogLoadingMore = true else catalogLoading = true
+        if (mode == CatalogLoadMode.APPEND || mode == CatalogLoadMode.PREPEND) {
+            catalogLoadingMore = true
+        } else {
+            catalogLoading = true
+        }
+        val requestedSort = when (mode) {
+            CatalogLoadMode.END -> catalogSort.opposite()
+            CatalogLoadMode.PREPEND -> catalogSort.opposite()
+            else -> catalogSort
+        }
+        val requestedFilter = catalogFilter
         backgroundExecutor.execute {
             val result = mediaCatalog.readVisibleMedia(
                 permission = permissionAtStart,
                 limit = CATALOG_PAGE_SIZE,
-                after = after,
+                after = token,
+                sort = requestedSort,
+                filter = requestedFilter,
             )
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
@@ -219,16 +288,50 @@ class MainActivity : ComponentActivity() {
                         permissionChange = permissionAfterQuery.changeFrom(permissionAtStart)
                         permission = permissionAfterQuery
                         catalogResult = MediaCatalogResult.AccessRevokedOrMissing
-                    } else if (append && result == MediaCatalogResult.QueryFailed) {
+                    } else if (
+                        (mode == CatalogLoadMode.APPEND || mode == CatalogLoadMode.PREPEND) &&
+                        result == MediaCatalogResult.QueryFailed
+                    ) {
                         catalogPageFailed = true
-                    } else if (append && result is MediaCatalogResult.Available) {
-                        val current = catalogResult as? MediaCatalogResult.Available
-                        catalogResult = if (current == null) {
-                            MediaCatalogResult.RefreshRequired
+                    } else if (result is MediaCatalogResult.Available) {
+                        val nextWindow = when (mode) {
+                            CatalogLoadMode.START -> CatalogWindow.fromStart(
+                                result,
+                                catalogSort,
+                                catalogFilter,
+                            )
+                            CatalogLoadMode.END -> CatalogWindow.fromEnd(
+                                result,
+                                catalogSort,
+                                catalogFilter,
+                            )
+                            CatalogLoadMode.APPEND -> {
+                                val current = catalogWindow
+                                if (current == null || token == null) null else current.append(token, result)
+                            }
+                            CatalogLoadMode.PREPEND -> {
+                                val current = catalogWindow
+                                if (current == null || token == null) null else current.prepend(token, result)
+                            }
+                        }
+                        if (nextWindow == null) {
+                            catalogResult = MediaCatalogResult.RefreshRequired
                         } else {
-                            CatalogPageAccumulator.append(current, result)
+                            catalogWindow = nextWindow
+                            catalogResult = nextWindow.asResult(CATALOG_PAGE_SIZE)
+                            if (mode == CatalogLoadMode.START || mode == CatalogLoadMode.END) {
+                                catalogJump = if (mode == CatalogLoadMode.END) {
+                                    CatalogJump.END
+                                } else {
+                                    CatalogJump.START
+                                }
+                                catalogJumpSequence += 1
+                            }
                         }
                     } else {
+                        if (mode == CatalogLoadMode.START || mode == CatalogLoadMode.END) {
+                            catalogWindow = null
+                        }
                         catalogResult = result
                     }
                     catalogLoading = false
@@ -239,14 +342,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun currentCatalogItems(): List<MediaCatalogItem> =
-        (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty()
+    private fun enumerateIndexCandidates(
+        permissionAtStart: MediaPermissionSnapshot,
+        isCancelled: () -> Boolean,
+    ): IndexCandidateInventoryResult = indexCandidateSource.enumerate(permissionAtStart, isCancelled)
 
     private fun refreshCategoriesIfAvailable() {
         val available = catalogResult as? MediaCatalogResult.Available ?: return
         categoryController.refresh(
             items = available.items,
-            isComplete = available.nextPageToken == null,
+            isComplete = available.nextPageToken == null && available.previousPageToken == null,
         )
     }
 
@@ -260,5 +365,11 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val CATALOG_PAGE_SIZE = 200
+        const val STATE_CATALOG_SORT = "catalog.sort"
+        const val STATE_CATALOG_FILTER = "catalog.filter"
     }
+
+    private enum class CatalogLoadMode { START, END, APPEND, PREPEND }
 }
+
+enum class CatalogJump { NONE, START, END }

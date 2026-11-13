@@ -248,6 +248,7 @@ class LocalAiIndexingControlInstrumentedTest {
         indexStore = indexStore,
         artifactVerifier = { ModelArtifactVerification.Verified(it, "synthetic-test") },
         imageBytesReader = { ByteArray(it.sizeBytes.toInt()) { 7 } },
+        embeddingInputPreparer = { it },
     )
 
     private fun item(id: Long) = MediaCatalogItem(

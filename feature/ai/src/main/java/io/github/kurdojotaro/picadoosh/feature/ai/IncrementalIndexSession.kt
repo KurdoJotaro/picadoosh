@@ -42,6 +42,7 @@ class IncrementalIndexSession(
     private var state = IndexSessionState.IDLE
     private var activeCandidate: IndexCandidate? = null
     private var failedStableKey: String? = null
+    private var rejectedCount = 0
     private val pendingEntries = mutableListOf<VectorIndexEntry>()
     private var persistedCursor = 0
     private var storedEntryCount: Int? = null
@@ -96,6 +97,19 @@ class IncrementalIndexSession(
         state = IndexSessionState.FAILED
     }
 
+    /** Records an item-local failure without producing an embedding or retrying automatically. */
+    fun rejectCurrent(candidate: IndexCandidate) {
+        check(state == IndexSessionState.RUNNING && activeCandidate == candidate) {
+            "Rejection does not belong to the active candidate"
+        }
+        failedStableKey = candidate.identity.stableKey
+        rejectedCount += 1
+        cursor += 1
+        activeCandidate = null
+        if (pendingEntries.size >= checkpointSize || cursor >= candidates.size) checkpoint()
+        if (cursor >= candidates.size) state = IndexSessionState.COMPLETED
+    }
+
     fun pauseByUser() {
         check(state == IndexSessionState.RUNNING && activeCandidate == null) {
             "Indexing can only pause between items"
@@ -121,9 +135,9 @@ class IncrementalIndexSession(
     fun progress(): IndexProgress = IndexProgress(
         state = state,
         total = candidates.size,
-        processed = cursor + if (failedStableKey == null) 0 else 1,
-        succeeded = cursor,
-        failed = if (failedStableKey == null) 0 else 1,
+        processed = cursor + if (state == IndexSessionState.FAILED) 1 else 0,
+        succeeded = cursor - rejectedCount,
+        failed = rejectedCount + if (state == IndexSessionState.FAILED) 1 else 0,
         skipped = 0,
         persisted = persistedCursor,
         failedStableKey = failedStableKey,

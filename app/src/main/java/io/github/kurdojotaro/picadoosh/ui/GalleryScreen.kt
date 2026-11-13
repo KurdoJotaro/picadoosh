@@ -79,11 +79,14 @@ import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
+import io.github.kurdojotaro.picadoosh.CatalogJump
 import io.github.kurdojotaro.picadoosh.ThumbnailFailure
 import io.github.kurdojotaro.picadoosh.ThumbnailLoadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogSort
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionScope
@@ -104,11 +107,19 @@ fun GalleryScreen(
     catalogLoading: Boolean,
     catalogLoadingMore: Boolean = false,
     catalogPageFailed: Boolean = false,
+    catalogSort: MediaCatalogSort = MediaCatalogSort.NEWEST_FIRST,
+    catalogFilter: MediaCatalogFilter = MediaCatalogFilter.ALL,
+    catalogJump: CatalogJump = CatalogJump.NONE,
+    catalogJumpSequence: Long = 0,
     selectedItem: MediaCatalogItem?,
     thumbnailLoader: MediaThumbnailLoader,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onLoadNextCatalogPage: () -> Unit = {},
+    onLoadPreviousCatalogPage: () -> Unit = {},
+    onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit = { _, _ -> },
+    onJumpToCatalogStart: () -> Unit = {},
+    onJumpToCatalogEnd: () -> Unit = {},
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     modifier: Modifier = Modifier,
@@ -151,11 +162,19 @@ fun GalleryScreen(
                     catalogLoading = catalogLoading,
                     catalogLoadingMore = catalogLoadingMore,
                     catalogPageFailed = catalogPageFailed,
+                    catalogSort = catalogSort,
+                    catalogFilter = catalogFilter,
+                    catalogJump = catalogJump,
+                    catalogJumpSequence = catalogJumpSequence,
                     thumbnailLoader = thumbnailLoader,
                     catalogLimit = catalogLimit,
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
+                    onLoadPreviousCatalogPage = onLoadPreviousCatalogPage,
+                    onCatalogQueryChange = onCatalogQueryChange,
+                    onJumpToCatalogStart = onJumpToCatalogStart,
+                    onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
                     localAiState = localAiState,
                     onVerifyLocalAiModel = onVerifyLocalAiModel,
@@ -184,11 +203,19 @@ private fun GalleryCatalog(
     catalogLoading: Boolean,
     catalogLoadingMore: Boolean,
     catalogPageFailed: Boolean,
+    catalogSort: MediaCatalogSort,
+    catalogFilter: MediaCatalogFilter,
+    catalogJump: CatalogJump,
+    catalogJumpSequence: Long,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onLoadNextCatalogPage: () -> Unit,
+    onLoadPreviousCatalogPage: () -> Unit,
+    onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    onJumpToCatalogStart: () -> Unit,
+    onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     localAiState: LocalAiSearchUiState,
     onVerifyLocalAiModel: () -> Unit,
@@ -374,6 +401,14 @@ private fun GalleryCatalog(
                 catalogLimit = catalogLimit,
                 onSelectItem = onSelectItem,
                 onLoadNextPage = onLoadNextCatalogPage,
+                onLoadPreviousPage = onLoadPreviousCatalogPage,
+                catalogSort = catalogSort,
+                catalogFilter = catalogFilter,
+                catalogJump = catalogJump,
+                catalogJumpSequence = catalogJumpSequence,
+                onCatalogQueryChange = onCatalogQueryChange,
+                onJumpToCatalogStart = onJumpToCatalogStart,
+                onJumpToCatalogEnd = onJumpToCatalogEnd,
                 gridState = gridState,
                 localAiState = localAiState,
                 localAiEnabled = showLocalAi,
@@ -557,6 +592,8 @@ private fun LocalAiSearchUiState.localAiStatusText(): String {
                 LocalAiFailure.MEDIA_UNAVAILABLE -> R.string.local_ai_failure_media
                 LocalAiFailure.MEDIA_TOO_LARGE -> R.string.local_ai_failure_large
                 LocalAiFailure.INDEX_UNAVAILABLE -> R.string.local_ai_failure_index
+                LocalAiFailure.CATALOG_CHANGED -> R.string.local_ai_failure_catalog
+                LocalAiFailure.CAPACITY_EXCEEDED -> R.string.local_ai_failure_capacity
                 LocalAiFailure.RUNTIME_ERROR -> R.string.local_ai_failure_runtime
             },
         )
@@ -605,6 +642,14 @@ private fun GalleryResultContent(
     catalogLimit: Int,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onLoadNextPage: () -> Unit,
+    onLoadPreviousPage: () -> Unit,
+    catalogSort: MediaCatalogSort,
+    catalogFilter: MediaCatalogFilter,
+    catalogJump: CatalogJump,
+    catalogJumpSequence: Long,
+    onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    onJumpToCatalogStart: () -> Unit,
+    onJumpToCatalogEnd: () -> Unit,
     gridState: LazyGridState,
     localAiState: LocalAiSearchUiState,
     localAiEnabled: Boolean,
@@ -700,9 +745,18 @@ private fun GalleryResultContent(
                 gridState = gridState,
                 semanticMode = true,
                 nextPageToken = null,
+                previousPageToken = null,
                 loadingMore = false,
                 pageFailed = false,
                 onLoadNextPage = {},
+                onLoadPreviousPage = {},
+                catalogSort = catalogSort,
+                catalogFilter = catalogFilter,
+                catalogJump = CatalogJump.NONE,
+                catalogJumpSequence = 0,
+                onCatalogQueryChange = { _, _ -> },
+                onJumpToCatalogStart = {},
+                onJumpToCatalogEnd = {},
                 modifier = modifier,
             )
         }
@@ -759,9 +813,18 @@ private fun GalleryResultContent(
                                 gridState = gridState,
                                 semanticMode = false,
                                 nextPageToken = result.nextPageToken,
+                                previousPageToken = result.previousPageToken,
                                 loadingMore = loadingMore,
                                 pageFailed = pageFailed,
                                 onLoadNextPage = onLoadNextPage,
+                                onLoadPreviousPage = onLoadPreviousPage,
+                                catalogSort = catalogSort,
+                                catalogFilter = catalogFilter,
+                                catalogJump = catalogJump,
+                                catalogJumpSequence = catalogJumpSequence,
+                                onCatalogQueryChange = onCatalogQueryChange,
+                                onJumpToCatalogStart = onJumpToCatalogStart,
+                                onJumpToCatalogEnd = onJumpToCatalogEnd,
                                 modifier = modifier,
                             )
                         }
@@ -781,17 +844,29 @@ private fun MediaGrid(
     gridState: LazyGridState,
     semanticMode: Boolean,
     nextPageToken: MediaCatalogPageToken?,
+    previousPageToken: MediaCatalogPageToken?,
     loadingMore: Boolean,
     pageFailed: Boolean,
     onLoadNextPage: () -> Unit,
+    onLoadPreviousPage: () -> Unit,
+    catalogSort: MediaCatalogSort,
+    catalogFilter: MediaCatalogFilter,
+    catalogJump: CatalogJump,
+    catalogJumpSequence: Long,
+    onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    onJumpToCatalogStart: () -> Unit,
+    onJumpToCatalogEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var filterName by rememberSaveable { mutableStateOf(GalleryFilter.ALL.name) }
-    var sortName by rememberSaveable { mutableStateOf(GallerySort.NEWEST_FIRST.name) }
-    val filter = GalleryFilter.valueOf(filterName)
-    val sort = GallerySort.valueOf(sortName)
-    val visibleItems = remember(items, filter, sort, semanticMode) {
-        if (semanticMode) items else GalleryPresentation.visibleItems(items, filter, sort)
+    val visibleItems = items
+    var appliedJumpSequence by remember { mutableStateOf(-1L) }
+    LaunchedEffect(catalogJumpSequence) {
+        if (!semanticMode && catalogJumpSequence > 0 && visibleItems.isNotEmpty()) {
+            gridState.scrollToItem(
+                if (catalogJump == CatalogJump.END) visibleItems.lastIndex else 0,
+            )
+        }
+        appliedJumpSequence = catalogJumpSequence
     }
     Column(modifier = modifier.fillMaxSize()) {
         if (!semanticMode) {
@@ -801,17 +876,17 @@ private fun MediaGrid(
                     .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                GalleryFilter.entries.forEach { option ->
+                MediaCatalogFilter.entries.forEach { option ->
                     FilterChip(
                         modifier = Modifier.weight(1f),
-                        selected = filter == option,
-                        onClick = { filterName = option.name },
+                        selected = catalogFilter == option,
+                        onClick = { onCatalogQueryChange(catalogSort, option) },
                         label = {
                             Text(
                                 when (option) {
-                                    GalleryFilter.ALL -> stringResource(R.string.gallery_filter_all)
-                                    GalleryFilter.IMAGES -> stringResource(R.string.gallery_filter_images)
-                                    GalleryFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
+                                    MediaCatalogFilter.ALL -> stringResource(R.string.gallery_filter_all)
+                                    MediaCatalogFilter.IMAGES -> stringResource(R.string.gallery_filter_images)
+                                    MediaCatalogFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
                                 },
                             )
                         },
@@ -830,22 +905,23 @@ private fun MediaGrid(
                 if (semanticMode) {
                     stringResource(R.string.local_ai_result_count, visibleItems.size)
                 } else {
-                    stringResource(R.string.media_catalog_count, visibleItems.size, catalogLimit)
+                    stringResource(R.string.media_catalog_loaded_count, visibleItems.size)
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (!semanticMode) {
                 TextButton(
                     onClick = {
-                        sortName = if (sort == GallerySort.NEWEST_FIRST) {
-                            GallerySort.OLDEST_FIRST.name
+                        val nextSort = if (catalogSort == MediaCatalogSort.NEWEST_FIRST) {
+                            MediaCatalogSort.OLDEST_FIRST
                         } else {
-                            GallerySort.NEWEST_FIRST.name
+                            MediaCatalogSort.NEWEST_FIRST
                         }
+                        onCatalogQueryChange(nextSort, catalogFilter)
                     },
                 ) {
                     Text(
-                        if (sort == GallerySort.NEWEST_FIRST) {
+                        if (catalogSort == MediaCatalogSort.NEWEST_FIRST) {
                             stringResource(R.string.gallery_sort_newest)
                         } else {
                             stringResource(R.string.gallery_sort_oldest)
@@ -854,7 +930,26 @@ private fun MediaGrid(
                 }
             }
         }
-        if (visibleItems.isEmpty() && nextPageToken == null) {
+        if (!semanticMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    modifier = Modifier.weight(1f),
+                    enabled = !loadingMore,
+                    onClick = onJumpToCatalogStart,
+                ) { Text(stringResource(R.string.gallery_jump_start)) }
+                TextButton(
+                    modifier = Modifier.weight(1f),
+                    enabled = !loadingMore,
+                    onClick = onJumpToCatalogEnd,
+                ) { Text(stringResource(R.string.gallery_jump_end)) }
+            }
+        }
+        if (visibleItems.isEmpty() && nextPageToken == null && previousPageToken == null) {
             CenteredState(Modifier.weight(1f)) {
                 Text(stringResource(R.string.gallery_filter_empty))
             }
@@ -867,6 +962,20 @@ private fun MediaGrid(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (!semanticMode && previousPageToken != null) {
+                    item(
+                        key = "catalog-previous-page",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        CatalogPreviousPageHeader(
+                            pageToken = previousPageToken,
+                            loading = loadingMore,
+                            failed = pageFailed,
+                            autoLoad = appliedJumpSequence == catalogJumpSequence,
+                            onLoadPreviousPage = onLoadPreviousPage,
+                        )
+                    }
+                }
                 items(visibleItems, key = { it.contentUri }) { item ->
                     MediaGridCell(item, thumbnailLoader, onSelectItem)
                 }
@@ -889,6 +998,20 @@ private fun MediaGrid(
 }
 
 @Composable
+private fun CatalogPreviousPageHeader(
+    pageToken: MediaCatalogPageToken,
+    loading: Boolean,
+    failed: Boolean,
+    autoLoad: Boolean,
+    onLoadPreviousPage: () -> Unit,
+) {
+    LaunchedEffect(pageToken, loading, failed, autoLoad) {
+        if (autoLoad && !loading && !failed) onLoadPreviousPage()
+    }
+    CatalogPageProgress(loading, failed, onLoadPreviousPage)
+}
+
+@Composable
 private fun CatalogNextPageFooter(
     pageToken: MediaCatalogPageToken,
     loading: Boolean,
@@ -898,6 +1021,15 @@ private fun CatalogNextPageFooter(
     LaunchedEffect(pageToken, loading, failed) {
         if (!loading && !failed) onLoadNextPage()
     }
+    CatalogPageProgress(loading, failed, onLoadNextPage)
+}
+
+@Composable
+private fun CatalogPageProgress(
+    loading: Boolean,
+    failed: Boolean,
+    retry: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -916,7 +1048,7 @@ private fun CatalogNextPageFooter(
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
                 )
-                Button(onClick = onLoadNextPage) {
+                Button(onClick = retry) {
                     Text(stringResource(R.string.media_catalog_retry_more))
                 }
             }

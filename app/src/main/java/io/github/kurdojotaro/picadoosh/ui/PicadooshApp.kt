@@ -31,12 +31,15 @@ import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
 import io.github.kurdojotaro.picadoosh.CategoryUiState
+import io.github.kurdojotaro.picadoosh.CatalogJump
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogSort
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
@@ -50,12 +53,20 @@ fun PicadooshApp(
     catalogLoading: Boolean,
     catalogLoadingMore: Boolean = false,
     catalogPageFailed: Boolean = false,
+    catalogSort: MediaCatalogSort,
+    catalogFilter: MediaCatalogFilter,
+    catalogJump: CatalogJump,
+    catalogJumpSequence: Long,
     selectedItem: MediaCatalogItem?,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onLoadNextCatalogPage: () -> Unit = {},
+    onLoadPreviousCatalogPage: () -> Unit = {},
+    onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    onJumpToCatalogStart: () -> Unit,
+    onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     localAiState: LocalAiSearchUiState,
@@ -112,11 +123,19 @@ fun PicadooshApp(
                     catalogLoading = catalogLoading,
                     catalogLoadingMore = catalogLoadingMore,
                     catalogPageFailed = catalogPageFailed,
+                    catalogSort = catalogSort,
+                    catalogFilter = catalogFilter,
+                    catalogJump = catalogJump,
+                    catalogJumpSequence = catalogJumpSequence,
                     selectedItem = selectedItem,
                     thumbnailLoader = thumbnailLoader,
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
+                    onLoadPreviousCatalogPage = onLoadPreviousCatalogPage,
+                    onCatalogQueryChange = onCatalogQueryChange,
+                    onJumpToCatalogStart = onJumpToCatalogStart,
+                    onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     localAiState = localAiState,
