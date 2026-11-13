@@ -26,6 +26,24 @@ import org.junit.Test
 
 class CategoryControllerTest {
     @Test
+    fun completeCategoryInventoryKeepsAllSourceFoldersBeyondGalleryFirstPage() {
+        val states = mutableListOf<CategoryUiState>()
+        val controller = controller(FakeCategoryStore(), emptyIndex(), states)
+        val items = (1L..200L).map { item(it, relativePath = "Pictures/First/") } +
+            (201L..611L).map { item(it, relativePath = "Pictures/Later/") }
+
+        controller.refresh(items, isComplete = true)
+
+        val state = states.last()
+        assertEquals(611, state.loadedMediaCount)
+        assertEquals(
+            mapOf("Pictures/First" to 200, "Pictures/Later" to 411),
+            state.sourceFolders.associate { it.displayName to it.items.size },
+        )
+        controller.close()
+    }
+
+    @Test
     fun sourceFoldersUseRealMetadataAndDoNotClaimCompleteCatalog() {
         val states = mutableListOf<CategoryUiState>()
         val controller = controller(FakeCategoryStore(), emptyIndex(), states)
@@ -73,6 +91,83 @@ class CategoryControllerTest {
         content = states.last().userCategories.single()
         assertTrue(content.suggestions.isEmpty())
         assertEquals(3, store.snapshot.decisions.size)
+        controller.close()
+    }
+
+    @Test
+    fun bulkAcceptAndRejectAffectOnlySelectedCurrentSuggestionsAndAreIdempotent() {
+        val store = FakeCategoryStore()
+        val index = InMemoryVectorIndexStore(VECTOR_SPACE, 8).apply {
+            replace(entry(item(1), vector(1f, 0f)))
+            replace(entry(item(2), vector(0.9f, 0.1f)))
+            replace(entry(item(3), vector(0.8f, 0.2f)))
+            replace(entry(item(4), vector(0.7f, 0.3f)))
+        }
+        val states = mutableListOf<CategoryUiState>()
+        val controller = controller(store, index, states)
+        val catalog = listOf(item(1), item(2), item(3), item(4))
+        controller.refresh(catalog, isComplete = true)
+        controller.createCategory("Kediler", catalog.first())
+        val categoryId = states.last().userCategories.single().category.id
+
+        controller.acceptSelected(categoryId, listOf(catalog[1], catalog[3]))
+        var content = states.last().userCategories.single()
+        assertEquals(listOf(1L, 2L, 4L), content.acceptedItems.map { it.mediaStoreId })
+        assertEquals(listOf(3L), content.suggestions.map { it.item.mediaStoreId })
+
+        controller.acceptSelected(categoryId, listOf(catalog[1], catalog[3]))
+        assertEquals(CategoryUiFailure.DECISION_CONFLICT, states.last().failure)
+        assertEquals(3, store.snapshot.decisions.size)
+
+        controller.rejectSelected(categoryId, listOf(catalog[2]))
+        content = states.last().userCategories.single()
+        assertTrue(content.suggestions.isEmpty())
+        assertEquals(4, store.snapshot.decisions.size)
+        controller.close()
+    }
+
+    @Test
+    fun disappearedSuggestionBlocksWholeBatchEvenWhenMediaIdentityIsStillCurrent() {
+        val store = FakeCategoryStore()
+        val index = InMemoryVectorIndexStore(VECTOR_SPACE, 8).apply {
+            replace(entry(item(1), vector(1f, 0f)))
+            replace(entry(item(2), vector(0.9f, 0.1f)))
+            replace(entry(item(3), vector(0.8f, 0.2f)))
+        }
+        val states = mutableListOf<CategoryUiState>()
+        val controller = controller(store, index, states)
+        val catalog = listOf(item(1), item(2), item(3))
+        controller.refresh(catalog, isComplete = true)
+        controller.createCategory("Kediler", catalog.first())
+        val categoryId = states.last().userCategories.single().category.id
+        controller.accept(categoryId, catalog[1])
+
+        controller.acceptSelected(categoryId, listOf(catalog[1], catalog[2]))
+
+        assertEquals(CategoryUiFailure.DECISION_CONFLICT, states.last().failure)
+        assertEquals(listOf(1L, 2L), store.snapshot.decisions.map { it.media.mediaStoreId })
+        controller.close()
+    }
+
+    @Test
+    fun staleItemInBulkSelectionFailsClosedWithoutPartialDecisionWrites() {
+        val store = FakeCategoryStore()
+        val index = InMemoryVectorIndexStore(VECTOR_SPACE, 8).apply {
+            replace(entry(item(1), vector(1f, 0f)))
+            replace(entry(item(2), vector(0.9f, 0.1f)))
+            replace(entry(item(3), vector(0.8f, 0.2f)))
+        }
+        val states = mutableListOf<CategoryUiState>()
+        val controller = controller(store, index, states)
+        val catalog = listOf(item(1), item(2), item(3))
+        controller.refresh(catalog, isComplete = true)
+        controller.createCategory("Kediler", catalog.first())
+        val categoryId = states.last().userCategories.single().category.id
+
+        controller.acceptSelected(categoryId, listOf(catalog[1], item(3, modified = 99)))
+
+        assertEquals(CategoryUiFailure.STALE_MEDIA, states.last().failure)
+        assertEquals(listOf(1L), store.snapshot.decisions.map { it.media.mediaStoreId })
         controller.close()
     }
 
@@ -256,19 +351,39 @@ private class FakeCategoryStore(
     }
 
     override fun recordDecision(decision: CategoryDecision): UserCategoryWriteResult {
-        if (snapshot.categories.none { it.id == decision.categoryId }) {
+        return recordDecisions(listOf(decision))
+    }
+
+    override fun recordDecisions(decisions: List<CategoryDecision>): UserCategoryWriteResult {
+        if (decisions.isEmpty()) return UserCategoryWriteResult.NoChanges
+        val categoryId = decisions.first().categoryId
+        if (decisions.any { it.categoryId != categoryId }) return UserCategoryWriteResult.Failure
+        if (decisions.map { it.media.stableKey }.distinct().size != decisions.size) {
+            return UserCategoryWriteResult.Failure
+        }
+        if (snapshot.categories.none { it.id == categoryId }) {
             return UserCategoryWriteResult.MissingCategory
         }
-        val existing = snapshot.decisions.firstOrNull {
-            it.categoryId == decision.categoryId && it.media.stableKey == decision.media.stableKey
+        val pending = mutableListOf<CategoryDecision>()
+        decisions.forEach { decision ->
+            val existing = snapshot.decisions.firstOrNull {
+                it.categoryId == decision.categoryId && it.media.stableKey == decision.media.stableKey
+            }
+            if (
+                existing != null &&
+                existing.categoryId == decision.categoryId &&
+                existing.media == decision.media &&
+                existing.kind == decision.kind
+            ) return@forEach
+            if (existing != null) return if (existing.media == decision.media) {
+                UserCategoryWriteResult.Conflict
+            } else {
+                UserCategoryWriteResult.IdentityConflict
+            }
+            pending += decision
         }
-        if (existing == decision) return UserCategoryWriteResult.NoChanges
-        if (existing != null) return if (existing.media == decision.media) {
-            UserCategoryWriteResult.Conflict
-        } else {
-            UserCategoryWriteResult.IdentityConflict
-        }
-        snapshot = UserCategorySnapshot(snapshot.categories, snapshot.decisions + decision)
+        if (pending.isEmpty()) return UserCategoryWriteResult.NoChanges
+        snapshot = UserCategorySnapshot(snapshot.categories, snapshot.decisions + pending)
         return UserCategoryWriteResult.Applied
     }
 

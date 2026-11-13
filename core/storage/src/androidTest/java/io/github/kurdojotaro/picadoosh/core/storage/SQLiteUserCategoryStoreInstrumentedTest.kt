@@ -125,6 +125,55 @@ class SQLiteUserCategoryStoreInstrumentedTest {
     }
 
     @Test
+    fun batchDecisionWriteIsAtomicPersistentAndIdempotent() {
+        val name = testDatabase("batch")
+        val category = category("Kediler")
+        val positive = decision(category.id, media(1), CategoryDecisionKind.POSITIVE_EXAMPLE)
+        val accepted = decision(category.id, media(2), CategoryDecisionKind.ACCEPTED_LABEL)
+        val rejected = decision(category.id, media(3), CategoryDecisionKind.REJECTED_SUGGESTION)
+        SQLiteUserCategoryStore.createForTest(context, name).use { store ->
+            assertEquals(
+                UserCategoryWriteResult.Applied,
+                store.createWithPositiveExample(category, positive),
+            )
+            assertEquals(
+                UserCategoryWriteResult.Applied,
+                store.recordDecisions(listOf(accepted, rejected)),
+            )
+            assertEquals(
+                UserCategoryWriteResult.NoChanges,
+                store.recordDecisions(
+                    listOf(
+                        accepted.copy(createdAtEpochMillis = 99, updatedAtEpochMillis = 99),
+                        rejected.copy(
+                            evidenceVectorSpaceId = "space-b",
+                            createdAtEpochMillis = 99,
+                            updatedAtEpochMillis = 99,
+                        ),
+                    ),
+                ),
+            )
+            assertEquals(
+                UserCategoryWriteResult.Conflict,
+                store.recordDecisions(
+                    listOf(
+                        decision(category.id, media(4), CategoryDecisionKind.ACCEPTED_LABEL),
+                        rejected.copy(kind = CategoryDecisionKind.ACCEPTED_LABEL),
+                    ),
+                ),
+            )
+            val ids = (store.readAll() as UserCategoryReadResult.Success).snapshot.decisions
+                .map { it.media.mediaStoreId }
+            assertEquals(listOf(1L, 2L, 3L), ids)
+        }
+
+        SQLiteUserCategoryStore.createForTest(context, name).use { reopened ->
+            val snapshot = (reopened.readAll() as UserCategoryReadResult.Success).snapshot
+            assertEquals(listOf(1L, 2L, 3L), snapshot.decisions.map { it.media.mediaStoreId })
+        }
+    }
+
+    @Test
     fun unknownSchemaVersionIsRejectedWithoutDeletingDatabase() {
         val name = testDatabase("schema")
         SQLiteUserCategoryStore.createForTest(context, name).use { store ->

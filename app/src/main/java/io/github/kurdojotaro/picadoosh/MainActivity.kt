@@ -30,11 +30,16 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
+    private val categoryCatalogExecutor = Executors.newSingleThreadExecutor()
     private val catalogRequestGate = CatalogRequestGate()
+    private val categoryCatalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
     private val indexCandidateSource by lazy {
         MediaCatalogIndexCandidateSource(mediaCatalog, permissionReader::readCurrent)
+    }
+    private val categoryCatalogSource by lazy {
+        MediaCatalogCategorySource(mediaCatalog, permissionReader::readCurrent)
     }
     private val thumbnailLoaderDelegate = lazy { MediaThumbnailLoader(contentResolver) }
     private val thumbnailLoader by thumbnailLoaderDelegate
@@ -146,6 +151,8 @@ class MainActivity : ComponentActivity() {
                     onCreateCategory = categoryController::createCategory,
                     onAcceptCategorySuggestion = categoryController::accept,
                     onRejectCategorySuggestion = categoryController::reject,
+                    onAcceptSelectedCategorySuggestions = categoryController::acceptSelected,
+                    onRejectSelectedCategorySuggestions = categoryController::rejectSelected,
                 )
             }
         }
@@ -159,7 +166,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         catalogRequestGate.invalidate()
+        categoryCatalogRequestGate.invalidate()
         backgroundExecutor.shutdownNow()
+        categoryCatalogExecutor.shutdownNow()
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.close()
         if (localAiControllerDelegate.isInitialized()) localAiController.close()
         if (categoryControllerDelegate.isInitialized()) categoryController.close()
@@ -185,6 +194,7 @@ class MainActivity : ComponentActivity() {
 
     private fun invalidateCatalogRequests() {
         catalogRequestGate.invalidate()
+        categoryCatalogRequestGate.invalidate()
         catalogLoading = false
         catalogLoadingMore = false
         catalogPageFailed = false
@@ -211,6 +221,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshCatalog() {
         requestCatalogPage(token = null, mode = CatalogLoadMode.START)
+        requestCategoryCatalog()
     }
 
     private fun loadNextCatalogPage() {
@@ -366,7 +377,6 @@ class MainActivity : ComponentActivity() {
                     }
                     catalogLoading = false
                     catalogLoadingMore = false
-                    refreshCategoriesIfAvailable()
                 }
             }
         }
@@ -377,12 +387,42 @@ class MainActivity : ComponentActivity() {
         isCancelled: () -> Boolean,
     ): IndexCandidateInventoryResult = indexCandidateSource.enumerate(permissionAtStart, isCancelled)
 
-    private fun refreshCategoriesIfAvailable() {
-        val available = catalogResult as? MediaCatalogResult.Available ?: return
-        categoryController.refresh(
-            items = available.items,
-            isComplete = catalogCollection?.isComplete == true,
-        )
+    private fun requestCategoryCatalog() {
+        val requestGeneration = categoryCatalogRequestGate.beginRequest()
+        val permissionAtStart = permissionReader.readCurrent()
+        if (!permissionAtStart.canReadVisualMedia) {
+            categoryController.invalidateCatalog()
+            return
+        }
+        categoryCatalogExecutor.execute {
+            val result = categoryCatalogSource.enumerate(permissionAtStart) {
+                Thread.currentThread().isInterrupted
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                categoryCatalogRequestGate.publishIfCurrent(requestGeneration) {
+                    when (result) {
+                        is CategoryCatalogInventoryResult.Complete ->
+                            categoryController.refresh(result.items, isComplete = true)
+                        CategoryCatalogInventoryResult.PermissionChanged ->
+                            categoryController.invalidateCatalog()
+                        CategoryCatalogInventoryResult.RefreshRequired ->
+                            categoryController.reportCatalogFailure(
+                                CategoryUiFailure.CATALOG_REFRESH_REQUIRED,
+                            )
+                        CategoryCatalogInventoryResult.QueryFailed ->
+                            categoryController.reportCatalogFailure(
+                                CategoryUiFailure.CATALOG_QUERY_FAILED,
+                            )
+                        CategoryCatalogInventoryResult.CapacityExceeded ->
+                            categoryController.reportCatalogFailure(
+                                CategoryUiFailure.CATALOG_CAPACITY_EXCEEDED,
+                            )
+                        CategoryCatalogInventoryResult.Cancelled -> Unit
+                    }
+                }
+            }
+        }
     }
 
     private fun publishLocalAiState(next: LocalAiSearchUiState) {
@@ -390,7 +430,7 @@ class MainActivity : ComponentActivity() {
         val completedIndexing = next.taskStatus == LocalAiTaskStatus.COMPLETED &&
             localAiState.taskStatus != LocalAiTaskStatus.COMPLETED
         localAiState = next
-        if (indexChanged || completedIndexing) refreshCategoriesIfAvailable()
+        if (indexChanged || completedIndexing) categoryController.refreshCurrentCatalog()
     }
 
     private companion object {

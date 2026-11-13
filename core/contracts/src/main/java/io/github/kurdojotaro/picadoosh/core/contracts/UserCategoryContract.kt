@@ -137,10 +137,17 @@ interface UserCategoryStore : AutoCloseable {
     ): UserCategoryWriteResult
 
     /**
-     * Records one explicit human decision. Repeating the exact decision is idempotent. Existing
-     * decisions and changed identities are never silently replaced.
+     * Records one explicit human decision. Repeating the same decision intent is idempotent even
+     * when the new request has a later timestamp. Existing decisions and changed identities are
+     * never silently replaced.
      */
     fun recordDecision(decision: CategoryDecision): UserCategoryWriteResult
+
+    /**
+     * Atomically records an explicit set of human decisions for one category. Same-intent replays
+     * are idempotent. If any item conflicts, none of the new decisions may be persisted.
+     */
+    fun recordDecisions(decisions: List<CategoryDecision>): UserCategoryWriteResult
 }
 
 fun normalizeCategoryName(value: String): String = value.trim()

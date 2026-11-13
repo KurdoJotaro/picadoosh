@@ -81,6 +81,7 @@ private class SnapshotOnlyStore(private val snapshot: UserCategorySnapshot) : Us
         positiveExample: CategoryDecision,
     ) = UserCategoryWriteResult.Failure
     override fun recordDecision(decision: CategoryDecision) = UserCategoryWriteResult.Failure
+    override fun recordDecisions(decisions: List<CategoryDecision>) = UserCategoryWriteResult.Failure
     override fun close() = Unit
 }
 

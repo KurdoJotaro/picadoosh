@@ -67,6 +67,24 @@ internal class CategoryController(
         refreshAsync()
     }
 
+    fun refreshCurrentCatalog() {
+        if (closed.get()) return
+        refreshAsync()
+    }
+
+    fun reportCatalogFailure(failure: CategoryUiFailure) {
+        require(
+            failure == CategoryUiFailure.CATALOG_REFRESH_REQUIRED ||
+                failure == CategoryUiFailure.CATALOG_QUERY_FAILED ||
+                failure == CategoryUiFailure.CATALOG_CAPACITY_EXCEEDED,
+        )
+        if (closed.get()) return
+        catalog = emptyList()
+        catalogComplete = false
+        catalogLoaded = false
+        refreshAsync(failure)
+    }
+
     fun createCategory(name: String, positiveExample: MediaCatalogItem) {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || trimmed.length > MAX_CATEGORY_NAME_LENGTH ||
@@ -93,7 +111,7 @@ internal class CategoryController(
             kind = CategoryDecisionKind.POSITIVE_EXAMPLE,
             timestamp = timestamp,
         )
-        submitWrite {
+        submitWrite(CategoryUiFailure.DUPLICATE_CATEGORY) {
             store.createWithPositiveExample(category, decision)
         }
     }
@@ -106,6 +124,14 @@ internal class CategoryController(
         record(categoryId, item, CategoryDecisionKind.REJECTED_SUGGESTION)
     }
 
+    fun acceptSelected(categoryId: UserCategoryId, items: List<MediaCatalogItem>) {
+        recordSelected(categoryId, items, CategoryDecisionKind.ACCEPTED_LABEL)
+    }
+
+    fun rejectSelected(categoryId: UserCategoryId, items: List<MediaCatalogItem>) {
+        recordSelected(categoryId, items, CategoryDecisionKind.REJECTED_SUGGESTION)
+    }
+
     private fun record(
         categoryId: UserCategoryId,
         item: MediaCatalogItem,
@@ -116,13 +142,54 @@ internal class CategoryController(
             publishCurrentFailure(CategoryUiFailure.STALE_MEDIA)
             return
         }
+        if (state.loading || !isCurrentSuggestion(categoryId, current)) {
+            publishCurrentFailure(CategoryUiFailure.DECISION_CONFLICT)
+            return
+        }
+        val expectedGeneration = generation.get()
         val timestamp = now()
-        submitWrite {
-            store.recordDecision(decision(categoryId, current, kind, timestamp))
+        submitWrite(CategoryUiFailure.DECISION_CONFLICT) {
+            if (generation.get() != expectedGeneration) {
+                UserCategoryWriteResult.Conflict
+            } else {
+                store.recordDecision(decision(categoryId, current, kind, timestamp))
+            }
         }
     }
 
-    private fun submitWrite(action: () -> UserCategoryWriteResult) {
+    private fun recordSelected(
+        categoryId: UserCategoryId,
+        items: List<MediaCatalogItem>,
+        kind: CategoryDecisionKind,
+    ) {
+        if (items.isEmpty()) return
+        val currentItems = items.map { findCurrentExact(it) }
+        if (currentItems.any { it == null || it.kind != MediaKind.IMAGE }) {
+            publishCurrentFailure(CategoryUiFailure.STALE_MEDIA)
+            return
+        }
+        val uniqueItems = currentItems.filterNotNull().distinctBy { it.toIdentity().stableKey }
+        if (state.loading || uniqueItems.any { !isCurrentSuggestion(categoryId, it) }) {
+            publishCurrentFailure(CategoryUiFailure.DECISION_CONFLICT)
+            return
+        }
+        val expectedGeneration = generation.get()
+        val timestamp = now()
+        submitWrite(CategoryUiFailure.DECISION_CONFLICT) {
+            if (generation.get() != expectedGeneration) {
+                UserCategoryWriteResult.Conflict
+            } else {
+                store.recordDecisions(
+                    uniqueItems.map { current -> decision(categoryId, current, kind, timestamp) },
+                )
+            }
+        }
+    }
+
+    private fun submitWrite(
+        conflictFailure: CategoryUiFailure,
+        action: () -> UserCategoryWriteResult,
+    ) {
         if (closed.get()) return
         if (!writeInFlight.compareAndSet(false, true)) return
         publish(state.copy(loading = true, failure = null))
@@ -133,8 +200,7 @@ internal class CategoryController(
                     UserCategoryWriteResult.NoChanges,
                     -> refreshOnWorker()
 
-                    UserCategoryWriteResult.Conflict ->
-                        publishCurrentFailure(CategoryUiFailure.DUPLICATE_CATEGORY)
+                    UserCategoryWriteResult.Conflict -> publishCurrentFailure(conflictFailure)
 
                     UserCategoryWriteResult.IdentityConflict,
                     UserCategoryWriteResult.MissingCategory,
@@ -149,12 +215,14 @@ internal class CategoryController(
         }
     }
 
-    private fun refreshAsync() {
+    private fun refreshAsync(failure: CategoryUiFailure? = null) {
         val request = generation.incrementAndGet()
         publish(currentLoadingState())
         executor.execute {
             if (closed.get()) return@execute
-            val state = buildState()
+            val state = buildState().let { built ->
+                if (failure == null) built else built.copy(failure = failure)
+            }
             postToMain {
                 if (!closed.get() && generation.get() == request) {
                     this.state = state
@@ -290,6 +358,14 @@ internal class CategoryController(
 
     private fun findCurrentExact(candidate: MediaCatalogItem): MediaCatalogItem? =
         catalog.firstOrNull { it.toIdentity() == candidate.toIdentity() }
+
+    private fun isCurrentSuggestion(
+        categoryId: UserCategoryId,
+        item: MediaCatalogItem,
+    ): Boolean = state.userCategories
+        .firstOrNull { it.category.id == categoryId }
+        ?.suggestions
+        ?.any { it.item.toIdentity() == item.toIdentity() } == true
 
     private fun decision(
         categoryId: UserCategoryId,

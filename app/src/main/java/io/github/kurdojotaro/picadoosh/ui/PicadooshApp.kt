@@ -81,6 +81,8 @@ fun PicadooshApp(
     onCreateCategory: (String, MediaCatalogItem) -> Unit,
     onAcceptCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
     onRejectCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
+    onAcceptSelectedCategorySuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
+    onRejectSelectedCategorySuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
 ) {
     var navigationState by rememberSaveable(stateSaver = AppNavigationStateSaver) {
         mutableStateOf(
@@ -182,6 +184,8 @@ fun PicadooshApp(
                     onCreateCategory = onCreateCategory,
                     onAcceptSuggestion = onAcceptCategorySuggestion,
                     onRejectSuggestion = onRejectCategorySuggestion,
+                    onAcceptSelectedSuggestions = onAcceptSelectedCategorySuggestions,
+                    onRejectSelectedSuggestions = onRejectSelectedCategorySuggestions,
                     onOpenLocalAi = {
                         navigationState = AppNavigation.selectTopLevel(
                             navigationState,

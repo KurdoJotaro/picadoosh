@@ -136,25 +136,52 @@ class SQLiteUserCategoryStore private constructor(
         return result
     }
 
-    override fun recordDecision(decision: CategoryDecision): UserCategoryWriteResult {
+    override fun recordDecision(decision: CategoryDecision): UserCategoryWriteResult =
+        recordDecisions(listOf(decision))
+
+    override fun recordDecisions(decisions: List<CategoryDecision>): UserCategoryWriteResult {
+        if (decisions.isEmpty()) return UserCategoryWriteResult.NoChanges
+        val categoryId = decisions.first().categoryId
+        if (decisions.any { it.categoryId != categoryId }) return UserCategoryWriteResult.Failure
+        if (decisions.map { it.media.stableKey }.distinct().size != decisions.size) {
+            return UserCategoryWriteResult.Failure
+        }
         val database = writableDatabaseOrNull() ?: return UserCategoryWriteResult.Failure
         var result: UserCategoryWriteResult = UserCategoryWriteResult.Failure
         var started = false
         try {
             database.beginTransaction()
             started = true
-            if (!database.categoryExists(decision.categoryId)) {
+            if (!database.categoryExists(categoryId)) {
                 result = UserCategoryWriteResult.MissingCategory
             } else {
-                val existing = database.readDecision(decision.categoryId, decision.media)
-                result = when {
-                    existing == decision -> UserCategoryWriteResult.NoChanges
-                    existing != null && existing.media != decision.media ->
-                        UserCategoryWriteResult.IdentityConflict
-                    existing != null -> UserCategoryWriteResult.Conflict
-                    else -> {
+                val pending = mutableListOf<CategoryDecision>()
+                var conflict: UserCategoryWriteResult? = null
+                for (decision in decisions) {
+                    val existing = database.readDecision(categoryId, decision.media)
+                    when {
+                        existing?.hasSameIntentAs(decision) == true -> Unit
+                        existing != null && existing.media != decision.media -> {
+                            conflict = UserCategoryWriteResult.IdentityConflict
+                            break
+                        }
+                        existing != null -> {
+                            conflict = UserCategoryWriteResult.Conflict
+                            break
+                        }
+                        else -> pending += decision
+                    }
+                }
+                if (conflict != null) {
+                    result = conflict
+                } else {
+                    pending.forEach { decision ->
                         database.insertOrThrow(DECISION_TABLE, null, decision.toValues())
-                        database.setTransactionSuccessful()
+                    }
+                    database.setTransactionSuccessful()
+                    result = if (pending.isEmpty()) {
+                        UserCategoryWriteResult.NoChanges
+                    } else {
                         UserCategoryWriteResult.Applied
                     }
                 }
@@ -323,6 +350,11 @@ private fun CategoryDecision.toValues(): ContentValues = ContentValues().apply {
     put("updated_at", updatedAtEpochMillis)
     put("revision", revision)
 }
+
+private fun CategoryDecision.hasSameIntentAs(other: CategoryDecision): Boolean =
+    categoryId == other.categoryId &&
+        media == other.media &&
+        kind == other.kind
 
 private fun Cursor.toCategory(): UserCategory = UserCategory(
     id = UserCategoryId(requiredString("category_id")),

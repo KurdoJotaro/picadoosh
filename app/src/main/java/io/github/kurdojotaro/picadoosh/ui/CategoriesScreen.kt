@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.CategorySuggestionStatus
+import io.github.kurdojotaro.picadoosh.CategorySuggestionSelection
 import io.github.kurdojotaro.picadoosh.CategoryUiFailure
 import io.github.kurdojotaro.picadoosh.CategoryUiState
 import io.github.kurdojotaro.picadoosh.catalogStableKey
@@ -74,6 +77,8 @@ internal fun CategoriesScreen(
     onCreateCategory: (String, MediaCatalogItem) -> Unit,
     onAcceptSuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
     onRejectSuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
+    onAcceptSelectedSuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
+    onRejectSelectedSuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
     onOpenLocalAi: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -117,6 +122,12 @@ internal fun CategoriesScreen(
                 onSelectItem = onSelectItem,
                 onAccept = { onAcceptSuggestion(userCategory.category.id, it) },
                 onReject = { onRejectSuggestion(userCategory.category.id, it) },
+                onAcceptSelected = {
+                    onAcceptSelectedSuggestions(userCategory.category.id, it)
+                },
+                onRejectSelected = {
+                    onRejectSelectedSuggestions(userCategory.category.id, it)
+                },
                 listState = userCategoryListState,
             )
             else -> CategoryOverview(
@@ -287,8 +298,23 @@ private fun UserCategoryDetail(
     onSelectItem: (MediaCatalogItem) -> Unit,
     onAccept: (MediaCatalogItem) -> Unit,
     onReject: (MediaCatalogItem) -> Unit,
+    onAcceptSelected: (List<MediaCatalogItem>) -> Unit,
+    onRejectSelected: (List<MediaCatalogItem>) -> Unit,
     listState: LazyListState,
 ) {
+    val suggestionKeys = content.suggestions.map { it.item.catalogStableKey() }
+    var selection by rememberSaveable(
+        content.category.id.value,
+        stateSaver = CategorySuggestionSelectionSaver,
+    ) {
+        mutableStateOf(CategorySuggestionSelection.initial(suggestionKeys))
+    }
+    LaunchedEffect(suggestionKeys) {
+        selection = selection.reconcile(suggestionKeys)
+    }
+    val selectedSuggestions = content.suggestions.filter {
+        it.item.catalogStableKey() in selection.selectedKeys
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -325,43 +351,110 @@ private fun UserCategoryDetail(
         }
         item { Text("Akıllı öneriler", style = MaterialTheme.typography.titleLarge) }
         item { CategorySuggestionExplanation(content) }
-        items(content.suggestions, key = { it.item.catalogStableKey() }) { suggestion ->
-            Surface(
-                tonalElevation = 2.dp,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+        if (content.suggestions.isNotEmpty()) {
+            item {
+                Text(
+                    "Öneriler başlangıçta seçilidir. Toplu işlem yalnız seçili adayları etkiler.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Row(
-                    modifier = Modifier.padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AsyncThumbnail(
-                        contentUri = suggestion.item.contentUri,
-                        loader = thumbnailLoader,
-                        requestedEdge = 192,
-                        contentDescription = suggestion.item.displayName,
-                        modifier = Modifier
-                            .size(88.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onSelectItem(suggestion.item) },
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            suggestion.item.displayName,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    Button(
+                        onClick = { onAcceptSelected(selectedSuggestions.map { it.item }) },
+                        enabled = selectedSuggestions.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Seçilenleri kabul et (${selectedSuggestions.size})") }
+                    OutlinedButton(
+                        onClick = { onRejectSelected(selectedSuggestions.map { it.item }) },
+                        enabled = selectedSuggestions.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Seçilenleri reddet") }
+                }
+            }
+            items(
+                items = content.suggestions.chunked(SUGGESTION_GRID_COLUMNS),
+                key = { row -> row.joinToString("|") { it.item.catalogStableKey() } },
+            ) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    row.forEach { suggestion ->
+                        CategorySuggestionCard(
+                            suggestion = suggestion,
+                            selected = suggestion.item.catalogStableKey() in selection.selectedKeys,
+                            thumbnailLoader = thumbnailLoader,
+                            onToggle = {
+                                selection = selection.toggle(suggestion.item.catalogStableKey())
+                            },
+                            onOpen = { onSelectItem(suggestion.item) },
+                            onAccept = { onAccept(suggestion.item) },
+                            onReject = { onReject(suggestion.item) },
+                            modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            "Yerel benzerlik sırasındaki aday; kesin sınıflandırma değildir.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onAccept(suggestion.item) }) { Text("Kabul et") }
-                            OutlinedButton(onClick = { onReject(suggestion.item) }) { Text("Reddet") }
-                        }
+                    }
+                    repeat(SUGGESTION_GRID_COLUMNS - row.size) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategorySuggestionCard(
+    suggestion: io.github.kurdojotaro.picadoosh.CategorySuggestionItem,
+    selected: Boolean,
+    thumbnailLoader: MediaThumbnailLoader,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        tonalElevation = 2.dp,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.padding(8.dp)) {
+            Box {
+                AsyncThumbnail(
+                    contentUri = suggestion.item.contentUri,
+                    loader = thumbnailLoader,
+                    requestedEdge = 256,
+                    contentDescription = suggestion.item.displayName,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpen),
+                )
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = { onToggle() },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+                )
+            }
+            Text(
+                suggestion.item.displayName,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "Yerel benzerlik adayı; kesin sınıflandırma değildir.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(onClick = onAccept, modifier = Modifier.fillMaxWidth()) { Text("Kabul et") }
+            OutlinedButton(onClick = onReject, modifier = Modifier.fillMaxWidth()) {
+                Text("Reddet")
             }
         }
     }
@@ -487,7 +580,14 @@ private fun failureText(failure: CategoryUiFailure): String = when (failure) {
     CategoryUiFailure.STORE_UNAVAILABLE ->
         "Kullanıcı kararları güvenle okunamadı; otomatik sıfırlama yapılmadı."
     CategoryUiFailure.DECISION_CONFLICT ->
-        "Bu fotoğraf için farklı bir karar zaten kayıtlı. Mevcut karar değiştirilmedi."
+        "Seçili öğelerden biri artık geçerli bir öneri değil veya farklı bir kararla çakışıyor; " +
+            "hiçbir yeni karar kaydedilmedi."
+    CategoryUiFailure.CATALOG_REFRESH_REQUIRED ->
+        "Medya kataloğu tarama sırasında değişti. Kategorileri yeniden tarayın."
+    CategoryUiFailure.CATALOG_QUERY_FAILED ->
+        "Kategori kataloğu güvenle okunamadı. Kullanıcı kararları korunuyor."
+    CategoryUiFailure.CATALOG_CAPACITY_EXCEEDED ->
+        "Kategori kataloğu 12.000 öğelik güvenli sınırı aşıyor; eksik sonuç gösterilmedi."
 }
 
 private fun localAiAvailabilityText(status: LocalAiModelStatus, indexedCount: Int): String = when {
@@ -500,3 +600,19 @@ private fun localAiAvailabilityText(status: LocalAiModelStatus, indexedCount: In
     else ->
         "Yüklü katalogla eşleşen AI indeks kaydı yok; kaynak klasörleri yine kullanılabilir."
 }
+
+private const val SUGGESTION_GRID_COLUMNS = 2
+
+private val CategorySuggestionSelectionSaver = listSaver<CategorySuggestionSelection, String>(
+    save = { state ->
+        val known = state.knownKeys.sorted()
+        listOf(known.size.toString()) + known + state.selectedKeys.sorted()
+    },
+    restore = { values ->
+        val knownCount = values.firstOrNull()?.toIntOrNull() ?: return@listSaver null
+        if (knownCount < 0 || values.size < knownCount + 1) return@listSaver null
+        val known = values.drop(1).take(knownCount).toSet()
+        val selected = values.drop(knownCount + 1).toSet().intersect(known)
+        CategorySuggestionSelection(known, selected)
+    },
+)

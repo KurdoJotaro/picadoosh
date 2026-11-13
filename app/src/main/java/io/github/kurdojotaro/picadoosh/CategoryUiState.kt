@@ -38,6 +38,9 @@ enum class CategoryUiFailure {
     STALE_MEDIA,
     STORE_UNAVAILABLE,
     DECISION_CONFLICT,
+    CATALOG_REFRESH_REQUIRED,
+    CATALOG_QUERY_FAILED,
+    CATALOG_CAPACITY_EXCEEDED,
 }
 
 data class CategoryUiState(
