@@ -66,10 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import io.github.kurdojotaro.picadoosh.GalleryFilter
+import io.github.kurdojotaro.picadoosh.GalleryEmptyState
 import io.github.kurdojotaro.picadoosh.GalleryLayoutPolicy
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
-import io.github.kurdojotaro.picadoosh.GallerySort
 import io.github.kurdojotaro.picadoosh.LocalAiFailure
 import io.github.kurdojotaro.picadoosh.LocalAiGalleryContent
 import io.github.kurdojotaro.picadoosh.LocalAiGalleryPresentation
@@ -800,34 +799,28 @@ private fun GalleryResultContent(
                         )
                     }
                     is MediaCatalogResult.Available -> {
-                        if (result.items.isEmpty() && result.nextPageToken == null) {
-                            CenteredState(modifier) {
-                                Text(stringResource(R.string.media_catalog_empty))
-                            }
-                        } else {
-                            MediaGrid(
-                                items = result.items,
-                                thumbnailLoader = thumbnailLoader,
-                                catalogLimit = catalogLimit,
-                                onSelectItem = onSelectItem,
-                                gridState = gridState,
-                                semanticMode = false,
-                                nextPageToken = result.nextPageToken,
-                                previousPageToken = result.previousPageToken,
-                                loadingMore = loadingMore,
-                                pageFailed = pageFailed,
-                                onLoadNextPage = onLoadNextPage,
-                                onLoadPreviousPage = onLoadPreviousPage,
-                                catalogSort = catalogSort,
-                                catalogFilter = catalogFilter,
-                                catalogJump = catalogJump,
-                                catalogJumpSequence = catalogJumpSequence,
-                                onCatalogQueryChange = onCatalogQueryChange,
-                                onJumpToCatalogStart = onJumpToCatalogStart,
-                                onJumpToCatalogEnd = onJumpToCatalogEnd,
-                                modifier = modifier,
-                            )
-                        }
+                        MediaGrid(
+                            items = result.items,
+                            thumbnailLoader = thumbnailLoader,
+                            catalogLimit = catalogLimit,
+                            onSelectItem = onSelectItem,
+                            gridState = gridState,
+                            semanticMode = false,
+                            nextPageToken = result.nextPageToken,
+                            previousPageToken = result.previousPageToken,
+                            loadingMore = loadingMore,
+                            pageFailed = pageFailed,
+                            onLoadNextPage = onLoadNextPage,
+                            onLoadPreviousPage = onLoadPreviousPage,
+                            catalogSort = catalogSort,
+                            catalogFilter = catalogFilter,
+                            catalogJump = catalogJump,
+                            catalogJumpSequence = catalogJumpSequence,
+                            onCatalogQueryChange = onCatalogQueryChange,
+                            onJumpToCatalogStart = onJumpToCatalogStart,
+                            onJumpToCatalogEnd = onJumpToCatalogEnd,
+                            modifier = modifier,
+                        )
                     }
                 }
             }
@@ -949,9 +942,23 @@ private fun MediaGrid(
                 ) { Text(stringResource(R.string.gallery_jump_end)) }
             }
         }
-        if (visibleItems.isEmpty() && nextPageToken == null && previousPageToken == null) {
+        val emptyState = GalleryPresentation.emptyState(
+            items = visibleItems,
+            hasPreviousPage = previousPageToken != null,
+            hasNextPage = nextPageToken != null,
+            filter = catalogFilter,
+        )
+        if (emptyState != GalleryEmptyState.NONE) {
             CenteredState(Modifier.weight(1f)) {
-                Text(stringResource(R.string.gallery_filter_empty))
+                Text(
+                    stringResource(
+                        when (emptyState) {
+                            GalleryEmptyState.CATALOG_EMPTY -> R.string.media_catalog_empty
+                            GalleryEmptyState.FILTER_EMPTY -> R.string.gallery_filter_empty
+                            GalleryEmptyState.NONE -> error("Unreachable empty state")
+                        },
+                    ),
+                )
             }
         } else {
             LazyVerticalGrid(

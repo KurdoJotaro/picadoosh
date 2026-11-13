@@ -1,6 +1,7 @@
 package io.github.kurdojotaro.picadoosh
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
@@ -9,6 +10,50 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GalleryPresentationTest {
+    @Test
+    fun `empty filter remains distinct from a truly empty catalog`() {
+        assertEquals(
+            GalleryEmptyState.FILTER_EMPTY,
+            GalleryPresentation.emptyState(
+                items = emptyList(),
+                hasPreviousPage = false,
+                hasNextPage = false,
+                filter = MediaCatalogFilter.VIDEOS,
+            ),
+        )
+        assertEquals(
+            GalleryEmptyState.FILTER_EMPTY,
+            GalleryPresentation.emptyState(
+                items = emptyList(),
+                hasPreviousPage = false,
+                hasNextPage = false,
+                filter = MediaCatalogFilter.IMAGES,
+            ),
+        )
+        assertEquals(
+            GalleryEmptyState.CATALOG_EMPTY,
+            GalleryPresentation.emptyState(
+                items = emptyList(),
+                hasPreviousPage = false,
+                hasNextPage = false,
+                filter = MediaCatalogFilter.ALL,
+            ),
+        )
+    }
+
+    @Test
+    fun `paging state is never presented as an empty catalog`() {
+        assertEquals(
+            GalleryEmptyState.NONE,
+            GalleryPresentation.emptyState(
+                items = emptyList(),
+                hasPreviousPage = false,
+                hasNextPage = true,
+                filter = MediaCatalogFilter.VIDEOS,
+            ),
+        )
+    }
+
     @Test
     fun `filter and date ordering are deterministic`() {
         val oldestImage = item(1, MediaKind.IMAGE, 10)

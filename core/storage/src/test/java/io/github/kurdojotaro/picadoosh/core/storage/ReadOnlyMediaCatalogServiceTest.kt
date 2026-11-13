@@ -106,6 +106,48 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     @Test
+    fun `six hundred seven photos recover across empty video filter transitions`() {
+        val service = ReadOnlyMediaCatalogService(
+            FakeSource(
+                mapOf(
+                    MediaKind.IMAGE to (1L..607L).map { id ->
+                        item(id, MediaKind.IMAGE, modified = id / 3)
+                    },
+                ),
+            ),
+        )
+        val permission = MediaPermissionSnapshot(fullImageAccess = true, fullVideoAccess = true)
+
+        fun all(filter: MediaCatalogFilter, sort: MediaCatalogSort): List<Long> {
+            val found = mutableListOf<Long>()
+            var token: MediaCatalogPageToken? = null
+            do {
+                val page = service.readVisibleMedia(
+                    permission = permission,
+                    limit = 200,
+                    after = token,
+                    sort = sort,
+                    filter = filter,
+                ) as MediaCatalogResult.Available
+                found += page.items.map(MediaCatalogItem::mediaStoreId)
+                token = page.nextPageToken
+            } while (token != null)
+            return found
+        }
+
+        val allNewest = all(MediaCatalogFilter.ALL, MediaCatalogSort.NEWEST_FIRST)
+        val noVideos = all(MediaCatalogFilter.VIDEOS, MediaCatalogSort.NEWEST_FIRST)
+        val photosOldest = all(MediaCatalogFilter.IMAGES, MediaCatalogSort.OLDEST_FIRST)
+        val allAgain = all(MediaCatalogFilter.ALL, MediaCatalogSort.NEWEST_FIRST)
+
+        assertEquals(607, allNewest.size)
+        assertEquals(emptyList<Long>(), noVideos)
+        assertEquals(allNewest.reversed(), photosOldest)
+        assertEquals(allNewest, allAgain)
+        assertEquals(607, allAgain.distinct().size)
+    }
+
+    @Test
     fun `twelve thousand metadata records page without missing or duplicate identity`() {
         val service = ReadOnlyMediaCatalogService(
             FakeSource(

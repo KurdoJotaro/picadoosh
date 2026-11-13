@@ -1,6 +1,7 @@
 package io.github.kurdojotaro.picadoosh
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
@@ -16,7 +17,27 @@ enum class GallerySort {
     OLDEST_FIRST,
 }
 
+enum class GalleryEmptyState {
+    NONE,
+    CATALOG_EMPTY,
+    FILTER_EMPTY,
+}
+
 object GalleryPresentation {
+    fun emptyState(
+        items: List<MediaCatalogItem>,
+        hasPreviousPage: Boolean,
+        hasNextPage: Boolean,
+        filter: MediaCatalogFilter,
+    ): GalleryEmptyState {
+        if (items.isNotEmpty() || hasPreviousPage || hasNextPage) return GalleryEmptyState.NONE
+        return if (filter == MediaCatalogFilter.ALL) {
+            GalleryEmptyState.CATALOG_EMPTY
+        } else {
+            GalleryEmptyState.FILTER_EMPTY
+        }
+    }
+
     fun visibleItems(
         items: List<MediaCatalogItem>,
         filter: GalleryFilter,
