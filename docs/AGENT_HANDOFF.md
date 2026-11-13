@@ -6,7 +6,7 @@
 
 - **Tarih:** 2026-11-13 (Europe/Istanbul)
 - **Aşama:** `DEV-03A GALLERY CORE STABILITY IMPLEMENTED — 236/236 JVM PASS — BUILD/LINT PASS — FINAL APK MANUAL ACCEPTANCE PENDING — NO PUSH`.
-- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Önceki DEV-03A commit'leri korunur; global katalog kararlılığı kod/test/doküman commit'i final raporunda verilir. M0-05 ve bütün önceki worktree'ler korunmuştur.
+- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Global katalog kararlılığı uygulama/test commit'i `d61392413f7a6cb83110a6a0fd26afdb88603afd`; önceki DEV-03A commit'leri korunur. M0-05 ve bütün önceki worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
@@ -64,7 +64,7 @@ Kullanıcı final raporda bildirilen exact yeni debug APK hash'i için ayrı `ad
 - **Görev:** `GALLERY-CORE-STABILITY-VIRTUAL-SCROLL`
 - **Değişiklik durumu:** Eski 3×200 sliding window kaldırıldı; revizyon-korumalı global total, monoton metadata koleksiyonu, global viewport özeti ve stale cursor kapıları eklendi. Paging/Room/yeni dependency, izin, ağ, telemetri, MediaStore mutasyonu veya hızlı scrollbar eklenmedi.
 - **Testler:** JVM `236/236 PASS` (`app 67`, `contracts 85`, `storage 45`, `feature AI 36`, `fixture-owner 3`); debug/release APK, Android-test APK ve debug/release lint `PASS`. Lint debug `0 error / 14 warning / 2 hint`, release `0 error / 13 warning / 2 hint`; iki lifecycle lint denetimi mevcut registry uyumsuzluğu nedeniyle `SKIPPED/NOT RUN`. Android UI/performans çalıştırması `NOT RUN`.
-- **Git/APK:** Debug APK `83.343.695 B`, SHA-256 `47F87BAC9C524E6A77AD1912089942D07F2AC90384B871515692E4320FD7BECC`. Yerel commit ve temiz worktree final raporunda doğrulanır. Push/PR/merge yoktur.
+- **Git/APK:** Uygulama/test commit'i `d61392413f7a6cb83110a6a0fd26afdb88603afd`. Debug APK `83.343.695 B`, SHA-256 `47F87BAC9C524E6A77AD1912089942D07F2AC90384B871515692E4320FD7BECC`. Kayıt commit'i ve temiz worktree final raporunda doğrulanır. Push/PR/merge yoktur.
 
 
 ### 31.10.2026 v2.2 research handoff
