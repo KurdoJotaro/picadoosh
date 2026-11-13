@@ -6,7 +6,7 @@
 
 - **Tarih:** 2026-11-13 (Europe/Istanbul)
 - **Aşama:** `DEV-03A VIEWER/SCROLL BLOCKER FIXED LOCALLY — 238/238 JVM PASS — BUILD/LINT PASS — ANDROID TEST COMPILED/NOT RUN — FINAL USER RETEST PENDING — NO PUSH`.
-- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Başlangıç HEAD `70341d9c6c0c834f993398a1081ef1c2087005f4`; viewer/scroll uygulama+test commit'i `72b6e1fe2af80d8f802bb2b23e2bc7faf63e03ec`. Önceki DEV-03A commit'leri korunur. M0-05 ve bütün önceki worktree'ler korunmuştur.
+- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Başlangıç HEAD `70341d9c6c0c834f993398a1081ef1c2087005f4`; viewer/scroll uygulama+test commit'i `72b6e1fe92e5ecfaa6066e2ead719cacee403feb`. Önceki DEV-03A commit'leri korunur. M0-05 ve bütün önceki worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
@@ -66,7 +66,7 @@ Kullanıcı final raporda bildirilen exact yeni debug APK hash'i için ayrı `ad
 - **Görev:** `DEV-03A-FINAL-VIEWER-SCROLL-BLOCKER`
 - **Değişiklik durumu:** Daha önce tüketilmiş katalog jump dizisi viewer alt kompozisyonunun dışına taşındı; aynı `LazyGridState`, stable medya kimliği, katalog snapshot'ı, filtre ve sıralama korunur. Yeni dependency/izin/ağ/telemetri/MediaStore mutasyonu veya yeniden tasarım yoktur.
 - **Testler:** JVM `238/238 PASS` (`app 69`, `contracts 85`, `storage 45`, `feature AI 36`, `fixture-owner 3`); debug/release APK, Android-test APK ve debug/release lint `PASS`. Lint debug `0 error / 14 warning / 2 hint`, release `0 error / 13 warning / 2 hint`; iki lifecycle lint denetimi mevcut registry uyumsuzluğu nedeniyle `SKIPPED/NOT RUN`. Yeni viewer/scroll instrumentation testi derlendi, korunan AVD'de `NOT RUN`.
-- **Git/APK:** Başlangıç HEAD `70341d9c6c0c834f993398a1081ef1c2087005f4`; uygulama+test commit'i `72b6e1fe2af80d8f802bb2b23e2bc7faf63e03ec`. Yeni debug APK `83.343.695 B`, SHA-256 `0D62D0E5EBD5E428B5AA0A46E5EC7FB821BC0A1757477B6A9D3F5F847BDC029F`. Bu kayıt docs-only commit ile kapatılır; push/PR/merge yoktur.
+- **Git/APK:** Başlangıç HEAD `70341d9c6c0c834f993398a1081ef1c2087005f4`; uygulama+test commit'i `72b6e1fe92e5ecfaa6066e2ead719cacee403feb`. Yeni debug APK `83.343.695 B`, SHA-256 `0D62D0E5EBD5E428B5AA0A46E5EC7FB821BC0A1757477B6A9D3F5F847BDC029F`. Bu kayıt docs-only commit ile kapatılır; push/PR/merge yoktur.
 
 
 ### 31.10.2026 v2.2 research handoff
