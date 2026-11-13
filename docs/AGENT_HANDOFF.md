@@ -5,8 +5,8 @@
 ## Güncel durum
 
 - **Tarih:** 2026-11-13 (Europe/Istanbul)
-- **Aşama:** `DEV-03A VIEWER/SCROLL BLOCKER FIXED LOCALLY — 238/238 JVM PASS — BUILD/LINT PASS — ANDROID TEST COMPILED/NOT RUN — FINAL USER RETEST PENDING — NO PUSH`.
-- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Başlangıç HEAD `70341d9c6c0c834f993398a1081ef1c2087005f4`; viewer/scroll uygulama+test commit'i `72b6e1fe92e5ecfaa6066e2ead719cacee403feb`. Önceki DEV-03A commit'leri korunur. M0-05 ve bütün önceki worktree'ler korunmuştur.
+- **Aşama:** `DEV-03A USER ACCEPTANCE RECORDED — 238/238 JVM PASS — BUILD/LINT PASS — FINAL REVIEW CHANGES_REQUIRED — NO PUSH/PR`.
+- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). İncelenen HEAD `06f5c75660f45e8e6d9327845e48c22e4366456d`; önceki DEV-03A commit'leri korunur. M0-05 ve bütün önceki worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
@@ -45,7 +45,8 @@
 
 - Altı Chrome JPEG/WebP kaydı `MediaStore.Images/external_primary` içinde tam izinle erişilebilir normal resim kayıtlarıdır; doğrudan `MediaStore.Downloads` erişimi için geçerli SAF sınırlaması bu Images sorgusuna yanlış uygulanmıştı. Katalog kaybının gerçek nedeni platform erişim sınırı değil, çok sütunlu sort yönü ile azalan keyset sayfalamasının çelişmesiydi. Kullanıcı final APK'da `607` erişilebilir medya, global sıralama/gezinme, viewer, tam-katalog AI indeksleme ve yeniden açılışta indeks kalıcılığını `USER-VERIFIED PASS` olarak doğruladı.
 - API35 salt-okunur katalog testinde kullanılan Gradle connected-test görevi, koşu sonunda UTP'yi hedef APK'yı kaldıracak biçimde yapılandırdı: kullanılan komutta `android.injected.androidTest.leaveApksInstalledAfterRun` yoktu; yerel AGP 9.5 bytecode'unda varsayılanın `false` olduğu ve bunun `uninstallApksAfterTest=true` olarak UTP'ye geçtiği doğrulandı. Test sonrasında paket yokluğu ayrıca gözlendi. Doğrudan `pm uninstall` satırı yakalanmadığı için bundan daha güçlü bir süreç iddiası yapılmaz. Bunun sonucu app-private 601 kayıtlık AI indeks ve app-specific external model kayboldu; shared fixture `601/601` korundu. Kullanıcı onayıyla exact `Picadoosh-Synthetic-API35`/API35 AVD'ye güncel APK `install -r` ile kuruldu ve pinlenmiş model `.partial` + cihaz SHA-256 kapısıyla geri aktarıldı. Final model `387.710.976 B` ve SHA-256 `92DCBEA108899E5D6E30D919B0744F90D9967E80C67A4AB5503AC16D54F62EB0`; dosya sistemi ve MediaStore exact `601/601 PASS`. Eski embedding indeksi yedeksiz olduğu için geri kazanılmadı ve indeksleme otomatik başlatılmadı.
-- Kullanıcı ayrıca Kediler/Köpekler kişisel kategorilerini, gerçek öneri kabul/ret akışını, Türkçe kedi/köpek AI aramasını, boş-Video-filtre kurtarmasını, uzun çift yönlü scroll'u ve `611` sayacının sabitliğini `USER-VERIFIED PASS` olarak doğruladı. Viewer dönüşü düzeltmesini içeren yeni APK korunan AVD'ye kurulmadı; aynı derin grid bölgesi ve piksel offset'ine dönüş `NOT RUN`. DEV-03A bu final retest gelmeden `CLOSED`/merge-ready değildir.
+- Kullanıcı ayrıca Kediler/Köpekler kişisel kategorilerini, gerçek öneri kabul/ret akışını, Türkçe kedi/köpek AI aramasını, boş-Video-filtre kurtarmasını, uzun çift yönlü scroll'u, `611` sayacının sabitliğini ve Galeri → Viewer → Back akışını `3/3 USER-VERIFIED PASS` olarak doğruladı. Bu kanıtlar kullanıcı kabulüdür; ajan instrumentation çalıştırmış sayılmaz.
+- Final diff incelemesinde Kategoriler'in bağımsız bir katalog kapsamı kullanmadığı doğrulandı: `refreshCategoriesIfAvailable()` aktif Galeri sort/filter/penceresindeki `available.items` listesini kategori controller'ına verir. Bu nedenle örneğin boş `Video` filtresi kişisel fotoğraf kategorilerinin görünür örnek/öneri kapsamını boşaltabilir ve `En sona` gibi eksik pencere durumları kategori kapsamını Galeri gezinmesine bağlar. Ayrıca F-03 hazır AI kategorileri onaylı taksonomi/eşik olmadığı için uygulanmamış, F-13'ün varsayılan seçili grid/toplu kabul-ret bölümü mevcut tekil karar akışında yoktur. Kullanıcı kapsam kararı veya hedefli düzeltme olmadan DEV-03A `READY_TO_PR`/`CLOSED` sayılmaz.
 - Kategori SQLite DB'si sistem Auto Backup/OEM D2D kapsamından bilerek dışlanır. Kategori/kararlar mevcut şifreli metadata snapshot biçimine export edilebilir ve roundtrip testi vardır; fakat kullanıcı başlatmalı üretim backup/restore UX'i ve REVIEW_NEEDED restore uygulaması DEV-04 kapsamındadır. Bu nedenle açıkça alınmış şifreli snapshot olmadan uninstall sonrası karar kurtarma bugün garanti edilmez.
 - Hazır kategori taksonomisi, semantik güven eşiği ve otomatik kategori atama için onaylı ürün politikası yoktur; bu özellikler uydurulmamış ve `BLOCKED` bırakılmıştır.
 - Galeri scroll'undan bağımsız tam-katalog AI aday keşfi yerel olarak uygulanmıştır; gerçek API35 modelle yeni APK üzerinde çalıştırma kullanıcı kabulünü bekler. 10.000 üstü fotoğraf için kapasite sessiz kayıp yerine açık hata verir; 12k galerinin tamamının AI indekslenmesi bu sözleşmenin kapsamı değildir.
@@ -58,15 +59,15 @@
 
 ## Sonraki somut görev
 
-Kullanıcı final raporda bildirilen exact yeni debug APK hash'i için ayrı `adb install -r` onayı verir. Kurulumdan sonra en fazla üç adımda normal kaydırma ve `En sona` ile 600 sonrası bir fotoğraf açılıp Android Back yapılır; ASC/DESC ile Fotoğraf/Tümü durumlarında aynı global bölge ve mümkün olduğunca aynı piksel offset'i, değişmeyen `611` toplamı ve kategori/AI verileri doğrulanır. Korunan AVD'de Android instrumentation/connected Gradle görevi çalıştırılmaz.
+Önce kategori verisini Galeri'nin aktif filter/penceresinden ayıran bounded, salt-okunur kapsam düzeltmesi ve regresyonu yapılır. Ardından kullanıcı F-03 hazır AI kategorilerinin taksonomi/eşik eksikliği ile F-13 toplu öneri seçiminin bu PR'da uygulanması veya açıkça sonraya bırakılması konusunda karar verir. Bu iki ürün kapsamı sessizce tamamlanmış sayılmaz; karar/düzeltme olmadan push/PR yapılmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev03a-viewer-scroll-20261113` / Compose viewer dönüşü, grid anchor ve regresyon worker'ı
-- **Görev:** `DEV-03A-FINAL-VIEWER-SCROLL-BLOCKER`
-- **Değişiklik durumu:** Daha önce tüketilmiş katalog jump dizisi viewer alt kompozisyonunun dışına taşındı; aynı `LazyGridState`, stable medya kimliği, katalog snapshot'ı, filtre ve sıralama korunur. Yeni dependency/izin/ağ/telemetri/MediaStore mutasyonu veya yeniden tasarım yoktur.
-- **Testler:** JVM `238/238 PASS` (`app 69`, `contracts 85`, `storage 45`, `feature AI 36`, `fixture-owner 3`); debug/release APK, Android-test APK ve debug/release lint `PASS`. Lint debug `0 error / 14 warning / 2 hint`, release `0 error / 13 warning / 2 hint`; iki lifecycle lint denetimi mevcut registry uyumsuzluğu nedeniyle `SKIPPED/NOT RUN`. Yeni viewer/scroll instrumentation testi derlendi, korunan AVD'de `NOT RUN`.
-- **Git/APK:** Başlangıç HEAD `70341d9c6c0c834f993398a1081ef1c2087005f4`; uygulama+test commit'i `72b6e1fe92e5ecfaa6066e2ead719cacee403feb`. Yeni debug APK `83.343.695 B`, SHA-256 `0D62D0E5EBD5E428B5AA0A46E5EC7FB821BC0A1757477B6A9D3F5F847BDC029F`. Bu kayıt docs-only commit ile kapatılır; push/PR/merge yoktur.
+- **Worker:** `codex-root-dev03a-final-review-20261113` / final diff, güvenlik, ürün sözleşmesi ve PR kapısı inceleyicisi
+- **Görev:** `DEV-03A-FINAL-REVIEW-PR`
+- **Değişiklik durumu:** Kullanıcının final GUI kabulü kaydedildi; kod değiştirilmedi. Final inceleme kategori kapsamı ile F-03/F-13 eksiklerini merge öncesi engel olarak sınıflandırdı. Yeni dependency/izin/ağ/telemetri/MediaStore mutasyonu yoktur; push/PR/merge yapılmaz.
+- **Testler:** Bu turda JVM `238/238 PASS`; debug/release APK, Android-test APK derlemesi ve debug/release lint `PASS`. Lint debug `0 error / 14 warning`, release `0 error / 13 warning`; korunan AVD instrumentation `NOT RUN`.
+- **Git:** İncelenen başlangıç HEAD `06f5c75660f45e8e6d9327845e48c22e4366456d`; `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4`. Final kayıt güncellemesi yerel docs-only commit ile tutulur; push/PR/merge yoktur.
 
 
 ### 31.10.2026 v2.2 research handoff
