@@ -137,8 +137,9 @@ fun GalleryScreen(
     onExitLocalAi: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     catalogLimit: Int = 500,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
-    val gridState = rememberLazyGridState()
+    var appliedCatalogJumpSequence by rememberSaveable { mutableStateOf(-1L) }
     BackHandler(enabled = selectedItem != null, onBack = onCloseViewer)
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -167,6 +168,8 @@ fun GalleryScreen(
                     catalogFilter = catalogFilter,
                     catalogJump = catalogJump,
                     catalogJumpSequence = catalogJumpSequence,
+                    appliedCatalogJumpSequence = appliedCatalogJumpSequence,
+                    onCatalogJumpApplied = { appliedCatalogJumpSequence = it },
                     thumbnailLoader = thumbnailLoader,
                     catalogLimit = catalogLimit,
                     onRequestPermission = onRequestPermission,
@@ -208,6 +211,8 @@ private fun GalleryCatalog(
     catalogFilter: MediaCatalogFilter,
     catalogJump: CatalogJump,
     catalogJumpSequence: Long,
+    appliedCatalogJumpSequence: Long,
+    onCatalogJumpApplied: (Long) -> Unit,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onRequestPermission: () -> Unit,
@@ -407,6 +412,8 @@ private fun GalleryCatalog(
                 catalogFilter = catalogFilter,
                 catalogJump = catalogJump,
                 catalogJumpSequence = catalogJumpSequence,
+                appliedCatalogJumpSequence = appliedCatalogJumpSequence,
+                onCatalogJumpApplied = onCatalogJumpApplied,
                 onCatalogQueryChange = onCatalogQueryChange,
                 onJumpToCatalogStart = onJumpToCatalogStart,
                 onJumpToCatalogEnd = onJumpToCatalogEnd,
@@ -648,6 +655,8 @@ private fun GalleryResultContent(
     catalogFilter: MediaCatalogFilter,
     catalogJump: CatalogJump,
     catalogJumpSequence: Long,
+    appliedCatalogJumpSequence: Long,
+    onCatalogJumpApplied: (Long) -> Unit,
     onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
     onJumpToCatalogStart: () -> Unit,
     onJumpToCatalogEnd: () -> Unit,
@@ -757,6 +766,8 @@ private fun GalleryResultContent(
                 loadedStartIndex = 0,
                 catalogJump = CatalogJump.NONE,
                 catalogJumpSequence = 0,
+                appliedCatalogJumpSequence = 0,
+                onCatalogJumpApplied = {},
                 onCatalogQueryChange = { _, _ -> },
                 onJumpToCatalogStart = {},
                 onJumpToCatalogEnd = {},
@@ -822,6 +833,8 @@ private fun GalleryResultContent(
                             loadedStartIndex = result.loadedStartIndex,
                             catalogJump = catalogJump,
                             catalogJumpSequence = catalogJumpSequence,
+                            appliedCatalogJumpSequence = appliedCatalogJumpSequence,
+                            onCatalogJumpApplied = onCatalogJumpApplied,
                             onCatalogQueryChange = onCatalogQueryChange,
                             onJumpToCatalogStart = onJumpToCatalogStart,
                             onJumpToCatalogEnd = onJumpToCatalogEnd,
@@ -854,6 +867,8 @@ private fun MediaGrid(
     loadedStartIndex: Int,
     catalogJump: CatalogJump,
     catalogJumpSequence: Long,
+    appliedCatalogJumpSequence: Long,
+    onCatalogJumpApplied: (Long) -> Unit,
     onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
     onJumpToCatalogStart: () -> Unit,
     onJumpToCatalogEnd: () -> Unit,
@@ -871,14 +886,18 @@ private fun MediaGrid(
             )
         }
     }
-    var appliedJumpSequence by remember { mutableStateOf(-1L) }
-    LaunchedEffect(catalogJumpSequence) {
-        if (!semanticMode && catalogJumpSequence > 0 && visibleItems.isNotEmpty()) {
-            gridState.scrollToItem(
-                if (catalogJump == CatalogJump.END) visibleItems.lastIndex else 0,
-            )
+    val jumpTargetIndex = GalleryPresentation.catalogJumpTargetIndex(
+        jump = catalogJump,
+        sequence = catalogJumpSequence,
+        appliedSequence = appliedCatalogJumpSequence,
+        itemCount = visibleItems.size,
+        semanticMode = semanticMode,
+    )
+    LaunchedEffect(catalogJumpSequence, jumpTargetIndex) {
+        if (jumpTargetIndex != null) {
+            gridState.scrollToItem(jumpTargetIndex)
+            onCatalogJumpApplied(catalogJumpSequence)
         }
-        appliedJumpSequence = catalogJumpSequence
     }
     Column(modifier = modifier.fillMaxSize()) {
         if (!semanticMode) {
@@ -1007,7 +1026,7 @@ private fun MediaGrid(
                             pageToken = previousPageToken,
                             loading = loadingMore,
                             failed = pageFailed,
-                            autoLoad = appliedJumpSequence == catalogJumpSequence,
+                            autoLoad = appliedCatalogJumpSequence == catalogJumpSequence,
                             onLoadPreviousPage = onLoadPreviousPage,
                         )
                     }

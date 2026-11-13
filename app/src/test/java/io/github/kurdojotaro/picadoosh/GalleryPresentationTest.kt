@@ -11,6 +11,70 @@ import org.junit.Test
 
 class GalleryPresentationTest {
     @Test
+    fun `already consumed catalog jump is not replayed after viewer recomposition`() {
+        assertNull(
+            GalleryPresentation.catalogJumpTargetIndex(
+                jump = CatalogJump.START,
+                sequence = 7,
+                appliedSequence = 7,
+                itemCount = 611,
+                semanticMode = false,
+            ),
+        )
+        assertEquals(
+            610,
+            GalleryPresentation.catalogJumpTargetIndex(
+                jump = CatalogJump.END,
+                sequence = 8,
+                appliedSequence = 7,
+                itemCount = 611,
+                semanticMode = false,
+            ),
+        )
+        assertEquals(
+            0,
+            GalleryPresentation.catalogJumpTargetIndex(
+                jump = CatalogJump.START,
+                sequence = 9,
+                appliedSequence = 8,
+                itemCount = 12_000,
+                semanticMode = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `catalog jump ignores empty semantic and none states`() {
+        assertNull(
+            GalleryPresentation.catalogJumpTargetIndex(
+                CatalogJump.END,
+                sequence = 1,
+                appliedSequence = -1,
+                itemCount = 0,
+                semanticMode = false,
+            ),
+        )
+        assertNull(
+            GalleryPresentation.catalogJumpTargetIndex(
+                CatalogJump.END,
+                sequence = 1,
+                appliedSequence = -1,
+                itemCount = 611,
+                semanticMode = true,
+            ),
+        )
+        assertNull(
+            GalleryPresentation.catalogJumpTargetIndex(
+                CatalogJump.NONE,
+                sequence = 1,
+                appliedSequence = -1,
+                itemCount = 611,
+                semanticMode = false,
+            ),
+        )
+    }
+
+    @Test
     fun `visible viewport reports stable one-based global positions and ignores controls`() {
         val items = (1L..200L).map { id -> item(id, MediaKind.IMAGE, id) }
         val positions = GalleryPresentation.globalPositionByStableKey(

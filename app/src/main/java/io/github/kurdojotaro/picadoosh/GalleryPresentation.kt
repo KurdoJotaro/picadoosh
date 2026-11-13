@@ -24,6 +24,23 @@ enum class GalleryEmptyState {
 }
 
 object GalleryPresentation {
+    fun catalogJumpTargetIndex(
+        jump: CatalogJump,
+        sequence: Long,
+        appliedSequence: Long,
+        itemCount: Int,
+        semanticMode: Boolean,
+    ): Int? {
+        if (semanticMode || sequence <= 0L || sequence == appliedSequence || itemCount <= 0) {
+            return null
+        }
+        return when (jump) {
+            CatalogJump.START -> 0
+            CatalogJump.END -> itemCount - 1
+            CatalogJump.NONE -> null
+        }
+    }
+
     fun globalPositionByStableKey(
         items: List<MediaCatalogItem>,
         loadedStartIndex: Int,

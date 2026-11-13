@@ -111,7 +111,8 @@ class CatalogCollectionTest {
 
     @Test
     fun `boundary sizes keep every identity without duplicates`() {
-        listOf(0, 1, 199, 200, 201, 400, 600, 601, 607, 611, 10_000, 12_000).forEach { size ->
+        listOf(0, 1, 199, 200, 201, 400, 599, 600, 601, 607, 611, 10_000, 12_000)
+            .forEach { size ->
             val ids = size.toLong() downTo 1L
             val chunks = ids.chunked(200)
             val first = chunks.firstOrNull().orEmpty()
