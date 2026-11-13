@@ -4,9 +4,9 @@
 
 ## Güncel durum
 
-- **Tarih:** 2026-11-11 (Europe/Istanbul)
-- **Aşama:** `DEV-03A IMPLEMENTED LOCALLY — DOWNLOAD DISCOVERY FIXED — AUTOMATED PASS — CONTROLLED APK INSTALL PASS — USER ACCEPTANCE PENDING — NO PUSH`.
-- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Bu kaydı taşıyan yerel görev dalı HEAD'i teslim raporunda verilir. M0-05 ve bütün önceki worktree'ler korunmuştur.
+- **Tarih:** 2026-11-13 (Europe/Istanbul)
+- **Aşama:** `DEV-03A FINAL ENGINEERING PASS IMPLEMENTED — 220/220 JVM PASS — BUILD/LINT PASS — PROTECTED-AVD RUN NOT RUN — MANUAL ACCEPTANCE PENDING — NO PUSH`.
+- **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Final ürün mühendisliği kod/test commit'i `8d397963059b0e981a532596c235945ab09338e6`; bu handoff'u taşıyan doküman commit'i teslim raporunda verilir. M0-05 ve bütün önceki worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
 
@@ -20,6 +20,11 @@
 - Testte bulunan `Kediler` / `KEDİLER` Unicode normalizasyon çakışması en küçük sözleşme düzeltmesiyle kapatıldı; genel aksan katlama yapılmadı.
 - Kapanmış kategori controller'ına geç gelen katalog/izin callback'lerinin kapatılmış executor'a iş göndermesi engellendi; lifecycle kapanışı idempotent hâle getirildi ve hedefli JVM regresyonuyla doğrulandı.
 - Chrome JPEG/WebP keşif engelinin kayıp noktası `AndroidMediaStoreQuerySource` içinde bulundu. İki sütunlu structured sort, MediaProvider tarafından `date_modified, _id DESC` biçimine çevrildiği için tarih artan; keyset tokenı ise azalan tarih varsayıyordu. İlk eski sayfadan sonra yeni altı kayıt sonraki hiçbir sayfaya giremiyordu. Sabit, kullanıcı girdisi içermeyen `date_modified DESC, _id DESC` sorgusu ile iki anahtarın yönü açıklaştırıldı; servis/controller/Compose katmanında ek filtre veya SAF birleştirmesi eklenmedi.
+- Galeri sort/filter artık bellekteki parça üzerinde çevrilmez: `DATE_MODIFIED + _ID` yönü MediaStore sorgusuna taşındı. ASC/DESC anahtarları aynı snapshot üzerinde tam ters sıra üretir; filter source-side uygulanır. İleri ve geri keyset imleçleri sayfa sınır öğesini atlamadan servis tarafından üretilir.
+- Eski sınırsız katalog biriktiricisi, en çok üç adet 200 öğelik metadata sayfası tutan çift yönlü `CatalogWindow` ile değiştirildi. Thumbnail decode hâlâ yalnız görünür hücrelerde lazy yapılır. `En başa`/`En sona`, yüklü parçanın ucuna değil seçili sort/filter'ın gerçek karşı ucunu tek ters-yön sorgusuyla açar; kullanıcı oradan orta sayfalara normal kaydırmayla devam eder.
+- UI yalnız `Bellekteki katalog penceresi` sayısını gösterir; yüklü 200/400/600 kayıt tam arşiv veya AI indeks sayısı diye sunulmaz. Refresh/sort/filter yeni nesil sorgu açar; eski async sonuç `CatalogRequestGate` üzerinden yayımlanamaz. `DATE_MODIFIED` mevcut onaylı semantik olarak korundu; capture/import-time için yeni politika uydurulmadı.
+- Kullanıcı başlatmalı indeksleme ve arama, Galeri scroll penceresinden ayrıldı. Aynı salt-okunur katalog sözleşmesi 200'lük sayfalarla yalnız fotoğrafları en çok 10.000 stable volume+MediaStore ID adayına kadar enumerate eder; izin/revision değişimi fail-closed, kapasite aşımı açık, otomatik retry/cleanup yoktur.
+- `1/606, başarılı 0, başarısız 1` için kanıtlanan yazılım kök nedeni ilk item-local read/decode hatasının `failCurrent` ile bütün oturumu terminal yapmasıydı. Eski loglar alt seviye exception türünü kaydetmediği için ilk dosyanın kesin codec nedeni iddia edilmez. JPEG/WebP kaynakları bounded Android decode ile sıradan RGB JPEG inference girdisine normalize edilir; okunamayan/büyük/decode edilemeyen tek öğe başarısız sayılıp sonraki öğeye geçilir. Runtime/model/index/izin hataları terminal kalır, geçersiz embedding başarı sayılmaz ve otomatik retry yoktur.
 
 - PR #10'un `MERGED`, hedefin `main` ve merge commit'in `8e604714470ef75680c89b95f248d2bea5196093` olduğu GitHub API + Git nesnesiyle doğrulandı; yeni temiz worktree bu committen açıldı.
 - Tek 2.000 kayıt kapısı `AtomicVectorIndexFile.MAX_ENTRIES` idi. Ayrıca her `replace`, `loadAll + persist` ile bütün dosyayı yeniden yazıyordu. Biçim/sürüm/checksum ve atomik staging korunarak kapasite 10.000'e çıkarıldı; `replaceBatch/upsertBatch` ve 128 öğelik checkpoint eklendi.
@@ -30,19 +35,18 @@
 - 10.000 adet 256-boyutlu deterministik embeddingde dosya `11.218.972 B`; tek atomik write/read/top-100 search sırasıyla `103/76/70 ms`. Yaklaşık host-JVM heap farkı write/read `81.684.968/29.565.200 B`. 128 checkpoint ile `79` yazım, `453.623.015 B` toplam yeniden yazım ve `6.350 ms` ölçüldü. Bunlar tek Windows/JBR sentetik koşusudur, Android/Xiaomi garantisi değildir.
 - API35/x86_64 ayrı test UID'sinde 2.001/5.000/10.000 persist+reopen+top-100 testleri `4/4 PASS`. 10k dosya `11.258.980 B`, write/reopen/search `469/344/351 ms`; PSS `29.925→62.601 KiB`. 128 checkpoint testi `79` atomik yazım, `455.241.119 B` toplam yeniden yazım ve `33.923 ms`; PSS `63.011→66.036 KiB`. Bunlar tek Pixel 8 AVD sentetik koşusudur, Xiaomi/ARM64 garantisi değildir.
 - App-private izole indekslerle runtime-init/inference iptali, pause/resume, paused→cancel ve controller recreate/checkpoint devamı `5/5 PASS`. Gerçek salt-okunur katalog yolu exact `200+200+200+1`, 601 benzersiz MediaStore kaydı ve 500 sonrası thumbnail için `1/1 PASS`.
-- Galeri 200 öğelik sayfalama ve arama sırası değiştirilmedi. Açık indeksleme yalnız o anda Galeri'de birikmiş erişilebilir fotoğraf penceresini alır; eksik pencere tam envanter sayılmaz, başka indeks kayıtlarını veya kullanıcı etiket/karar/yedeklerini silmez.
+- 200 öğelik MediaStore fetch boyutu korunur fakat artık kullanıcı sınırı veya AI keşif kapsamı değildir. Eksik pencere yine tam envanter sayılmaz; başka indeks kayıtlarını veya kullanıcı etiket/karar/yedeklerini silmez.
 
 ## Açık riskler / engeller
 
 - Altı Chrome JPEG/WebP kaydı `MediaStore.Images/external_primary` içinde tam izinle erişilebilir normal resim kayıtlarıdır; doğrudan `MediaStore.Downloads` erişimi için geçerli SAF sınırlaması bu Images sorgusuna yanlış uygulanmıştı. Katalog kaybının gerçek nedeni platform erişim sınırı değil, çok sütunlu sort yönü ile azalan keyset sayfalamasının çelişmesiydi. Yerel düzeltme ve regresyonlar `PASS`; exact hash'li düzeltilmiş APK korunan AVD'ye `install -r` ile veri temizlemeden kuruldu. Android/UI'da `607`, viewer ve kategori örneği kabulü kullanıcı tarafından henüz `NOT RUN`.
 - API35 salt-okunur katalog testinde kullanılan Gradle connected-test görevi, koşu sonunda UTP'yi hedef APK'yı kaldıracak biçimde yapılandırdı: kullanılan komutta `android.injected.androidTest.leaveApksInstalledAfterRun` yoktu; yerel AGP 9.5 bytecode'unda varsayılanın `false` olduğu ve bunun `uninstallApksAfterTest=true` olarak UTP'ye geçtiği doğrulandı. Test sonrasında paket yokluğu ayrıca gözlendi. Doğrudan `pm uninstall` satırı yakalanmadığı için bundan daha güçlü bir süreç iddiası yapılmaz. Bunun sonucu app-private 601 kayıtlık AI indeks ve app-specific external model kayboldu; shared fixture `601/601` korundu. Kullanıcı onayıyla exact `Picadoosh-Synthetic-API35`/API35 AVD'ye güncel APK `install -r` ile kuruldu ve pinlenmiş model `.partial` + cihaz SHA-256 kapısıyla geri aktarıldı. Final model `387.710.976 B` ve SHA-256 `92DCBEA108899E5D6E30D919B0744F90D9967E80C67A4AB5503AC16D54F62EB0`; dosya sistemi ve MediaStore exact `601/601 PASS`. Eski embedding indeksi yedeksiz olduğu için geri kazanılmadı ve indeksleme otomatik başlatılmadı.
-- DEV-03A kullanıcı GUI kabulü, kategori oluşturma/kabul/ret/reopen akışı, gerçek process recreation ve kategori restore incelemesi `NOT RUN`/`PENDING`; görev `CLOSED` değildir.
+- Final APK kullanıcı kabulü henüz `NOT RUN`: global ASC/DESC, gerçek baş/son atlama, refresh ile 607 görünümü, viewer/back, kullanıcı başlatmalı AI indeksleme, kategori önerisi kabul/ret/reopen kullanıcı tarafından doğrulanmalıdır. Bu kanıt gelmeden DEV-03A `CLOSED` değildir.
 - Kategori SQLite DB'si sistem Auto Backup/OEM D2D kapsamından bilerek dışlanır. Kategori/kararlar mevcut şifreli metadata snapshot biçimine export edilebilir ve roundtrip testi vardır; fakat kullanıcı başlatmalı üretim backup/restore UX'i ve REVIEW_NEEDED restore uygulaması DEV-04 kapsamındadır. Bu nedenle açıkça alınmış şifreli snapshot olmadan uninstall sonrası karar kurtarma bugün garanti edilmez.
 - Hazır kategori taksonomisi, semantik güven eşiği ve otomatik kategori atama için onaylı ürün politikası yoktur; bu özellikler uydurulmamış ve `BLOCKED` bırakılmıştır.
-- Tam arşiv AI keşfi hâlâ uygulamada yüklenmiş katalog sayfalarıyla sınırlıdır. Ekran yüklü katalog, indeks eşleşmesi ve tamamlama durumunu ayrı gösterir; eksik sayfa üzerinden karar/indeks temizliği yapılmaz.
+- Galeri scroll'undan bağımsız tam-katalog AI aday keşfi yerel olarak uygulanmıştır; gerçek API35 modelle yeni APK üzerinde çalıştırma kullanıcı kabulünü bekler. 10.000 üstü fotoğraf için kapasite sessiz kayıp yerine açık hata verir; 12k galerinin tamamının AI indekslenmesi bu sözleşmenin kapsamı değildir.
 
-- Gerçek process-death, kullanıcı tarafından başlatılacak gerçek modelle 601 fotoğraf indeksleme/pause/resume/cancel ekran akışı, Xiaomi 14T/ARM64 ve gerçek arşiv `NOT RUN`.
-- Galeride henüz yüklenmemiş sayfalar açık indeksleme kapsamına girmez. Bu güvenli ve non-destructive'dir; tam arşiv kullanıcı deneyimi API35 kabulünde açıkça kontrol edilmelidir.
+- Gerçek process-death, yeni final APK ile gerçek model indeksleme/pause/resume/cancel ekran akışı, korunan AVD GUI kabulü, Xiaomi 14T/ARM64 ve gerçek 12k arşiv `NOT RUN`.
 - Host-JVM ölçümünde 10k write transient heap farkı yaklaşık 81,7 MB'dir. Android PSS/RSS, termal ve pil ölçümü yapılmadan cihaz performansı iddia edilmez.
 - F-05 kişi/yüz işi kabul edilebilir lisans/provenance/mahremiyet kapılı model olmadığı için `BLOCKED`. Dahili önizleme resmî v0.1 değildir; kapsam değişikliği `USER_DECISION_REQUIRED`.
 - Gerçek uninstall/reinstall+SAF restore, process-death/power-loss, Xiaomi 14T/ARM64, 12k katalog, uzun süreli RAM/ısı/pil ve OEM izin/yedek davranışı `NOT RUN`/`NOT VERIFIED` kalır.
@@ -50,15 +54,15 @@
 
 ## Sonraki somut görev
 
-Kullanıcı kurulu yeni APK'yı açar ve tek akışta: (1) Galeri'de bir kez yenileme sonrası `607` öğeyi, (2) altı yeni JPEG/WebP'den birini viewer'da açmayı, (3) Kategoriler'de aynı öğeyi örnek seçebilmeyi doğrular. “Modeli doğrula” ile modelin app içi exact bütünlük kapısı ayrıca kontrol edilebilir; AI indeksleme başlatılmaz. Android instrumentation/connected Gradle görevi çalıştırılmaz.
+Önce kullanıcı exact final APK için ayrı `adb install -r` onayı verir. Kurulumdan sonra kullanıcı tek GUI akışında: (1) refresh sonrası 607 ve JPEG/WebP viewer/back, (2) her iki sort yönünde global baş/son ve orta sayfaya dönüş, (3) model doğrulama + açık indeksleme ile 607 adayın scroll gerektirmeden ilerlemesi ve tek hatalı öğenin oturumu durdurmaması, (4) Kediler/Köpekler öneri kabul/ret, (5) uygulamayı yeniden açınca kategori/karar kalıcılığını doğrular. Korunan AVD'de Android instrumentation/connected Gradle görevi çalıştırılmaz.
 
 ## Son devreden aktaran
 
-- **Worker:** `codex-root-dev03a-20261111` / kategori, öneri, kullanıcı kararı ve Android güvenlik entegrasyonu worker'ı
-- **Görev:** `DEV-03A-PROPOSALS-CATEGORIES`
-- **Değişiklik durumu:** Mevcut dört modül, katalog sayfalama, viewer, thumbnail ve embedding indeksi korunarak kaynak klasörleri, kullanıcı kategorileri, açıklanabilir öneri incelemesi, kalıcı karar deposu ve backup metadata temsili eklendi. Yeni framework/modül/model/dependency/izin/ağ/telemetri veya MediaStore mutasyonu yoktur.
-- **Testler:** JVM `211/211 PASS`; debug/release APK, app/storage Android-test APK build ve debug/release lint `PASS`; lint debug `0 error / 12 warning`, release `0 error / 11 warning`. Yeni sorgu-spec testleri her keyset sütununun açık `DESC` taşımasını; host regresyonları `601+6=607`, yenilerin ilk sırada kalmasını, benzersiz sayfalama birikimini ve WebP'nin açık kategori örneği olabilmesini doğrular. İzole API35 kategori SQLite `4/4 PASS` ve exact 601 salt-okunur katalog/thumbnail `1/1 PASS` yalnız olay öncesi tarihsel kanıttır; düzeltilmiş APK Android/UI kabulü `NOT RUN`.
-- **Git:** Başlangıç/taban HEAD `95cca3886a51f608876a0a99d03a8841efe624c4`; değişiklikler yalnız `task/DEV-03A` worktree'sindedir. Yerel commit ve temiz worktree final güvenlik taramasından sonra doğrulanır. Push/PR/merge yoktur.
+- **Worker:** `codex-root-dev03a-final-20261113` / katalog sayfalama, AI aday keşfi ve güvenlik entegrasyonu worker'ı
+- **Görev:** `DEV-03A-FINAL-PRODUCT-ENGINEERING-PASS`
+- **Değişiklik durumu:** Mevcut dört modül, lazy thumbnail/viewer, kategori/karar SQLite ve atomik AI indeks korunarak source-level global sort/filter, üç sayfalık çift yönlü pencere, gerçek global baş/son, scroll-bağımsız bounded AI enumerasyonu ve item-local güvenli decode reddi eklendi. Yeni framework/modül/dependency/model/izin/ağ/telemetri veya MediaStore mutasyonu yoktur.
+- **Testler:** JVM `220/220 PASS` (`app 57`, `contracts 85`, `storage 42`, `feature AI 36`); debug/release APK, debug Android-test APK ve debug/release lint `PASS`. Lint debug `0 error / 14 warning / 2 hint`, release `0 error / 13 warning / 2 hint`. Host-JVM'de 607 iki yön exact reverse `0,002 s`, 12.000 metadata eksiksiz/tekil sayfalama `0,096 s`, 10.000 aday enumerasyonu `0,043 s` (tek Windows/JBR koşusu; cihaz garantisi değil). Yeni JPEG/WebP Android preprocessor instrumentation testi yalnız derlendi; korunan AVD bağlı değildi ve çalıştırılmadı (`NOT RUN`).
+- **Git:** Kod/test commit'i `8d397963059b0e981a532596c235945ab09338e6`; doküman commit'i ve temiz worktree final raporunda doğrulanır. Push/PR/merge yoktur.
 
 
 ### 31.10.2026 v2.2 research handoff
