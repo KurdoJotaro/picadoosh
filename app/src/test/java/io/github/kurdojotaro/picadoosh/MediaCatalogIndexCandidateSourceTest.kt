@@ -1,6 +1,7 @@
 package io.github.kurdojotaro.picadoosh
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogCountResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
@@ -62,6 +63,14 @@ class MediaCatalogIndexCandidateSourceTest {
     private class PagedCatalog(private val items: List<MediaCatalogItem>) : ReadOnlyMediaCatalog {
         var queryCount = 0
         val requests = mutableListOf<Pair<MediaCatalogSort, MediaCatalogFilter>>()
+
+        override fun countVisibleMedia(
+            permission: MediaPermissionSnapshot,
+            filter: MediaCatalogFilter,
+        ): MediaCatalogCountResult = MediaCatalogCountResult.Available(
+            totalCount = items.size,
+            volumeRevisions = emptyList(),
+        )
 
         override fun readVisibleMedia(
             permission: MediaPermissionSnapshot,

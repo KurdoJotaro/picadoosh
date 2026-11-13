@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,7 @@ import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.CatalogJump
+import io.github.kurdojotaro.picadoosh.catalogStableKey
 import io.github.kurdojotaro.picadoosh.ThumbnailFailure
 import io.github.kurdojotaro.picadoosh.ThumbnailLoadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
@@ -751,6 +753,8 @@ private fun GalleryResultContent(
                 onLoadPreviousPage = {},
                 catalogSort = catalogSort,
                 catalogFilter = catalogFilter,
+                totalCount = aiContent.items.size,
+                loadedStartIndex = 0,
                 catalogJump = CatalogJump.NONE,
                 catalogJumpSequence = 0,
                 onCatalogQueryChange = { _, _ -> },
@@ -814,6 +818,8 @@ private fun GalleryResultContent(
                             onLoadPreviousPage = onLoadPreviousPage,
                             catalogSort = catalogSort,
                             catalogFilter = catalogFilter,
+                            totalCount = result.totalCount ?: result.items.size,
+                            loadedStartIndex = result.loadedStartIndex,
                             catalogJump = catalogJump,
                             catalogJumpSequence = catalogJumpSequence,
                             onCatalogQueryChange = onCatalogQueryChange,
@@ -844,6 +850,8 @@ private fun MediaGrid(
     onLoadPreviousPage: () -> Unit,
     catalogSort: MediaCatalogSort,
     catalogFilter: MediaCatalogFilter,
+    totalCount: Int,
+    loadedStartIndex: Int,
     catalogJump: CatalogJump,
     catalogJumpSequence: Long,
     onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
@@ -852,6 +860,17 @@ private fun MediaGrid(
     modifier: Modifier = Modifier,
 ) {
     val visibleItems = items
+    val globalIndexByKey = remember(visibleItems, loadedStartIndex) {
+        GalleryPresentation.globalPositionByStableKey(visibleItems, loadedStartIndex)
+    }
+    val visibleGlobalRange by remember(gridState, globalIndexByKey) {
+        derivedStateOf {
+            GalleryPresentation.visibleGlobalRange(
+                visibleKeys = gridState.layoutInfo.visibleItemsInfo.map { it.key },
+                globalPositionByStableKey = globalIndexByKey,
+            )
+        }
+    }
     var appliedJumpSequence by remember { mutableStateOf(-1L) }
     LaunchedEffect(catalogJumpSequence) {
         if (!semanticMode && catalogJumpSequence > 0 && visibleItems.isNotEmpty()) {
@@ -898,7 +917,17 @@ private fun MediaGrid(
                 if (semanticMode) {
                     stringResource(R.string.local_ai_result_count, visibleItems.size)
                 } else {
-                    stringResource(R.string.media_catalog_loaded_count, visibleItems.size)
+                    val visibleRange = visibleGlobalRange
+                    stringResource(
+                        R.string.media_catalog_position_summary,
+                        totalCount,
+                        visibleItems.size,
+                        if (visibleRange == null) {
+                            "—"
+                        } else {
+                            "${visibleRange.first}–${visibleRange.last}"
+                        },
+                    )
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -983,7 +1012,7 @@ private fun MediaGrid(
                         )
                     }
                 }
-                items(visibleItems, key = { it.contentUri }) { item ->
+                items(visibleItems, key = MediaCatalogItem::catalogStableKey) { item ->
                     MediaGridCell(item, thumbnailLoader, onSelectItem)
                 }
                 if (!semanticMode && nextPageToken != null) {

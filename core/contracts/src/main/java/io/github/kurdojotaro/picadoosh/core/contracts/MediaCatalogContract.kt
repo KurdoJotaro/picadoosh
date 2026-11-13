@@ -82,7 +82,20 @@ sealed interface MediaCatalogResult {
         val nextPageToken: MediaCatalogPageToken? = null,
         val previousPageToken: MediaCatalogPageToken? = null,
         val windowLimit: Int? = null,
+        val totalCount: Int? = null,
+        val loadedStartIndex: Int = 0,
+        val volumeRevisions: List<MediaCatalogVolumeRevision> = emptyList(),
     ) : MediaCatalogResult {
+        init {
+            require(loadedStartIndex >= 0) { "Loaded catalog start cannot be negative" }
+            require(totalCount == null || totalCount >= items.size) {
+                "Catalog total cannot be smaller than loaded items"
+            }
+            require(totalCount == null || loadedStartIndex + items.size <= totalCount) {
+                "Loaded catalog range exceeds the total"
+            }
+        }
+
         val isTruncated: Boolean
             get() = nextPageToken != null || previousPageToken != null
     }
@@ -96,12 +109,36 @@ sealed interface MediaCatalogResult {
     data object QueryFailed : MediaCatalogResult
 }
 
+sealed interface MediaCatalogCountResult {
+    data class Available(
+        val totalCount: Int,
+        val volumeRevisions: List<MediaCatalogVolumeRevision>,
+    ) : MediaCatalogCountResult {
+        init {
+            require(totalCount >= 0) { "Media catalog count cannot be negative" }
+        }
+    }
+
+    data object PermissionRequired : MediaCatalogCountResult
+
+    data object AccessRevokedOrMissing : MediaCatalogCountResult
+
+    data object RefreshRequired : MediaCatalogCountResult
+
+    data object QueryFailed : MediaCatalogCountResult
+}
+
 enum class MediaUriReadability {
     READABLE,
     ACCESS_REVOKED_OR_MISSING,
 }
 
 interface ReadOnlyMediaCatalog {
+    fun countVisibleMedia(
+        permission: MediaPermissionSnapshot,
+        filter: MediaCatalogFilter = MediaCatalogFilter.ALL,
+    ): MediaCatalogCountResult
+
     fun readVisibleMedia(
         permission: MediaPermissionSnapshot,
         limit: Int,

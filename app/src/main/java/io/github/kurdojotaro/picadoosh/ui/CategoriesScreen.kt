@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.CategorySuggestionStatus
 import io.github.kurdojotaro.picadoosh.CategoryUiFailure
 import io.github.kurdojotaro.picadoosh.CategoryUiState
+import io.github.kurdojotaro.picadoosh.catalogStableKey
 import io.github.kurdojotaro.picadoosh.LocalAiModelStatus
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.SourceFolderCategory
@@ -227,7 +228,7 @@ private fun CategoryOverview(
             item {
                 Text("İlk olumlu örneği seçin", style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(images, key = { it.contentUri }) { item ->
+                    items(images, key = MediaCatalogItem::catalogStableKey) { item ->
                         ExampleThumbnail(
                             item = item,
                             selected = item.contentUri == exampleUri,
@@ -316,7 +317,7 @@ private fun UserCategoryDetail(
         } else {
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(content.acceptedItems, key = { it.contentUri }) { item ->
+                    items(content.acceptedItems, key = MediaCatalogItem::catalogStableKey) { item ->
                         ExampleThumbnail(item, false, thumbnailLoader) { onSelectItem(item) }
                     }
                 }
@@ -324,7 +325,7 @@ private fun UserCategoryDetail(
         }
         item { Text("Akıllı öneriler", style = MaterialTheme.typography.titleLarge) }
         item { CategorySuggestionExplanation(content) }
-        items(content.suggestions, key = { it.item.contentUri }) { suggestion ->
+        items(content.suggestions, key = { it.item.catalogStableKey() }) { suggestion ->
             Surface(
                 tonalElevation = 2.dp,
                 shape = RoundedCornerShape(12.dp),
@@ -414,7 +415,7 @@ private fun MediaCollectionScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                gridItems(items, key = { it.contentUri }) { item ->
+                gridItems(items, key = MediaCatalogItem::catalogStableKey) { item ->
                     MediaGridCell(item, thumbnailLoader, onSelectItem)
                 }
             }

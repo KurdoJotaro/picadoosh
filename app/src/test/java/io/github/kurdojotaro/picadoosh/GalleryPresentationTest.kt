@@ -11,6 +11,49 @@ import org.junit.Test
 
 class GalleryPresentationTest {
     @Test
+    fun `visible viewport reports stable one-based global positions and ignores controls`() {
+        val items = (1L..200L).map { id -> item(id, MediaKind.IMAGE, id) }
+        val positions = GalleryPresentation.globalPositionByStableKey(
+            items = items,
+            loadedStartIndex = 400,
+        )
+
+        assertEquals(
+            421..423,
+            GalleryPresentation.visibleGlobalRange(
+                visibleKeys = listOf(
+                    "catalog-previous-page",
+                    items[20].catalogStableKey(),
+                    items[21].catalogStableKey(),
+                    items[22].catalogStableKey(),
+                ),
+                globalPositionByStableKey = positions,
+            ),
+        )
+        assertNull(
+            GalleryPresentation.visibleGlobalRange(
+                visibleKeys = listOf("catalog-next-page"),
+                globalPositionByStableKey = positions,
+            ),
+        )
+    }
+
+    @Test
+    fun `grid keys retain volume and media identity even if a provider uri collides`() {
+        val primary = item(7, MediaKind.IMAGE, 10)
+        val secondary = primary.copy(volumeName = "secondary")
+
+        val positions = GalleryPresentation.globalPositionByStableKey(
+            listOf(primary, secondary),
+            loadedStartIndex = 0,
+        )
+
+        assertEquals(2, positions.size)
+        assertEquals(0, positions[primary.catalogStableKey()])
+        assertEquals(1, positions[secondary.catalogStableKey()])
+    }
+
+    @Test
     fun `empty filter remains distinct from a truly empty catalog`() {
         assertEquals(
             GalleryEmptyState.FILTER_EMPTY,

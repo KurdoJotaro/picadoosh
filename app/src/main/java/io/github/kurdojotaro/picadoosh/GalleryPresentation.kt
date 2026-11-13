@@ -24,6 +24,26 @@ enum class GalleryEmptyState {
 }
 
 object GalleryPresentation {
+    fun globalPositionByStableKey(
+        items: List<MediaCatalogItem>,
+        loadedStartIndex: Int,
+    ): Map<String, Int> {
+        require(loadedStartIndex >= 0)
+        return items.mapIndexed { localIndex, item ->
+            item.catalogStableKey() to loadedStartIndex + localIndex
+        }.toMap()
+    }
+
+    fun visibleGlobalRange(
+        visibleKeys: Iterable<Any>,
+        globalPositionByStableKey: Map<String, Int>,
+    ): IntRange? {
+        val positions = visibleKeys.mapNotNull { key ->
+            (key as? String)?.let(globalPositionByStableKey::get)
+        }
+        return if (positions.isEmpty()) null else positions.min() + 1..positions.max() + 1
+    }
+
     fun emptyState(
         items: List<MediaCatalogItem>,
         hasPreviousPage: Boolean,
@@ -72,3 +92,6 @@ object GalleryPresentation {
         }
     }
 }
+
+internal fun MediaCatalogItem.catalogStableKey(): String =
+    "$volumeName|${kind.name}|$mediaStoreId|$contentUri"

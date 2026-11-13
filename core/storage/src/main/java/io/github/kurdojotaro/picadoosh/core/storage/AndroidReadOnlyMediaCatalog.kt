@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogCountResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPagePosition
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
@@ -27,6 +28,11 @@ class AndroidReadOnlyMediaCatalog(
     private val delegate = ReadOnlyMediaCatalogService(
         AndroidMediaStoreQuerySource(context.applicationContext, contentResolver),
     )
+
+    override fun countVisibleMedia(
+        permission: MediaPermissionSnapshot,
+        filter: MediaCatalogFilter,
+    ): MediaCatalogCountResult = delegate.countVisibleMedia(permission, filter)
 
     override fun readVisibleMedia(
         permission: MediaPermissionSnapshot,
@@ -93,6 +99,18 @@ private class AndroidMediaStoreQuerySource(
             contentResolver.query(collection, projection, queryArgs, null),
         ) { "MediaStore query returned no cursor" }
         return cursor.use { it.readItems(stream, after, limit, sort) }
+    }
+
+    override fun count(stream: MediaCatalogStreamKey): Int {
+        val cursor = checkNotNull(
+            contentResolver.query(
+                collectionUri(stream.kind, stream.volumeName),
+                arrayOf(MediaStore.MediaColumns._ID),
+                Bundle.EMPTY,
+                null,
+            ),
+        ) { "MediaStore count query returned no cursor" }
+        return cursor.use(Cursor::getCount)
     }
 
     override fun canOpen(contentUri: String): Boolean {

@@ -24,7 +24,7 @@
     <string name="media_catalog_failed">Katalog okunamadı. Hiçbir medya değiştirilmedi.</string>
     <string name="media_catalog_empty">Erişilebilir medya koleksiyonu boş.</string>
     <string name="media_catalog_count">Görünen: %1$d • sayfa boyutu: %2$d</string>
-    <string name="media_catalog_loaded_count">Bellekteki katalog penceresi: %1$d</string>
+    <string name="media_catalog_position_summary">Toplam: %1$d • yüklenen: %2$d • ekranda: %3$s</string>
     <plurals name="media_catalog_truncated">
           <item quantity="one">%1$d erişilebilir medya yüklendi. Sayfalama sürüyor; bu görünüm henüz arşivin tamamı değildir. Yerel AI yalnız yüklenmiş güncel öğeleri kullanır.</item>
         <item quantity="other">İlk %1$d erişilebilir medya gösteriliyor; bu görünüm arşivin tamamı değildir. Yerel AI indeksi de yalnız bu pencereyi kapsar.</item>

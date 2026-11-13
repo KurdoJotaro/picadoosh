@@ -2,6 +2,7 @@ package io.github.kurdojotaro.picadoosh.core.storage
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogCountResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPagePosition
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
@@ -17,6 +18,62 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadOnlyMediaCatalogServiceTest {
+    @Test
+    fun `count reports the stable filtered total across volumes without loading metadata`() {
+        val secondary = revision("secondary")
+        val source = FakeSource(
+            items = mapOf(
+                MediaKind.IMAGE to listOf(
+                    item(1, MediaKind.IMAGE, 1),
+                    item(2, MediaKind.IMAGE, 2),
+                    item(3, MediaKind.IMAGE, 3).copy(
+                        volumeName = secondary.volumeName,
+                        contentUri = "content://synthetic/secondary/3",
+                    ),
+                ),
+                MediaKind.VIDEO to listOf(item(4, MediaKind.VIDEO, 4)),
+            ),
+            revisions = listOf(revision(), secondary),
+        )
+        val service = ReadOnlyMediaCatalogService(source)
+        val permission = MediaPermissionSnapshot(fullImageAccess = true, fullVideoAccess = true)
+
+        assertEquals(
+            MediaCatalogCountResult.Available(3, listOf(revision(), secondary)),
+            service.countVisibleMedia(permission, MediaCatalogFilter.IMAGES),
+        )
+        assertEquals(
+            MediaCatalogCountResult.Available(4, listOf(revision(), secondary)),
+            service.countVisibleMedia(permission, MediaCatalogFilter.ALL),
+        )
+        assertTrue(source.queriedKinds.isEmpty())
+    }
+
+    @Test
+    fun `count fails closed when permission or catalog revision changes`() {
+        val deniedSource = FakeSource()
+        assertEquals(
+            MediaCatalogCountResult.PermissionRequired,
+            ReadOnlyMediaCatalogService(deniedSource).countVisibleMedia(
+                MediaPermissionSnapshot(),
+                MediaCatalogFilter.ALL,
+            ),
+        )
+        assertTrue(deniedSource.countedKinds.isEmpty())
+
+        val changingSource = FakeSource(
+            items = mapOf(MediaKind.IMAGE to listOf(item(1, MediaKind.IMAGE, 1))),
+            revisionChangesAfterQuery = true,
+        )
+        assertEquals(
+            MediaCatalogCountResult.RefreshRequired,
+            ReadOnlyMediaCatalogService(changingSource).countVisibleMedia(
+                MediaPermissionSnapshot(fullImageAccess = true),
+                MediaCatalogFilter.IMAGES,
+            ),
+        )
+    }
+
     @Test
     fun `six hundred seven records page globally in exact reverse directions`() {
         val items = (1L..607L).map { id -> item(id, MediaKind.IMAGE, modified = id / 3) }
@@ -158,24 +215,35 @@ class ReadOnlyMediaCatalogServiceTest {
                 ),
             ),
         )
-        val found = mutableListOf<Long>()
-        var token: MediaCatalogPageToken? = null
-        do {
-            val page = service.readVisibleMedia(
-                permission = MediaPermissionSnapshot(fullImageAccess = true),
-                limit = 200,
-                after = token,
-                sort = MediaCatalogSort.NEWEST_FIRST,
-                filter = MediaCatalogFilter.IMAGES,
-            ) as MediaCatalogResult.Available
-            found += page.items.map { it.mediaStoreId }
-            token = page.nextPageToken
-        } while (token != null)
+        fun all(sort: MediaCatalogSort): List<Long> {
+            val found = mutableListOf<Long>()
+            var token: MediaCatalogPageToken? = null
+            do {
+                val page = service.readVisibleMedia(
+                    permission = MediaPermissionSnapshot(fullImageAccess = true),
+                    limit = 200,
+                    after = token,
+                    sort = sort,
+                    filter = MediaCatalogFilter.IMAGES,
+                ) as MediaCatalogResult.Available
+                found += page.items.map { it.mediaStoreId }
+                token = page.nextPageToken
+            } while (token != null)
+            return found
+        }
 
-        assertEquals(12_000, found.size)
-        assertEquals(12_000, found.distinct().size)
-        assertEquals(12_000L, found.first())
-        assertEquals(1L, found.last())
+        val newestFirst = all(MediaCatalogSort.NEWEST_FIRST)
+        val oldestFirst = all(MediaCatalogSort.OLDEST_FIRST)
+        assertEquals(12_000, newestFirst.size)
+        assertEquals(12_000, newestFirst.distinct().size)
+        assertEquals(newestFirst.reversed(), oldestFirst)
+        assertEquals(
+            MediaCatalogCountResult.Available(12_000, listOf(revision())),
+            service.countVisibleMedia(
+                MediaPermissionSnapshot(fullImageAccess = true),
+                MediaCatalogFilter.IMAGES,
+            ),
+        )
     }
 
     @Test
@@ -316,14 +384,14 @@ class ReadOnlyMediaCatalogServiceTest {
     }
 
     @Test
-    fun `provider visible download jpeg and webp remain newest across six hundred one rows`() {
+    fun `provider visible download jpeg and webp remain newest across six hundred eleven rows`() {
         val existing = (1L..601L).map { id ->
             item(id, MediaKind.IMAGE, modified = 10_000 - id).copy(
                 displayName = "archive-$id.jpg",
                 relativePath = "Pictures/PicadooshArchiveScale01/Run_601/",
             )
         }
-        val downloads = (602L..607L).map { id ->
+        val downloads = (602L..611L).map { id ->
             val webp = id % 2L == 0L
             item(id, MediaKind.IMAGE, modified = 20_000 + id).copy(
                 displayName = "download-$id.${if (webp) "webp" else "jpeg"}",
@@ -347,11 +415,11 @@ class ReadOnlyMediaCatalogServiceTest {
             token = page.nextPageToken
         } while (token != null)
 
-        assertEquals(607, loaded.size)
-        assertEquals(607, loaded.map { it.contentUri }.distinct().size)
-        assertEquals(downloads.reversed().map { it.contentUri }, loaded.take(6).map { it.contentUri })
-        assertEquals(setOf("image/jpeg", "image/webp"), loaded.take(6).map { it.mimeType }.toSet())
-        assertTrue(loaded.take(6).all { it.relativePath == "Download/" })
+        assertEquals(611, loaded.size)
+        assertEquals(611, loaded.map { it.contentUri }.distinct().size)
+        assertEquals(downloads.reversed().map { it.contentUri }, loaded.take(10).map { it.contentUri })
+        assertEquals(setOf("image/jpeg", "image/webp"), loaded.take(10).map { it.mimeType }.toSet())
+        assertTrue(loaded.take(10).all { it.relativePath == "Download/" })
     }
 
     @Test
@@ -554,10 +622,11 @@ class ReadOnlyMediaCatalogServiceTest {
         private val revisionChangesAfterQuery: Boolean = false,
     ) : MediaStoreQuerySource {
         val queriedKinds = mutableListOf<MediaKind>()
-        private var queryCount = 0
+        val countedKinds = mutableListOf<MediaKind>()
+        private var operationCount = 0
 
         override fun volumeRevisions(): List<MediaCatalogVolumeRevision> =
-            if (revisionChangesAfterQuery && queryCount > 0) {
+            if (revisionChangesAfterQuery && operationCount > 0) {
                 revisions.map { it.copy(generation = it.generation + 1) }
             } else {
                 revisions
@@ -570,7 +639,7 @@ class ReadOnlyMediaCatalogServiceTest {
             sort: MediaCatalogSort,
         ): List<MediaCatalogItem> {
             queriedKinds += stream.kind
-            queryCount++
+            operationCount++
             queryFailure?.let { throw it }
             return items[stream.kind].orEmpty()
                 .asSequence()
@@ -590,6 +659,13 @@ class ReadOnlyMediaCatalogServiceTest {
                 .sortedWith(if (sort == MediaCatalogSort.NEWEST_FIRST) DESC_ORDER else ASC_ORDER)
                 .take(limit)
                 .toList()
+        }
+
+        override fun count(stream: MediaCatalogStreamKey): Int {
+            countedKinds += stream.kind
+            operationCount++
+            queryFailure?.let { throw it }
+            return items[stream.kind].orEmpty().count { it.volumeName == stream.volumeName }
         }
 
         override fun canOpen(contentUri: String): Boolean {
