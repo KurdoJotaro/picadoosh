@@ -285,7 +285,14 @@ internal class LocalAiSearchController(
                     .filter { item -> item.kind == MediaKind.IMAGE }
                     .map { item -> "${item.volumeName}:${item.mediaStoreId}" }
                     .toSet()
-                val hits = index.searchCurrent(vector, currentImageKeys, SEARCH_LIMIT)
+                val currentByKey = currentCatalog.associateBy { "${it.volumeName}:${it.mediaStoreId}" }
+                val hits = index.searchCurrent(vector, currentImageKeys, SEARCH_LIMIT) { identity ->
+                    requireTaskActive(taskGeneration)
+                    requirePermissionUnchanged(permissionAtStart)
+                    val item = currentByKey[identity.stableKey]
+                    item != null && item.toIndexIdentity() == identity &&
+                        readabilityProvider(item) == MediaUriReadability.READABLE
+                }
                 val resolved = LocalAiSearchPresentation.resolveCurrentImages(
                     hits = hits,
                     currentCatalog = currentCatalog,

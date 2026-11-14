@@ -4,6 +4,8 @@
 
 ## Güncel durum
 
+- **Son ek durum — AI SEARCH SCOPE / 2026-11-14:** Bağımsız arama sonuçlarının Galeri loaded-window kesişiminde kaybolması düzeltildi. Top-K öncesi exact identity/readability kapısı eklendi. 252 JVM PASS; debug/release build ve lint PASS (0 hata, 14/13 uyarı). Gerçek kategori skorları ve güncel GUI kabulü NOT RUN; READY_TO_PR değildir. Kategori önerileri eşiksiz top-24 sıralamadır; sıfır benzerlikli aday da sunulabilir. Rastgele eşik eklenmedi. APK SHA-256 `DB5D3FD381243BB7256EBE894B2DF854BC35E418A28F52CA4A0911F4D944B2A4`; ayrı kurulum onayı bekler. AVD/model/indeks/medya/kararlar değiştirilmedi.
+
 - **Tarih:** 2026-11-14 (Europe/Istanbul)
 - **Aşama:** `DEV-03A FINAL REVIEW BLOCKERS IMPLEMENTED — 249/249 JVM PASS — BUILD/LINT PASS — USER GUI RETEST PENDING — NO PUSH/PR`.
 - **Dal/commit:** Yalnız ayrı `task/DEV-03A`; taban ve doğrulanmış `origin/main` `95cca3886a51f608876a0a99d03a8841efe624c4` (PR #11 squash merge). Başlangıç HEAD `35837812636cb90f1d76f1b11c60a0db60de8e7e`; bu kayıtla birlikte oluşturulan yerel teslim commit'i final raporda verilir. Önceki DEV-03A commit'leri, M0-05 ve bütün diğer worktree'ler korunmuştur.

@@ -1,5 +1,16 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## DEV-03A AI SEARCH SCOPE — 2026-11-14 / Europe-Istanbul
+
+- Worker `codex-dev03a-search-scope-20261114`; rol hata düzeltme/test, Codex terminal; task DEV-03A-AI-SEARCH-SCOPE. Başlangıç `1a674565d28c02b931050826ac44e6ba9be74c16`; yalnız task/DEV-03A.
+- Kök neden: controller bağımsız image-only sayfalı katalogla ararken GalleryScreen ve LocalAiGalleryPresentation, retainCurrentImages üzerinden sonuçları aktif Galeri penceresiyle yeniden kesiştiriyordu. İlk-200-dışı sonuçlar UI'da kayboluyordu. Pencerede yokluk artık eleme değildir; gözlenen exact identity/revision çatışması elenir. Permission/lifecycle invalidation ve viewer'a gerçek MediaCatalogItem geçişi korunur.
+- Ek güvenlik: LocalVectorIndex.searchCurrent artık exact URI/revision/size ve okunabilirliği Top-K öncesinde kontrol edebilir; controller bu kapıyı kullanır. 10k kapasite, 500 sonuç sınırı ve no-cleanup korunur.
+- Ürün kapısı: şimdi gerekli çünkü kullanıcı kapsam hatasını doğruladı; kazanç sort/filter/window bağımsız aramadır; mevcut mimari yeterlidir; refactor/yeni altyapı yok; F-12/F-13 ve 39 karar/P0 değişmez; 614/200, stale, 10k ve kalite testleri gerekir; GUI kabulü kullanıcıdadır; yeni model/dependency gerekmez.
+- Kalite teşhisi: CategorySuggestionEngine pozitif prototip cosine skorundan negatif prototipin pozitif kısmını çıkarır; exact current index eşleşmesi ve önceki karar filtresinden sonra en yakın 24 aday sunulur. Eşik yoktur. Orthogonal sentetik vektörün skor 0 ile önerilmesi testte PASS; gerçek kedi/köpek/köstebek/mor skorları NOT RUN. Korunan veriye erişilmedi, eşik uydurulmadı. AI-LANG-01/F-03 açık.
+- Değişenler: LocalAiSearchController, LocalAiSearchPresentation, LocalVectorIndex; LocalAiGalleryPresentationTest, LocalVectorIndexTest, CategorySuggestionEngineTest; WORKLOG/HANDOFF.
+- Testler: offline testDebugUnitTest assembleDebug assembleRelease lintDebug lintRelease PASS; ek kategori testi feature:ai:testDebugUnitTest XML 5/5 PASS. Toplam 252 JVM, failure/error/skipped 0. Lint debug/release 0 hata, 14/13 uyarı. 614 katalog/200 pencere/ters-orta-boş Video ve 10k tam aday değerlendirme PASS. Android instrumentation, gerçek GUI/viewer ve gerçek skor ölçümü NOT RUN. APK 83.868.531 B, SHA-256 `DB5D3FD381243BB7256EBE894B2DF854BC35E418A28F52CA4A0911F4D944B2A4`.
+- AVD, medya, model, indeks ve SQLite kararları değiştirilmedi. Yeni izin/ağ/telemetri/dependency yok. Yerel commit teslim raporunda; push/PR/merge yok. İki sorun kullanıcı kabulü gelmeden READY_TO_PR değildir. Discovery 10k üzerinde açık kapasite hatası verir; Android latency/bellek ve gerçek skor kalibrasyonu henüz doğrulanmadı.
+
 > Her mantıksal değişiklik/görev için kayıt ekleyin. Eski kayıtları yeniden yazmayın; yanlış girişe yeni düzeltme kaydı ekleyin. Bu dosya Git ile sürümlenecek. Kayıtların **karar özeti** ham özel akıl yürütme zinciri değildir.
 
 ## Kayıt 0001 — 2026-10-31 — DOC-GOV-001

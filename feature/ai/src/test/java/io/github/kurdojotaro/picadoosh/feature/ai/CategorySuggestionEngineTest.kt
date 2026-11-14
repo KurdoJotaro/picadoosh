@@ -11,6 +11,22 @@ import org.junit.Test
 
 class CategorySuggestionEngineTest {
     @Test
+    fun thresholdFreeRankingCanIncludeAnUnrelatedZeroSimilarityCandidate() {
+        val store = InMemoryVectorIndexStore("space-a", 8)
+        val example = media(1)
+        val unrelated = media(2)
+        store.replace(entry(example, vector(1f, 0f)))
+        store.replace(entry(unrelated, vector(0f, 1f)))
+        val result = CategorySuggestionEngine(store).suggest(
+            CATEGORY_ID, listOf(example, unrelated),
+            listOf(decision(example, CategoryDecisionKind.POSITIVE_EXAMPLE)), 10,
+        ) as CategorySuggestionResult.Available
+        assertEquals(listOf(2L), result.hits.map { it.media.mediaStoreId })
+        assertEquals(0f, result.hits.single().positiveSimilarity, 0.00001f)
+        assertEquals(0f, result.hits.single().relativeScore, 0.00001f)
+    }
+
+    @Test
     fun suggestionsAreDeterministicUseNegativeEvidenceAndExcludeDecisions() {
         val store = InMemoryVectorIndexStore("space-a", 8)
         val positive = media(1)
