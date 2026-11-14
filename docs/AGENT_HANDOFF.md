@@ -4,7 +4,8 @@
 
 ## Güncel durum
 
-- **Son ek durum — AI SEARCH SCOPE / 2026-11-14:** Bağımsız arama sonuçlarının Galeri loaded-window kesişiminde kaybolması düzeltildi. Top-K öncesi exact identity/readability kapısı eklendi. 252 JVM PASS; debug/release build ve lint PASS (0 hata, 14/13 uyarı). Gerçek kategori skorları ve güncel GUI kabulü NOT RUN; READY_TO_PR değildir. Kategori önerileri eşiksiz top-24 sıralamadır; sıfır benzerlikli aday da sunulabilir. Rastgele eşik eklenmedi. APK SHA-256 `DB5D3FD381243BB7256EBE894B2DF854BC35E418A28F52CA4A0911F4D944B2A4`; ayrı kurulum onayı bekler. AVD/model/indeks/medya/kararlar değiştirilmedi.
+- **Son kullanıcı kararı / kabul — 2026-11-14:** Kullanıcı DEV-03A mevcut testlerini ve ürün kabulünü başarılı saydı. AI arama scope düzeltmesi kullanıcı kabulüne dahildir. Kategori önerisi seçiciliği, yazarken arama ve fotoğraf merkezli kategorilendirme sonraki iyileştirmelere ertelendi; F-03 hazır AI kategorileri onaylı taksonomi/eşik bulunmadığı için `BLOCKED` kalır. Bunlar DEV-03A PR engeli değildir. Yeni ürün geliştirmesi açılmadan final diff, güvenlik ve CI kapıları geçerse dal PR/merge ile kapatılır.
+- **Son ek durum — AI SEARCH SCOPE / 2026-11-14:** Bağımsız arama sonuçlarının Galeri loaded-window kesişiminde kaybolması düzeltildi. Top-K öncesi exact identity/readability kapısı eklendi. 252 JVM PASS; debug/release build ve lint PASS (0 hata, 14/13 uyarı). Kategori önerileri eşiksiz top-24 sıralamadır; sıfır benzerlikli aday da sunulabilir. Rastgele eşik eklenmedi; gerçek skor kalibrasyonu kullanıcı kararıyla ertelendi. APK SHA-256 `DB5D3FD381243BB7256EBE894B2DF854BC35E418A28F52CA4A0911F4D944B2A4`; kontrollü `install -r` ve veri bütünlüğü PASS, ardından kullanıcı kabulü yukarıdaki kayıtla tamamlandı.
 
 - **Tarih:** 2026-11-14 (Europe/Istanbul)
 - **Aşama:** `DEV-03A FINAL REVIEW BLOCKERS IMPLEMENTED — 249/249 JVM PASS — BUILD/LINT PASS — USER GUI RETEST PENDING — NO PUSH/PR`.

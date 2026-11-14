@@ -1,5 +1,12 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## DEV-03A final kullanıcı kabulü ve teslim kararı — 2026-11-14 / Europe-Istanbul
+
+- **worker_id / rol / task:** `codex-dev03a-final-delivery-20261114` / final GitHub teslim ve güvenlik inceleme worker'ı / `DEV-03A-FINAL-DELIVERY`.
+- **Kullanıcı kanıtı ve karar:** Kullanıcı mevcut testlerin ve DEV-03A kabulünün başarılı olduğunu bildirdi. AI arama scope düzeltmesi kabul kapsamındadır. Kategori önerilerinin seçiciliği, yazarken arama ve fotoğraf merkezli kategorilendirme sonraki iyileştirmelere ertelendi; F-03 hazır AI kategorileri `BLOCKED` kalır. Bu maddeler PR engeli değildir ve bu teslimde yeni eşik/model/politika geliştirilmez.
+- **Teslim kapısı:** Final `origin/main...task/DEV-03A` standart+spec incelemesi, secret/binary/model/medya/build-output taraması ve mevcut otomatik kanıtlar kontrol edilir. Somut güvenlik, veri bütünlüğü veya işlev BLOCKER'ı yoksa yalnız görev dalı push edilir, `main` hedefli PR açılır, CI izlenir ve başarılıysa squash merge yapılır. Force-push ve başka worktree değişikliği yoktur.
+- **Korunan sınırlar:** Korunan API35 AVD, 614 medya, model, AI indeks, kategori SQLite DB ve kullanıcı kararlarına bu teslimde erişilmez/değişiklik yapılmaz. Yeni izin, ağ, telemetry, dependency, otomatik indeksleme veya medya mutasyonu yoktur. AI-LANG-01 açık kalır; Xiaomi/gerçek 12k ve ertelenen kalite kalibrasyonu ayrı kanıt gerektirir.
+
 ## DEV-03A AI SEARCH SCOPE — 2026-11-14 / Europe-Istanbul
 
 - Worker `codex-dev03a-search-scope-20261114`; rol hata düzeltme/test, Codex terminal; task DEV-03A-AI-SEARCH-SCOPE. Başlangıç `1a674565d28c02b931050826ac44e6ba9be74c16`; yalnız task/DEV-03A.
