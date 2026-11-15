@@ -233,12 +233,16 @@ internal class LocalAiSearchController(
     }
 
     fun searchByUser(query: String, currentCatalog: List<MediaCatalogItem>) {
-        searchByUser(query) { _, _ -> IndexCandidateInventoryResult.Complete(currentCatalog) }
+        searchByUser(query) { _, _, _ -> IndexCandidateInventoryResult.Complete(currentCatalog) }
     }
 
     fun searchByUser(
         query: String,
-        candidateSource: (MediaPermissionSnapshot, () -> Boolean) -> IndexCandidateInventoryResult,
+        candidateSource: (
+            MediaPermissionSnapshot,
+            Set<String>,
+            () -> Boolean,
+        ) -> IndexCandidateInventoryResult,
     ) {
         if (state.busy || closed || query.isBlank()) return
         val taskGeneration = generation.incrementAndGet()
@@ -265,8 +269,13 @@ internal class LocalAiSearchController(
         cancelRequested = false
         executor.execute {
             try {
+                val indexedStableKeys = indexStore.loadAll()
+                    .mapTo(hashSetOf()) { entry -> entry.identity.stableKey }
                 val currentCatalog = when (
-                    val inventory = candidateSource(permissionAtStart) { taskIsCancelled(taskGeneration) }
+                    val inventory = candidateSource(
+                        permissionAtStart,
+                        indexedStableKeys,
+                    ) { taskIsCancelled(taskGeneration) }
                 ) {
                     is IndexCandidateInventoryResult.Complete -> inventory.items
                     IndexCandidateInventoryResult.PermissionChanged -> throw PermissionChangedException()

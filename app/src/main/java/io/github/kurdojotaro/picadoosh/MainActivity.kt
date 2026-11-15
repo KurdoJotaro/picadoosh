@@ -119,11 +119,7 @@ class MainActivity : ComponentActivity() {
                     catalogFilter = catalogFilter,
                     catalogJump = catalogJump,
                     catalogJumpSequence = catalogJumpSequence,
-                    selectedItem = GalleryPresentation.retainSelection(
-                        selectedMedia,
-                        permission,
-                        catalogResult,
-                    ),
+                    selectedItem = selectedMedia,
                     thumbnailLoader = thumbnailLoader,
                     catalogLimit = CATALOG_PAGE_SIZE,
                     onRequestPermission = ::requestMediaPermission,
@@ -145,7 +141,7 @@ class MainActivity : ComponentActivity() {
                     onCancelLocalAiWork = { localAiController.cancelByUser() },
                     onClearLocalAiResults = { localAiController.clearSearchResultsByUser() },
                     onLocalAiSearch = { query ->
-                        localAiController.searchByUser(query, ::enumerateIndexCandidates)
+                        localAiController.searchByUser(query, ::enumerateSearchCandidates)
                     },
                     categoryState = categoryState,
                     onCreateCategory = categoryController::createCategory,
@@ -386,6 +382,16 @@ class MainActivity : ComponentActivity() {
         permissionAtStart: MediaPermissionSnapshot,
         isCancelled: () -> Boolean,
     ): IndexCandidateInventoryResult = indexCandidateSource.enumerate(permissionAtStart, isCancelled)
+
+    private fun enumerateSearchCandidates(
+        permissionAtStart: MediaPermissionSnapshot,
+        indexedStableKeys: Set<String>,
+        isCancelled: () -> Boolean,
+    ): IndexCandidateInventoryResult = indexCandidateSource.enumerateIndexed(
+        permissionAtStart,
+        indexedStableKeys,
+        isCancelled,
+    )
 
     private fun requestCategoryCatalog() {
         val requestGeneration = categoryCatalogRequestGate.beginRequest()

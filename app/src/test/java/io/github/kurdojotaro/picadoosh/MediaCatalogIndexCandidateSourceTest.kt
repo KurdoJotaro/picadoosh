@@ -46,6 +46,26 @@ class MediaCatalogIndexCandidateSourceTest {
     }
 
     @Test
+    fun `search resolution accepts catalogs above index capacity and retains only indexed identities`() {
+        val permission = MediaPermissionSnapshot(fullImageAccess = true)
+        val indexedKeys = (1L..10_000L).mapTo(hashSetOf()) {
+            "external_primary:$it"
+        }
+
+        listOf(10_001 to 51, 12_000 to 60).forEach { (catalogSize, expectedQueries) ->
+            val catalog = PagedCatalog((1L..catalogSize.toLong()).map(::item))
+            val result = MediaCatalogIndexCandidateSource(catalog, { permission })
+                .enumerateIndexed(permission, indexedKeys)
+
+            val resolved = (result as IndexCandidateInventoryResult.Complete).items
+            assertEquals(10_000, resolved.size)
+            assertEquals(1L, resolved.first().mediaStoreId)
+            assertEquals(10_000L, resolved.last().mediaStoreId)
+            assertEquals(expectedQueries, catalog.queryCount)
+        }
+    }
+
+    @Test
     fun `permission change fails closed without cleanup semantics`() {
         val granted = MediaPermissionSnapshot(fullImageAccess = true)
         var reads = 0

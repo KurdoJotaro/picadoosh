@@ -2,6 +2,8 @@ package io.github.kurdojotaro.picadoosh
 
 import io.github.kurdojotaro.picadoosh.core.contracts.CategoryDecision
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategory
 import io.github.kurdojotaro.picadoosh.feature.ai.CategorySuggestionScope
 
@@ -54,6 +56,40 @@ data class CategoryUiState(
     val userCategories: List<UserCategoryContent> = emptyList(),
     val failure: CategoryUiFailure? = null,
 )
+
+/** Resolves a category viewer item from the category's full catalog, not the Gallery UI window. */
+object CategoryPresentation {
+    fun retainSelection(
+        selected: MediaCatalogItem?,
+        permission: MediaPermissionSnapshot,
+        state: CategoryUiState,
+    ): MediaCatalogItem? {
+        selected ?: return null
+        if (!permission.allows(selected.kind)) return null
+        return state.currentItems().firstOrNull { candidate -> candidate.sameRevisionAs(selected) }
+    }
+
+    private fun CategoryUiState.currentItems(): Sequence<MediaCatalogItem> = sequence {
+        sourceFolders.forEach { yieldAll(it.items) }
+        userCategories.forEach { category ->
+            yieldAll(category.acceptedItems)
+            yieldAll(category.suggestions.map { it.item })
+        }
+    }
+
+    private fun MediaPermissionSnapshot.allows(kind: MediaKind): Boolean = when (kind) {
+        MediaKind.IMAGE -> fullImageAccess || selectedVisualAccess
+        MediaKind.VIDEO -> fullVideoAccess || selectedVisualAccess
+    }
+
+    private fun MediaCatalogItem.sameRevisionAs(other: MediaCatalogItem): Boolean =
+        volumeName == other.volumeName &&
+            mediaStoreId == other.mediaStoreId &&
+            contentUri == other.contentUri &&
+            kind == other.kind &&
+            modifiedEpochSeconds == other.modifiedEpochSeconds &&
+            sizeBytes == other.sizeBytes
+}
 
 internal fun CategoryDecision.matches(item: MediaCatalogItem): Boolean =
     media.volumeName == item.volumeName &&

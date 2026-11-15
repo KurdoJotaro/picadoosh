@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
 import io.github.kurdojotaro.picadoosh.CategoryUiState
+import io.github.kurdojotaro.picadoosh.CategoryPresentation
 import io.github.kurdojotaro.picadoosh.CatalogJump
+import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
@@ -93,7 +95,17 @@ fun PicadooshApp(
         )
     }
     val stateHolder = rememberSaveableStateHolder()
-    val viewerOpen = selectedItem != null
+    val routeSelectedItem = when (navigationState.current) {
+        AppDestination.GALLERY,
+        AppDestination.SMART,
+        -> GalleryPresentation.retainSelection(selectedItem, permission, catalogResult)
+        AppDestination.CATEGORIES ->
+            CategoryPresentation.retainSelection(selectedItem, permission, categoryState)
+        AppDestination.PEOPLE,
+        AppDestination.SETTINGS,
+        -> null
+    }
+    val viewerOpen = routeSelectedItem != null
 
     BackHandler(enabled = !viewerOpen && navigationState.current != AppDestination.GALLERY) {
         navigationState = AppNavigation.back(navigationState)
@@ -129,7 +141,7 @@ fun PicadooshApp(
                     catalogFilter = catalogFilter,
                     catalogJump = catalogJump,
                     catalogJumpSequence = catalogJumpSequence,
-                    selectedItem = selectedItem,
+                    selectedItem = routeSelectedItem,
                     thumbnailLoader = thumbnailLoader,
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
@@ -175,7 +187,7 @@ fun PicadooshApp(
                 AppDestination.CATEGORIES -> CategoriesScreen(
                     state = categoryState,
                     localAiModelStatus = localAiState.modelStatus,
-                    selectedItem = selectedItem,
+                    selectedItem = routeSelectedItem,
                     thumbnailLoader = thumbnailLoader,
                     onRefreshCatalog = onRefreshCatalog,
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
