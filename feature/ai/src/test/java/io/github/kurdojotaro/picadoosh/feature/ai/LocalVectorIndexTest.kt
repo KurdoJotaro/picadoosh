@@ -5,6 +5,20 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class LocalVectorIndexTest {
+    @Test
+    fun evaluatesTenThousandCandidatesAndRejectsStaleRevisionsBeforeTopK() {
+        val entries = (1L..10_000L).map { entry(it, 1, vector(1f, 0f)) }
+        store.replaceBatch(entries)
+        var checked = 0
+        val hits = index.searchCurrent(vector(1f, 0f), entries.map { it.identity.stableKey }.toSet(), 1) {
+            checked++
+            it.mediaStoreId == 10_000L
+        }
+        assertEquals(10_000, checked)
+        assertEquals(listOf(10_000L), hits.map { it.identity.mediaStoreId })
+        assertEquals(10_000, store.loadAll().size)
+    }
+
     private val store = InMemoryVectorIndexStore("space", 2)
     private val index = LocalVectorIndex(store)
 

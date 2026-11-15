@@ -8,9 +8,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogCountResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPagePosition
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogPageToken
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogSort
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogStreamKey
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogVolumeRevision
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
@@ -26,11 +29,18 @@ class AndroidReadOnlyMediaCatalog(
         AndroidMediaStoreQuerySource(context.applicationContext, contentResolver),
     )
 
+    override fun countVisibleMedia(
+        permission: MediaPermissionSnapshot,
+        filter: MediaCatalogFilter,
+    ): MediaCatalogCountResult = delegate.countVisibleMedia(permission, filter)
+
     override fun readVisibleMedia(
         permission: MediaPermissionSnapshot,
         limit: Int,
         after: MediaCatalogPageToken?,
-    ): MediaCatalogResult = delegate.readVisibleMedia(permission, limit, after)
+        sort: MediaCatalogSort,
+        filter: MediaCatalogFilter,
+    ): MediaCatalogResult = delegate.readVisibleMedia(permission, limit, after, sort, filter)
 
     override fun checkReadability(item: MediaCatalogItem): MediaUriReadability =
         delegate.checkReadability(item)
@@ -55,6 +65,7 @@ private class AndroidMediaStoreQuerySource(
         stream: MediaCatalogStreamKey,
         after: MediaCatalogPagePosition?,
         limit: Int,
+        sort: MediaCatalogSort,
     ): List<MediaCatalogItem> {
         val collection = collectionUri(stream.kind, stream.volumeName)
         val projection = arrayOf(
@@ -64,31 +75,22 @@ private class AndroidMediaStoreQuerySource(
             MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.RELATIVE_PATH,
         )
         val queryArgs = Bundle().apply {
-            putStringArray(
-                ContentResolver.QUERY_ARG_SORT_COLUMNS,
-                arrayOf(MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns._ID),
-            )
-            putInt(
-                ContentResolver.QUERY_ARG_SORT_DIRECTION,
-                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING,
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SORT_ORDER,
+                MediaStoreCatalogQuerySpec.sortOrder(sort),
             )
             putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
             if (after != null) {
                 putString(
                     ContentResolver.QUERY_ARG_SQL_SELECTION,
-                    "(${MediaStore.MediaColumns.DATE_MODIFIED} < ?) OR " +
-                        "(${MediaStore.MediaColumns.DATE_MODIFIED} = ? AND " +
-                        "${MediaStore.MediaColumns._ID} < ?)",
+                    MediaStoreCatalogQuerySpec.afterSelection(sort),
                 )
                 putStringArray(
                     ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                    arrayOf(
-                        after.modifiedEpochSeconds.toString(),
-                        after.modifiedEpochSeconds.toString(),
-                        after.mediaStoreId.toString(),
-                    ),
+                    MediaStoreCatalogQuerySpec.afterSelectionArgs(after),
                 )
             }
         }
@@ -96,7 +98,19 @@ private class AndroidMediaStoreQuerySource(
         val cursor = checkNotNull(
             contentResolver.query(collection, projection, queryArgs, null),
         ) { "MediaStore query returned no cursor" }
-        return cursor.use { it.readItems(stream, after, limit) }
+        return cursor.use { it.readItems(stream, after, limit, sort) }
+    }
+
+    override fun count(stream: MediaCatalogStreamKey): Int {
+        val cursor = checkNotNull(
+            contentResolver.query(
+                collectionUri(stream.kind, stream.volumeName),
+                arrayOf(MediaStore.MediaColumns._ID),
+                Bundle.EMPTY,
+                null,
+            ),
+        ) { "MediaStore count query returned no cursor" }
+        return cursor.use(Cursor::getCount)
     }
 
     override fun canOpen(contentUri: String): Boolean {
@@ -111,6 +125,7 @@ private class AndroidMediaStoreQuerySource(
         stream: MediaCatalogStreamKey,
         after: MediaCatalogPagePosition?,
         limit: Int,
+        sort: MediaCatalogSort,
     ): List<MediaCatalogItem> {
         val idColumn = getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
         val volumeColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME)
@@ -118,13 +133,14 @@ private class AndroidMediaStoreQuerySource(
         val mimeColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
         val sizeColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
         val modifiedColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+        val relativePathColumn = getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
 
         return buildList {
             while (size < limit && moveToNext()) {
                 val id = getLong(idColumn)
                 val volumeName = getString(volumeColumn) ?: stream.volumeName
                 val modified = getLong(modifiedColumn)
-                if (volumeName != stream.volumeName || !isStrictlyAfter(modified, id, after)) {
+                if (volumeName != stream.volumeName || !isStrictlyAfter(modified, id, after, sort)) {
                     continue
                 }
                 val itemUri = ContentUris.withAppendedId(
@@ -141,6 +157,7 @@ private class AndroidMediaStoreQuerySource(
                         mimeType = getString(mimeColumn),
                         sizeBytes = getLong(sizeColumn),
                         modifiedEpochSeconds = modified,
+                        relativePath = getString(relativePathColumn),
                     ),
                 )
             }
@@ -156,6 +173,11 @@ private class AndroidMediaStoreQuerySource(
         modified: Long,
         id: Long,
         after: MediaCatalogPagePosition?,
-    ): Boolean = after == null || modified < after.modifiedEpochSeconds ||
-        (modified == after.modifiedEpochSeconds && id < after.mediaStoreId)
+        sort: MediaCatalogSort,
+    ): Boolean = after == null || when (sort) {
+        MediaCatalogSort.NEWEST_FIRST -> modified < after.modifiedEpochSeconds ||
+            (modified == after.modifiedEpochSeconds && id < after.mediaStoreId)
+        MediaCatalogSort.OLDEST_FIRST -> modified > after.modifiedEpochSeconds ||
+            (modified == after.modifiedEpochSeconds && id > after.mediaStoreId)
+    }
 }

@@ -76,6 +76,7 @@ class ArchiveScaleMediaStoreInstrumentedTest {
         assertTrue(items.all { it.volumeName == "external_primary" })
         assertTrue(items.all { it.mimeType == "image/jpeg" })
         assertTrue(items.all { it.sizeBytes == SYNTHETIC_SIZE_BYTES })
+        assertTrue(items.all { it.relativePath == SYNTHETIC_RELATIVE_PATH })
 
         val expectedNames = (1..SYNTHETIC_COUNT).map { index ->
             "PICADOOSH_AS01_${index.toString().padStart(4, '0')}.jpg"
@@ -113,5 +114,6 @@ class ArchiveScaleMediaStoreInstrumentedTest {
         const val SYNTHETIC_COUNT = 601
         const val SYNTHETIC_SIZE_BYTES = 230L
         const val SYNTHETIC_PREFIX = "PICADOOSH_AS01_"
+        const val SYNTHETIC_RELATIVE_PATH = "Pictures/PicadooshArchiveScale01/Run_601/"
     }
 }

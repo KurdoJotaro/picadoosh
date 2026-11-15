@@ -20,10 +20,10 @@ class AppNavigationInstrumentedTest {
             val automation = instrumentation.uiAutomation
             awaitVisibleText(automation, "Galeri")
             clickVisibleText(automation, "Kategoriler")
-            awaitVisibleText(automation, "Gerçek yerel kategorizasyon DEV-03")
+            awaitVisibleText(automation, "Kategori içeriği için erişilebilir medya kataloğunu yükleyin")
 
             scenario.recreate()
-            awaitVisibleText(automation, "Gerçek yerel kategorizasyon DEV-03")
+            awaitVisibleText(automation, "Kategori içeriği için erişilebilir medya kataloğunu yükleyin")
             scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
             awaitVisibleText(automation, "Yerel AI arama")
 

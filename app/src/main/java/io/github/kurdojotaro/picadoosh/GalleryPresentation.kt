@@ -1,6 +1,7 @@
 package io.github.kurdojotaro.picadoosh
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
@@ -16,7 +17,64 @@ enum class GallerySort {
     OLDEST_FIRST,
 }
 
+enum class GalleryEmptyState {
+    NONE,
+    CATALOG_EMPTY,
+    FILTER_EMPTY,
+}
+
 object GalleryPresentation {
+    fun catalogJumpTargetIndex(
+        jump: CatalogJump,
+        sequence: Long,
+        appliedSequence: Long,
+        itemCount: Int,
+        semanticMode: Boolean,
+    ): Int? {
+        if (semanticMode || sequence <= 0L || sequence == appliedSequence || itemCount <= 0) {
+            return null
+        }
+        return when (jump) {
+            CatalogJump.START -> 0
+            CatalogJump.END -> itemCount - 1
+            CatalogJump.NONE -> null
+        }
+    }
+
+    fun globalPositionByStableKey(
+        items: List<MediaCatalogItem>,
+        loadedStartIndex: Int,
+    ): Map<String, Int> {
+        require(loadedStartIndex >= 0)
+        return items.mapIndexed { localIndex, item ->
+            item.catalogStableKey() to loadedStartIndex + localIndex
+        }.toMap()
+    }
+
+    fun visibleGlobalRange(
+        visibleKeys: Iterable<Any>,
+        globalPositionByStableKey: Map<String, Int>,
+    ): IntRange? {
+        val positions = visibleKeys.mapNotNull { key ->
+            (key as? String)?.let(globalPositionByStableKey::get)
+        }
+        return if (positions.isEmpty()) null else positions.min() + 1..positions.max() + 1
+    }
+
+    fun emptyState(
+        items: List<MediaCatalogItem>,
+        hasPreviousPage: Boolean,
+        hasNextPage: Boolean,
+        filter: MediaCatalogFilter,
+    ): GalleryEmptyState {
+        if (items.isNotEmpty() || hasPreviousPage || hasNextPage) return GalleryEmptyState.NONE
+        return if (filter == MediaCatalogFilter.ALL) {
+            GalleryEmptyState.CATALOG_EMPTY
+        } else {
+            GalleryEmptyState.FILTER_EMPTY
+        }
+    }
+
     fun visibleItems(
         items: List<MediaCatalogItem>,
         filter: GalleryFilter,
@@ -51,3 +109,6 @@ object GalleryPresentation {
         }
     }
 }
+
+internal fun MediaCatalogItem.catalogStableKey(): String =
+    "$volumeName|${kind.name}|$mediaStoreId|$contentUri"

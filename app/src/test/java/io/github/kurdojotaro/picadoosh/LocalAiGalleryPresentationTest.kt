@@ -8,6 +8,23 @@ import org.junit.Test
 
 class LocalAiGalleryPresentationTest {
     @Test
+    fun independentSearchResultsSurviveGalleryWindowsSortAndEmptyVideoFilter() {
+        val all = (1L..614L).map { image(it) }
+        val state = LocalAiSearchUiState(
+            taskStatus = LocalAiTaskStatus.COMPLETED,
+            searchAttempted = true,
+            resultItems = listOf(result(614), result(613), result(612)),
+        )
+        for (window in listOf(all.take(200), all.reversed().take(200), all.drop(200).take(200), emptyList())) {
+            assertEquals(
+                LocalAiGalleryContent.Results(listOf(image(614), image(613), image(612))),
+                LocalAiGalleryPresentation.content(state, true, false,
+                    MediaCatalogResult.Available(window), true),
+            )
+        }
+    }
+
+    @Test
     fun showsSearchingInsteadOfTheUnderlyingGalleryDuringInference() {
         assertEquals(
             LocalAiGalleryContent.Searching,

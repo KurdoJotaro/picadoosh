@@ -7,7 +7,6 @@
     <string name="navigation_categories">Kategoriler</string>
     <string name="navigation_people">Kişiler</string>
     <string name="navigation_settings">Ayarlar</string>
-    <string name="categories_route_description">Kategoriler alanı hazır. Gerçek yerel kategorizasyon DEV-03 kapsamında geliştirilecek.</string>
     <string name="people_route_description">Kişiler alanı hazır. Yüz modeli ve kişi kümeleri doğrulanmadan sonuç gösterilmez.</string>
     <string name="route_no_synthetic_results">Bu ekranda sahte kategori, kişi veya öneri sonucu üretilmez.</string>
     <string name="open_local_search">Yerel AI aramayı aç</string>
@@ -25,6 +24,7 @@
     <string name="media_catalog_failed">Katalog okunamadı. Hiçbir medya değiştirilmedi.</string>
     <string name="media_catalog_empty">Erişilebilir medya koleksiyonu boş.</string>
     <string name="media_catalog_count">Görünen: %1$d • sayfa boyutu: %2$d</string>
+    <string name="media_catalog_position_summary">Toplam: %1$d • yüklenen: %2$d • ekranda: %3$s</string>
     <plurals name="media_catalog_truncated">
           <item quantity="one">%1$d erişilebilir medya yüklendi. Sayfalama sürüyor; bu görünüm henüz arşivin tamamı değildir. Yerel AI yalnız yüklenmiş güncel öğeleri kullanır.</item>
         <item quantity="other">İlk %1$d erişilebilir medya gösteriliyor; bu görünüm arşivin tamamı değildir. Yerel AI indeksi de yalnız bu pencereyi kapsar.</item>
@@ -49,6 +49,8 @@
     <string name="gallery_filter_videos">Video</string>
     <string name="gallery_sort_newest">Yeniden eskiye</string>
     <string name="gallery_sort_oldest">Eskiden yeniye</string>
+    <string name="gallery_jump_start">Gerçek başa git</string>
+    <string name="gallery_jump_end">Gerçek sona git</string>
     <string name="gallery_filter_empty">Bu filtrede erişilebilir medya yok.</string>
     <string name="gallery_back">Geri</string>
     <string name="gallery_media_unavailable">Medya artık erişilebilir değil. Silinmiş kabul edilmedi.</string>
@@ -90,5 +92,7 @@
     <string name="local_ai_failure_media">Bir fotoğraf artık okunamıyor veya revizyonu değişti; otomatik yeniden deneme yok.</string>
     <string name="local_ai_failure_large">Fotoğraf güvenli yerel işleme boyutu sınırını aşıyor; işlem durdu.</string>
     <string name="local_ai_failure_index">Yerel indeks doğrulanamadı; sessiz sıfırlama yapılmadı.</string>
+    <string name="local_ai_failure_catalog">Medya kataloğu tarama sırasında değişti; hiçbir kayıt silinmedi. Yenileyip yeniden başlatın.</string>
+    <string name="local_ai_failure_capacity">Erişilebilir fotoğraf sayısı 10.000 yerel indeks sınırını aşıyor; sessizce eksik indeks oluşturulmadı.</string>
     <string name="local_ai_failure_runtime">Yerel AI işlemi tamamlanamadı; ağ veya otomatik yeniden deneme kullanılmadı.</string>
 </resources>

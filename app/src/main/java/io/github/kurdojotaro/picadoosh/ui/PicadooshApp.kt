@@ -30,14 +30,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
+import io.github.kurdojotaro.picadoosh.CategoryUiState
+import io.github.kurdojotaro.picadoosh.CategoryPresentation
+import io.github.kurdojotaro.picadoosh.CatalogJump
+import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogSort
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
 
 @Composable
 fun PicadooshApp(
@@ -48,12 +55,20 @@ fun PicadooshApp(
     catalogLoading: Boolean,
     catalogLoadingMore: Boolean = false,
     catalogPageFailed: Boolean = false,
+    catalogSort: MediaCatalogSort,
+    catalogFilter: MediaCatalogFilter,
+    catalogJump: CatalogJump,
+    catalogJumpSequence: Long,
     selectedItem: MediaCatalogItem?,
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onLoadNextCatalogPage: () -> Unit = {},
+    onLoadPreviousCatalogPage: () -> Unit = {},
+    onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    onJumpToCatalogStart: () -> Unit,
+    onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     localAiState: LocalAiSearchUiState,
@@ -64,6 +79,12 @@ fun PicadooshApp(
     onCancelLocalAiWork: () -> Unit,
     onClearLocalAiResults: () -> Unit,
     onLocalAiSearch: (String) -> Unit,
+    categoryState: CategoryUiState,
+    onCreateCategory: (String, MediaCatalogItem) -> Unit,
+    onAcceptCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
+    onRejectCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
+    onAcceptSelectedCategorySuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
+    onRejectSelectedCategorySuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
 ) {
     var navigationState by rememberSaveable(stateSaver = AppNavigationStateSaver) {
         mutableStateOf(
@@ -74,7 +95,17 @@ fun PicadooshApp(
         )
     }
     val stateHolder = rememberSaveableStateHolder()
-    val viewerOpen = selectedItem != null
+    val routeSelectedItem = when (navigationState.current) {
+        AppDestination.GALLERY,
+        AppDestination.SMART,
+        -> GalleryPresentation.retainSelection(selectedItem, permission, catalogResult)
+        AppDestination.CATEGORIES ->
+            CategoryPresentation.retainSelection(selectedItem, permission, categoryState)
+        AppDestination.PEOPLE,
+        AppDestination.SETTINGS,
+        -> null
+    }
+    val viewerOpen = routeSelectedItem != null
 
     BackHandler(enabled = !viewerOpen && navigationState.current != AppDestination.GALLERY) {
         navigationState = AppNavigation.back(navigationState)
@@ -106,11 +137,19 @@ fun PicadooshApp(
                     catalogLoading = catalogLoading,
                     catalogLoadingMore = catalogLoadingMore,
                     catalogPageFailed = catalogPageFailed,
-                    selectedItem = selectedItem,
+                    catalogSort = catalogSort,
+                    catalogFilter = catalogFilter,
+                    catalogJump = catalogJump,
+                    catalogJumpSequence = catalogJumpSequence,
+                    selectedItem = routeSelectedItem,
                     thumbnailLoader = thumbnailLoader,
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
+                    onLoadPreviousCatalogPage = onLoadPreviousCatalogPage,
+                    onCatalogQueryChange = onCatalogQueryChange,
+                    onJumpToCatalogStart = onJumpToCatalogStart,
+                    onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     localAiState = localAiState,
@@ -145,17 +184,25 @@ fun PicadooshApp(
                     modifier = Modifier.padding(contentPadding),
                 )
 
-                AppDestination.CATEGORIES -> DeferredFeatureScreen(
-                    title = stringResource(R.string.navigation_categories),
-                    message = stringResource(R.string.categories_route_description),
-                    onOpenSearch = {
+                AppDestination.CATEGORIES -> CategoriesScreen(
+                    state = categoryState,
+                    localAiModelStatus = localAiState.modelStatus,
+                    selectedItem = routeSelectedItem,
+                    thumbnailLoader = thumbnailLoader,
+                    onRefreshCatalog = onRefreshCatalog,
+                    onLoadNextCatalogPage = onLoadNextCatalogPage,
+                    onSelectItem = onSelectItem,
+                    onCloseViewer = onCloseViewer,
+                    onCreateCategory = onCreateCategory,
+                    onAcceptSuggestion = onAcceptCategorySuggestion,
+                    onRejectSuggestion = onRejectCategorySuggestion,
+                    onAcceptSelectedSuggestions = onAcceptSelectedCategorySuggestions,
+                    onRejectSelectedSuggestions = onRejectSelectedCategorySuggestions,
+                    onOpenLocalAi = {
                         navigationState = AppNavigation.selectTopLevel(
                             navigationState,
                             AppDestination.SMART,
                         )
-                    },
-                    onOpenSettings = {
-                        navigationState = AppNavigation.openSettings(navigationState)
                     },
                     modifier = Modifier.padding(contentPadding),
                 )

@@ -39,7 +39,10 @@ object LocalAiSearchPresentation {
         }
     }
 
-    /** Revalidates an already ranked result list against the newest visible MediaStore snapshot. */
+    /** A Gallery window can disprove freshness, but absence from it is not access loss.
+     * Results already carry identities resolved by the independent search inventory.
+     * Permission/lifecycle invalidation remains the controller's responsibility.
+     */
     fun retainCurrentImages(
         rankedImages: List<LocalAiSearchResult>,
         currentCatalog: List<MediaCatalogItem>,
@@ -51,7 +54,7 @@ object LocalAiSearchPresentation {
         return rankedImages.mapNotNull { ranked ->
             val rankedItem = ranked.item
             val current = currentByStableKey["${rankedItem.volumeName}:${rankedItem.mediaStoreId}"]
-                ?: return@mapNotNull null
+                ?: return@mapNotNull ranked
             current.takeIf { item ->
                 item.contentUri == rankedItem.contentUri &&
                     item.modifiedEpochSeconds == rankedItem.modifiedEpochSeconds &&

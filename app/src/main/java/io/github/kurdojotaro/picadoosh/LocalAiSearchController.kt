@@ -53,6 +53,7 @@ internal class LocalAiSearchController(
         ModelArtifactVerifier.verify(file, EmbeddingGemma2ProductConfig.artifactExpectation)
     },
     private val imageBytesReader: ((MediaCatalogItem) -> ByteArray)? = null,
+    private val embeddingInputPreparer: (ByteArray) -> ByteArray = AndroidAiImageInputPreparer::prepare,
 ) : AutoCloseable {
     private val generation = AtomicLong(0)
     private val generationPublisher = LocalAiGenerationPublisher(
@@ -113,23 +114,15 @@ internal class LocalAiSearchController(
     }
 
     fun startIndexingByUser(items: List<MediaCatalogItem>) {
-        if (state.busy || closed) return
-        val images = items.filter { item -> item.kind == MediaKind.IMAGE }
-        if (images.isEmpty()) {
-            publish {
-                copy(
-                    taskStatus = LocalAiTaskStatus.FAILED,
-                    completed = 0,
-                    total = 0,
-                    succeededThisRun = 0,
-                    failedThisRun = 0,
-                    persistedThisRun = 0,
-                    existingIndexedCount = 0,
-                    failure = LocalAiFailure.MEDIA_UNAVAILABLE,
-                )
-            }
-            return
+        startIndexingByUser { _, _ ->
+            IndexCandidateInventoryResult.Complete(items.filter { it.kind == MediaKind.IMAGE })
         }
+    }
+
+    fun startIndexingByUser(
+        candidateSource: (MediaPermissionSnapshot, () -> Boolean) -> IndexCandidateInventoryResult,
+    ) {
+        if (state.busy || closed) return
         val permissionAtStart = permissionProvider()
         if (!permissionAtStart.fullImageAccess && !permissionAtStart.selectedVisualAccess) {
             publish {
@@ -153,7 +146,7 @@ internal class LocalAiSearchController(
             copy(
                 taskStatus = LocalAiTaskStatus.INDEXING,
                 completed = 0,
-                total = images.size,
+                total = 0,
                 succeededThisRun = 0,
                 failedThisRun = 0,
                 persistedThisRun = 0,
@@ -164,7 +157,26 @@ internal class LocalAiSearchController(
             )
         }
         executor.execute {
-            runIndexing(taskGeneration, permissionAtStart, images)
+            when (val inventory = candidateSource(permissionAtStart) { taskIsCancelled(taskGeneration) }) {
+                is IndexCandidateInventoryResult.Complete -> {
+                    if (inventory.items.isEmpty()) {
+                        publishFailure(taskGeneration, LocalAiFailure.MEDIA_UNAVAILABLE)
+                    } else {
+                        runIndexing(taskGeneration, permissionAtStart, inventory.items)
+                    }
+                }
+                IndexCandidateInventoryResult.PermissionChanged ->
+                    publishFailure(taskGeneration, LocalAiFailure.PERMISSION_CHANGED)
+                IndexCandidateInventoryResult.RefreshRequired ->
+                    publishFailure(taskGeneration, LocalAiFailure.CATALOG_CHANGED)
+                IndexCandidateInventoryResult.QueryFailed ->
+                    publishFailure(taskGeneration, LocalAiFailure.MEDIA_UNAVAILABLE)
+                IndexCandidateInventoryResult.CapacityExceeded ->
+                    publishFailure(taskGeneration, LocalAiFailure.CAPACITY_EXCEEDED)
+                IndexCandidateInventoryResult.Cancelled -> publishIfCurrent(taskGeneration) {
+                    copy(taskStatus = LocalAiTaskStatus.CANCELLED, failure = null)
+                }
+            }
         }
     }
 
@@ -221,6 +233,17 @@ internal class LocalAiSearchController(
     }
 
     fun searchByUser(query: String, currentCatalog: List<MediaCatalogItem>) {
+        searchByUser(query) { _, _, _ -> IndexCandidateInventoryResult.Complete(currentCatalog) }
+    }
+
+    fun searchByUser(
+        query: String,
+        candidateSource: (
+            MediaPermissionSnapshot,
+            Set<String>,
+            () -> Boolean,
+        ) -> IndexCandidateInventoryResult,
+    ) {
         if (state.busy || closed || query.isBlank()) return
         val taskGeneration = generation.incrementAndGet()
         val permissionAtStart = permissionProvider()
@@ -246,6 +269,21 @@ internal class LocalAiSearchController(
         cancelRequested = false
         executor.execute {
             try {
+                val indexedStableKeys = indexStore.loadAll()
+                    .mapTo(hashSetOf()) { entry -> entry.identity.stableKey }
+                val currentCatalog = when (
+                    val inventory = candidateSource(
+                        permissionAtStart,
+                        indexedStableKeys,
+                    ) { taskIsCancelled(taskGeneration) }
+                ) {
+                    is IndexCandidateInventoryResult.Complete -> inventory.items
+                    IndexCandidateInventoryResult.PermissionChanged -> throw PermissionChangedException()
+                    IndexCandidateInventoryResult.RefreshRequired -> throw CatalogChangedException()
+                    IndexCandidateInventoryResult.QueryFailed -> throw MediaUnavailableException()
+                    IndexCandidateInventoryResult.CapacityExceeded -> throw CapacityExceededException()
+                    IndexCandidateInventoryResult.Cancelled -> throw TaskCancelledException()
+                }
                 val activeRuntime = ensureRuntime(taskGeneration)
                 requireTaskActive(taskGeneration)
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
@@ -256,7 +294,14 @@ internal class LocalAiSearchController(
                     .filter { item -> item.kind == MediaKind.IMAGE }
                     .map { item -> "${item.volumeName}:${item.mediaStoreId}" }
                     .toSet()
-                val hits = index.searchCurrent(vector, currentImageKeys, SEARCH_LIMIT)
+                val currentByKey = currentCatalog.associateBy { "${it.volumeName}:${it.mediaStoreId}" }
+                val hits = index.searchCurrent(vector, currentImageKeys, SEARCH_LIMIT) { identity ->
+                    requireTaskActive(taskGeneration)
+                    requirePermissionUnchanged(permissionAtStart)
+                    val item = currentByKey[identity.stableKey]
+                    item != null && item.toIndexIdentity() == identity &&
+                        readabilityProvider(item) == MediaUriReadability.READABLE
+                }
                 val resolved = LocalAiSearchPresentation.resolveCurrentImages(
                     hits = hits,
                     currentCatalog = currentCatalog,
@@ -323,6 +368,13 @@ internal class LocalAiSearchController(
             val candidates = pendingIdentities.map { identity ->
                 IndexCandidate(identity, IndexableMediaKind.IMAGE)
             }
+            val projectedStableKeys = indexStore.loadAll()
+                .mapTo(hashSetOf()) { it.identity.stableKey }
+                .apply { addAll(candidates.map { it.identity.stableKey }) }
+            if (projectedStableKeys.size > MAX_INDEX_ENTRIES) {
+                publishFailure(taskGeneration, LocalAiFailure.CAPACITY_EXCEEDED)
+                return
+            }
             val session = IncrementalIndexSession(
                 vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
                 expectedDimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
@@ -382,7 +434,7 @@ internal class LocalAiSearchController(
                 val candidate = session.nextCandidate() ?: break
                 try {
                     val item = checkNotNull(candidatesByStableKey[candidate.identity.stableKey])
-                    val bytes = readExactImage(item)
+                    val bytes = embeddingInputPreparer(readExactImage(item))
                     requirePermissionUnchanged(permissionAtStart)
                     requireTaskActive(taskGeneration)
                     val vector = activeRuntime.embed(EmbeddingInput.ImageBytes(bytes))
@@ -395,6 +447,18 @@ internal class LocalAiSearchController(
                 } catch (_: TaskCancelledException) {
                     finishIndexCancellation(taskGeneration, session, persistedIndexCount)
                     return
+                } catch (_: MediaTooLargeException) {
+                    session.rejectCurrent(candidate)
+                    publishIndexProgress(taskGeneration, session, persistedIndexCount)
+                    continue
+                } catch (_: MediaUnavailableException) {
+                    session.rejectCurrent(candidate)
+                    publishIndexProgress(taskGeneration, session, persistedIndexCount)
+                    continue
+                } catch (_: AndroidAiImageInputPreparer.ImageDecodeException) {
+                    session.rejectCurrent(candidate)
+                    publishIndexProgress(taskGeneration, session, persistedIndexCount)
+                    continue
                 } catch (failure: Throwable) {
                     session.failCurrent(candidate)
                     val failed = session.progress()
@@ -494,10 +558,13 @@ internal class LocalAiSearchController(
     }
 
     private fun requireTaskActive(taskGeneration: Long) {
-        if (cancelRequested || generation.get() != taskGeneration || closed) {
+        if (taskIsCancelled(taskGeneration)) {
             throw TaskCancelledException()
         }
     }
+
+    private fun taskIsCancelled(taskGeneration: Long): Boolean =
+        cancelRequested || generation.get() != taskGeneration || closed
 
     private fun awaitUserControl(taskGeneration: Long) {
         synchronized(controlLock) {
@@ -550,6 +617,30 @@ internal class LocalAiSearchController(
         }
     }
 
+    private fun publishIndexProgress(
+        taskGeneration: Long,
+        session: IncrementalIndexSession,
+        previousIndexCount: Int,
+    ) {
+        val progress = session.progress()
+        publishIfCurrent(taskGeneration) {
+            copy(
+                taskStatus = if (progress.state == IndexSessionState.COMPLETED) {
+                    LocalAiTaskStatus.COMPLETED
+                } else {
+                    LocalAiTaskStatus.INDEXING
+                },
+                completed = progress.processed,
+                total = progress.total,
+                succeededThisRun = progress.succeeded,
+                failedThisRun = progress.failed,
+                persistedThisRun = progress.persisted,
+                indexedCount = progress.storedEntryCount ?: previousIndexCount,
+                failure = null,
+            )
+        }
+    }
+
     private fun MediaCatalogItem.toIndexIdentity() = MediaIndexIdentity(
         contentUri = contentUri,
         volumeName = volumeName,
@@ -563,6 +654,8 @@ internal class LocalAiSearchController(
         is PermissionChangedException -> LocalAiFailure.PERMISSION_CHANGED
         is MediaTooLargeException -> LocalAiFailure.MEDIA_TOO_LARGE
         is MediaUnavailableException -> LocalAiFailure.MEDIA_UNAVAILABLE
+        is CatalogChangedException -> LocalAiFailure.CATALOG_CHANGED
+        is CapacityExceededException -> LocalAiFailure.CAPACITY_EXCEEDED
         is io.github.kurdojotaro.picadoosh.feature.ai.VectorIndexFormatException ->
             LocalAiFailure.INDEX_UNAVAILABLE
         else -> LocalAiFailure.RUNTIME_ERROR
@@ -613,9 +706,12 @@ internal class LocalAiSearchController(
     private class PermissionChangedException : Exception()
     private class MediaUnavailableException : Exception()
     private class MediaTooLargeException : Exception()
+    private class CatalogChangedException : Exception()
+    private class CapacityExceededException : Exception()
 
     private companion object {
         const val MAX_IMAGE_BYTES = 24 * 1024 * 1024
+        const val MAX_INDEX_ENTRIES = 10_000
         const val SEARCH_LIMIT = 500
     }
 }

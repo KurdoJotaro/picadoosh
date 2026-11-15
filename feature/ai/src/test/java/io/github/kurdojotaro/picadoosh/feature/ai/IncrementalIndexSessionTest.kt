@@ -42,6 +42,25 @@ class IncrementalIndexSessionTest {
     }
 
     @Test
+    fun itemLocalRejectionContinuesWithoutPersistingInvalidEmbedding() {
+        val candidates = listOf(candidate(1), candidate(2), candidate(3))
+        session.startByUser(candidates)
+
+        session.rejectCurrent(session.nextCandidate()!!)
+        val second = session.nextCandidate()!!
+        session.acceptEmbedding(second, vector(1f, 0f))
+        val third = session.nextCandidate()!!
+        session.acceptEmbedding(third, vector(0f, 1f))
+
+        val progress = session.progress()
+        assertEquals(IndexSessionState.COMPLETED, progress.state)
+        assertEquals(3, progress.processed)
+        assertEquals(2, progress.succeeded)
+        assertEquals(1, progress.failed)
+        assertEquals(listOf(2L, 3L), store.loadAll().map { it.identity.mediaStoreId })
+    }
+
+    @Test
     fun rejectsVideosDuplicatesAndLateEmbeddings() {
         assertThrows(IllegalArgumentException::class.java) {
             session.startByUser(listOf(candidate(1, IndexableMediaKind.VIDEO)))

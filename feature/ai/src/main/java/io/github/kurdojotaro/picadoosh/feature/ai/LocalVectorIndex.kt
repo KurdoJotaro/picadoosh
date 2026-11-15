@@ -78,9 +78,10 @@ class LocalVectorIndex(private val store: VectorIndexStore) {
         query: EmbeddingVector,
         currentStableKeys: Set<String>,
         limit: Int,
+        isCurrent: (MediaIndexIdentity) -> Boolean = { true },
     ): List<SearchHit> {
         return searchEntries(query, limit) { entry ->
-            entry.identity.stableKey in currentStableKeys
+            entry.identity.stableKey in currentStableKeys && isCurrent(entry.identity)
         }
     }
 
