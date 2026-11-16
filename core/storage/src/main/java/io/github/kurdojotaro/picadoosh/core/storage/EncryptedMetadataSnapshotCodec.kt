@@ -282,7 +282,7 @@ class EncryptedMetadataSnapshotCodec internal constructor(
         private const val MAX_HEADER_BYTES = 4 * 1024
         private const val MAX_WRAPPED_KEY_BYTES = 1024
         private const val MAX_CIPHERTEXT_BYTES = 32 * 1024 * 1024
-        private const val MAX_ENVELOPE_BYTES = MAX_CIPHERTEXT_BYTES + 16 * 1024
+        const val MAX_ENVELOPE_BYTES = MAX_CIPHERTEXT_BYTES + 16 * 1024
         private const val MAX_PBKDF2_ITERATIONS = 10_000_000
     }
 }

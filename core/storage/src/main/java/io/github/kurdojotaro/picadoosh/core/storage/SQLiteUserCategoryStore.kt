@@ -28,7 +28,7 @@ class SQLiteUserCategoryStore private constructor(
     context: Context,
     databaseName: String,
     databaseVersion: Int,
-) : UserCategoryStore {
+) : UserCategoryStore, UserCategoryRestoreTarget {
     private val helper = UserCategoryOpenHelper(
         context = context.applicationContext,
         databaseName = databaseName,
@@ -202,6 +202,54 @@ class SQLiteUserCategoryStore private constructor(
         return result
     }
 
+    override fun applyRestorePlan(plan: UserCategoryRestorePlan): UserCategoryRestoreApplyResult {
+        if (plan.categoriesToAdd.isEmpty() && plan.decisionsToAdd.isEmpty()) {
+            return UserCategoryRestoreApplyResult.NoChanges
+        }
+        val database = writableDatabaseOrNull() ?: return UserCategoryRestoreApplyResult.Failure
+        var result: UserCategoryRestoreApplyResult = UserCategoryRestoreApplyResult.Failure
+        var started = false
+        try {
+            database.beginTransaction()
+            started = true
+            val current = database.readSnapshot()
+            if (current != plan.expectedCurrent) {
+                result = UserCategoryRestoreApplyResult.Conflict
+            } else {
+                UserCategorySnapshot(
+                    categories = current.categories + plan.categoriesToAdd,
+                    decisions = current.decisions + plan.decisionsToAdd,
+                )
+                plan.categoriesToAdd.forEach { category ->
+                    database.insertOrThrow(CATEGORY_TABLE, null, category.toValues())
+                }
+                plan.decisionsToAdd.forEach { decision ->
+                    database.insertOrThrow(DECISION_TABLE, null, decision.toValues())
+                }
+                database.setTransactionSuccessful()
+                result = UserCategoryRestoreApplyResult.Applied(
+                    categoryCount = plan.categoriesToAdd.size,
+                    decisionCount = plan.decisionsToAdd.size,
+                )
+            }
+        } catch (_: SQLiteConstraintException) {
+            result = UserCategoryRestoreApplyResult.Conflict
+        } catch (_: IllegalArgumentException) {
+            result = UserCategoryRestoreApplyResult.Conflict
+        } catch (_: SQLiteException) {
+            result = UserCategoryRestoreApplyResult.Failure
+        } finally {
+            if (started) {
+                try {
+                    database.endTransaction()
+                } catch (_: SQLiteException) {
+                    result = UserCategoryRestoreApplyResult.Failure
+                }
+            }
+        }
+        return result
+    }
+
     override fun close() {
         helper.close()
     }
@@ -231,6 +279,26 @@ class SQLiteUserCategoryStore private constructor(
         private const val CATEGORY_TABLE = "user_category"
         private const val DECISION_TABLE = "category_decision"
     }
+}
+
+private fun SQLiteDatabase.readSnapshot(): UserCategorySnapshot {
+    val categories = rawQuery(
+        "SELECT * FROM user_category ORDER BY created_at, category_id",
+        null,
+    ).use { cursor ->
+        buildList(cursor.count) {
+            while (cursor.moveToNext()) add(cursor.toCategory())
+        }
+    }
+    val decisions = rawQuery(
+        "SELECT * FROM category_decision ORDER BY created_at, category_id, volume_name, media_store_id",
+        null,
+    ).use { cursor ->
+        buildList(cursor.count) {
+            while (cursor.moveToNext()) add(cursor.toDecision())
+        }
+    }
+    return UserCategorySnapshot(categories, decisions)
 }
 
 private class UserCategoryOpenHelper(
