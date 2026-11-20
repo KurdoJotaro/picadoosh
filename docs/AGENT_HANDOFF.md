@@ -13,7 +13,7 @@
 - **Son kullanıcı kararı / kabul — 2026-11-14:** Kullanıcı DEV-03A mevcut testlerini ve ürün kabulünü başarılı saydı. AI arama scope düzeltmesi kullanıcı kabulüne dahildir. Kategori önerisi seçiciliği, yazarken arama ve fotoğraf merkezli kategorilendirme sonraki iyileştirmelere ertelendi; F-03 hazır AI kategorileri onaylı taksonomi/eşik bulunmadığı için `BLOCKED` kalır. Bunlar DEV-03A PR engeli değildir. Yeni ürün geliştirmesi açılmadan final diff, güvenlik ve CI kapıları geçerse dal PR/merge ile kapatılır.
 - **Son ek durum — AI SEARCH SCOPE / 2026-11-14:** Bağımsız arama sonuçlarının Galeri loaded-window kesişiminde kaybolması düzeltildi. Top-K öncesi exact identity/readability kapısı eklendi. 252 JVM PASS; debug/release build ve lint PASS (0 hata, 14/13 uyarı). Kategori önerileri eşiksiz top-24 sıralamadır; sıfır benzerlikli aday da sunulabilir. Rastgele eşik eklenmedi; gerçek skor kalibrasyonu kullanıcı kararıyla ertelendi. APK SHA-256 `DB5D3FD381243BB7256EBE894B2DF854BC35E418A28F52CA4A0911F4D944B2A4`; kontrollü `install -r` ve veri bütünlüğü PASS, ardından kullanıcı kabulü yukarıdaki kayıtla tamamlandı.
 
-- **Tarih:** 2026-11-16 (Europe/Istanbul)
+- **Tarih:** 2026-11-21 (Europe/Istanbul)
 - **Aşama:** `DEV-04B IMPLEMENTED — 270/270 JVM PASS — BUILD/LINT PASS — USER ACCEPTANCE PENDING`.
 - **Dal/commit:** Yalnız ayrı `task/DEV-04`; taban ve doğrulanmış `origin/main` `313df164a0b86511990767299587e032505b8808` (PR #12 squash merge). Uygulama commit'i `f6a0873a06bc5bdc4afa40be2899f75ad7a96bef`; PR #13 kullanıcı kabulü/merge bekliyor. DEV-03A, M0-05 ve diğer worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
