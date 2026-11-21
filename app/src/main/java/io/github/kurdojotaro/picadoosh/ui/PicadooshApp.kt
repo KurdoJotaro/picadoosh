@@ -10,16 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -27,10 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
 import io.github.kurdojotaro.picadoosh.CategoryUiState
+import io.github.kurdojotaro.picadoosh.BackupFailure
+import io.github.kurdojotaro.picadoosh.BackupPhase
+import io.github.kurdojotaro.picadoosh.BackupUiState
 import io.github.kurdojotaro.picadoosh.CategoryPresentation
 import io.github.kurdojotaro.picadoosh.CatalogJump
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
@@ -85,6 +94,12 @@ fun PicadooshApp(
     onRejectCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
     onAcceptSelectedCategorySuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
     onRejectSelectedCategorySuggestions: (UserCategoryId, List<MediaCatalogItem>) -> Unit,
+    backupState: BackupUiState,
+    onCreateBackup: (CharArray, CharArray) -> Unit,
+    onChooseBackupToRestore: (CharArray) -> Unit,
+    onConfirmBackupRestore: () -> Unit,
+    onCancelBackupAction: () -> Unit,
+    onDismissBackupStatus: () -> Unit,
 ) {
     var navigationState by rememberSaveable(stateSaver = AppNavigationStateSaver) {
         mutableStateOf(
@@ -223,6 +238,7 @@ fun PicadooshApp(
                 )
 
                 AppDestination.SETTINGS -> SettingsRouteScreen(
+                    backupState = backupState,
                     onBack = { navigationState = AppNavigation.back(navigationState) },
                     onOpenSearch = {
                         navigationState = AppNavigation.selectTopLevel(
@@ -230,6 +246,11 @@ fun PicadooshApp(
                             AppDestination.SMART,
                         )
                     },
+                    onCreateBackup = onCreateBackup,
+                    onChooseBackupToRestore = onChooseBackupToRestore,
+                    onConfirmBackupRestore = onConfirmBackupRestore,
+                    onCancelBackupAction = onCancelBackupAction,
+                    onDismissBackupStatus = onDismissBackupStatus,
                     modifier = Modifier.padding(contentPadding),
                 )
             }
@@ -292,14 +313,24 @@ private fun DeferredFeatureScreen(
 
 @Composable
 private fun SettingsRouteScreen(
+    backupState: BackupUiState,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
+    onCreateBackup: (CharArray, CharArray) -> Unit,
+    onChooseBackupToRestore: (CharArray) -> Unit,
+    onConfirmBackupRestore: () -> Unit,
+    onCancelBackupAction: () -> Unit,
+    onDismissBackupStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var exportPassword by remember { mutableStateOf("") }
+    var exportConfirmation by remember { mutableStateOf("") }
+    var restorePassword by remember { mutableStateOf("") }
     Column(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -319,13 +350,170 @@ private fun SettingsRouteScreen(
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(
-            stringResource(R.string.settings_deferred_description),
+            stringResource(R.string.backup_scope_included),
             style = MaterialTheme.typography.bodyMedium,
         )
-        Button(onClick = onOpenSearch) {
+        Text(
+            stringResource(R.string.backup_scope_excluded),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = exportPassword,
+            onValueChange = { exportPassword = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !backupState.busy,
+            label = { Text(stringResource(R.string.backup_password)) },
+            supportingText = { Text(stringResource(R.string.backup_password_hint)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        OutlinedTextField(
+            value = exportConfirmation,
+            onValueChange = { exportConfirmation = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !backupState.busy,
+            label = { Text(stringResource(R.string.backup_password_confirmation)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        Button(
+            enabled = !backupState.busy,
+            onClick = {
+                onCreateBackup(
+                    exportPassword.toCharArray(),
+                    exportConfirmation.toCharArray(),
+                )
+                exportPassword = ""
+                exportConfirmation = ""
+            },
+        ) {
+            Text(stringResource(R.string.backup_create))
+        }
+        OutlinedTextField(
+            value = restorePassword,
+            onValueChange = { restorePassword = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !backupState.busy,
+            label = { Text(stringResource(R.string.restore_password)) },
+            supportingText = { Text(stringResource(R.string.restore_preview_first)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        Button(
+            enabled = !backupState.busy,
+            onClick = {
+                onChooseBackupToRestore(restorePassword.toCharArray())
+                restorePassword = ""
+            },
+        ) {
+            Text(stringResource(R.string.restore_choose_file))
+        }
+        BackupStatus(
+            state = backupState,
+            onConfirmRestore = onConfirmBackupRestore,
+            onCancel = onCancelBackupAction,
+            onDismiss = onDismissBackupStatus,
+        )
+        TextButton(onClick = onOpenSearch) {
             Text(stringResource(R.string.open_local_search))
         }
     }
+}
+
+@Composable
+private fun BackupStatus(
+    state: BackupUiState,
+    onConfirmRestore: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (state.busy) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator()
+            Text(
+                stringResource(
+                    when (state.phase) {
+                        BackupPhase.EXPORTING -> R.string.backup_status_exporting
+                        BackupPhase.VERIFYING_RESTORE -> R.string.backup_status_verifying
+                        else -> R.string.backup_status_restoring
+                    },
+                ),
+            )
+        }
+        if (state.phase != BackupPhase.RESTORING) {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+    state.exportSummary?.let { summary ->
+        Text(
+            stringResource(
+                R.string.backup_success_summary,
+                summary.categoryCount,
+                summary.decisionCount,
+                summary.verifiedDecisionCount,
+                summary.reviewNeededCount,
+            ),
+        )
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+    }
+    state.restorePreview?.let { preview ->
+        Text(
+            stringResource(
+                R.string.restore_preview_summary,
+                preview.categoriesToAdd,
+                preview.decisionsToAdd,
+                preview.unchangedCount,
+                preview.conflictCount,
+                preview.reviewNeededCount,
+            ),
+        )
+        Text(stringResource(R.string.restore_preview_warning))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                enabled = preview.hasApplicableChanges,
+                onClick = onConfirmRestore,
+            ) {
+                Text(stringResource(R.string.restore_confirm))
+            }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+    state.restoreSummary?.let { summary ->
+        Text(
+            stringResource(
+                R.string.restore_success_summary,
+                summary.appliedCategoryCount,
+                summary.appliedDecisionCount,
+                summary.skippedCount,
+                summary.errorCount,
+            ),
+        )
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+    }
+    state.failure?.let { failure ->
+        Text(
+            stringResource(failure.messageResource()),
+            color = MaterialTheme.colorScheme.error,
+        )
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+    }
+}
+
+private fun BackupFailure.messageResource(): Int = when (this) {
+    BackupFailure.PASSWORD_INVALID -> R.string.backup_error_password
+    BackupFailure.PASSWORDS_DO_NOT_MATCH -> R.string.backup_error_password_mismatch
+    BackupFailure.DOCUMENT_CANCELLED -> R.string.backup_error_cancelled
+    BackupFailure.DOCUMENT_IO -> R.string.backup_error_document
+    BackupFailure.BACKUP_DATA_UNAVAILABLE -> R.string.backup_error_data
+    BackupFailure.MEDIA_SCOPE_CHANGED -> R.string.backup_error_media_scope
+    BackupFailure.AUTHENTICATION_FAILED -> R.string.backup_error_authentication
+    BackupFailure.UNSUPPORTED_BACKUP -> R.string.backup_error_unsupported
+    BackupFailure.MALFORMED_BACKUP -> R.string.backup_error_malformed
+    BackupFailure.RESTORE_CONFLICT -> R.string.backup_error_conflict
+    BackupFailure.RESTORE_STORAGE_FAILURE -> R.string.backup_error_restore_storage
 }
 
 @Composable

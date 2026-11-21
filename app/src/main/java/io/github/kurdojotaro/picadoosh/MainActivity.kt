@@ -72,6 +72,31 @@ class MainActivity : ComponentActivity() {
         )
     }
     private val categoryController by categoryControllerDelegate
+    private val backupControllerDelegate = lazy {
+        val backupStore = SQLiteUserCategoryStore(this)
+        BackupController(
+            store = backupStore,
+            restoreTarget = backupStore,
+            documentStore = AndroidBackupDocumentStore(contentResolver),
+            mediaIdentityResolver = AndroidBackupMediaIdentityResolver(
+                contentResolver = contentResolver,
+                permissionProvider = permissionReader::readCurrent,
+                inventoryProvider = categoryCatalogSource::enumerate,
+            ),
+            installationIdProvider = InstallationIdentityStore(this)::getOrCreate,
+            publishState = { next ->
+                runOnUiThread { if (!isDestroyed) backupState = next }
+            },
+            onRestoreApplied = {
+                runOnUiThread {
+                    if (!isDestroyed && categoryControllerDelegate.isInitialized()) {
+                        categoryController.refreshCurrentCatalog()
+                    }
+                }
+            },
+        )
+    }
+    private val backupController by backupControllerDelegate
     private var permissionInitialized = false
     private var permission by mutableStateOf(MediaPermissionSnapshot())
     private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
@@ -87,12 +112,29 @@ class MainActivity : ComponentActivity() {
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
     private var categoryState by mutableStateOf(CategoryUiState())
+    private var backupState by mutableStateOf(BackupUiState())
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         invalidateCatalogRequests()
         refreshPermissionState()
+    }
+
+    private val createBackupDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
+    ) { uri ->
+        if (uri == null) backupController.cancelPendingAction() else {
+            backupController.exportTo(uri.toString())
+        }
+    }
+
+    private val openBackupDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) backupController.cancelPendingAction() else {
+            backupController.previewRestore(uri.toString())
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -149,6 +191,22 @@ class MainActivity : ComponentActivity() {
                     onRejectCategorySuggestion = categoryController::reject,
                     onAcceptSelectedCategorySuggestions = categoryController::acceptSelected,
                     onRejectSelectedCategorySuggestions = categoryController::rejectSelected,
+                    backupState = backupState,
+                    onCreateBackup = { password, confirmation ->
+                        if (backupController.prepareExport(password, confirmation)) {
+                            createBackupDocumentLauncher.launch(BACKUP_FILE_NAME)
+                        }
+                    },
+                    onChooseBackupToRestore = { password ->
+                        if (backupController.prepareRestore(password)) {
+                            openBackupDocumentLauncher.launch(
+                                arrayOf(BACKUP_MIME_TYPE, "application/octet-stream"),
+                            )
+                        }
+                    },
+                    onConfirmBackupRestore = backupController::confirmRestore,
+                    onCancelBackupAction = backupController::cancelPendingAction,
+                    onDismissBackupStatus = backupController::dismissStatus,
                 )
             }
         }
@@ -168,6 +226,7 @@ class MainActivity : ComponentActivity() {
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.close()
         if (localAiControllerDelegate.isInitialized()) localAiController.close()
         if (categoryControllerDelegate.isInitialized()) categoryController.close()
+        if (backupControllerDelegate.isInitialized()) backupController.close()
         super.onDestroy()
     }
 
@@ -443,6 +502,8 @@ class MainActivity : ComponentActivity() {
         const val CATALOG_PAGE_SIZE = 200
         const val STATE_CATALOG_SORT = "catalog.sort"
         const val STATE_CATALOG_FILTER = "catalog.filter"
+        const val BACKUP_MIME_TYPE = "application/vnd.picadoosh.metadata-backup"
+        const val BACKUP_FILE_NAME = "picadoosh-metadata-backup.picadoosh"
     }
 
     private enum class CatalogLoadMode { START, END, APPEND, PREPEND }

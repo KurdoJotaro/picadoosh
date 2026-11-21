@@ -1399,6 +1399,8 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 | D | `QA-01-XIAOMI-ACCEPTANCE` | A, B1, C1-C3; B2 ya tamamlanmış ya da açık kullanıcı kapsam kararı | Xiaomi 14T/API35; 12k salt-okunur katalog, izin değişimi, uzun kullanım, RAM/ısı/pil, process death/checkpoint, bağımsız restore; mutasyon sentetikten sonra ayrı onaylı kontrollü öğe. | Tarihli cihaz matrisi tüm P0 sonuçlarını `PASS/FAIL/NOT RUN` kanıtıyla verir; başarısız kapı release'i durdurur. |
 | E | `AI-OPT-01` | Ürün akışları ve QA ölçümleri; AI-LANG-01 insan kararı açık | Alternatif embedding, Türkçe Recall@K/nDCG, çeşitlilik/kopya ve runtime maliyeti. | Aynı sabit gold set ve cihaz bütçesinde mevcut modele karşı ölçümlü karar; kullanıcı etiketleri korunur. |
 
+**DEV-04B kapanışı — 2026-11-21:** Kullanıcı başlatmalı yerel SAF export/restore geliştirme kapsamı `CLOSED (USER-VERIFIED)`. Disposable API35 ortamında yanlış parola, bozuk dosya, onay öncesi sıfır mutasyon, add-only/idempotent restore, yeniden açılışta kalıcılık ve çözümlenemeyen medya kimliğinin fail-closed atlanması doğrulandı. Gerçek uninstall/reinstall, Xiaomi 14T/OEM D2D ve process-death/power-loss release/QA kapıları `NOT RUN`; DEV-04A ve DEV-04C bu kapanışın parçası değildir.
+
 ### 31.3 İlk sürüm kapsamı ve en yakın görev
 
 - F-05 onaylı ilk sürüm kapsamıdır. `DEV-03B` engelliyken çalışan dahili önizleme hazırlanabilir fakat resmî `v0.1` kabulü ilan edilemez. F-05'i ertelemek/çıkarmak gerekirse durum `USER_DECISION_REQUIRED` olur.
