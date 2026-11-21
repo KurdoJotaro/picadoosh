@@ -26,8 +26,10 @@ import io.github.kurdojotaro.picadoosh.core.storage.SQLiteMoveJournalStore
 import io.github.kurdojotaro.picadoosh.core.storage.SyntheticFixtureDiscoveryResult
 import java.util.UUID
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 
-/** Owns only the explicit M0 synthetic experiment; ordinary gallery lifecycle stays separate. */
+/** Owns only the explicit synthetic DEV-04A flow; ordinary gallery lifecycle stays separate. */
 class SyntheticMoveExperimentController(
     context: Context,
     private val permissionProvider: () -> MediaPermissionSnapshot,
@@ -36,6 +38,7 @@ class SyntheticMoveExperimentController(
     private val publishState: (MoveExperimentUiState) -> Unit,
     private val launchWriteAuthorization: (PendingIntent) -> Unit,
 ) : AutoCloseable {
+    private val closed = AtomicBoolean(false)
     private val journalStore = SQLiteMoveJournalStore(context)
     private val metadata = AndroidReadOnlyMoveMetadataSource(context)
     private val discovery = AndroidSyntheticFixtureDiscovery(metadata)
@@ -56,6 +59,7 @@ class SyntheticMoveExperimentController(
     private var recoveryScope: MoveScope? = null
 
     fun refreshRecoveryStatus() {
+        if (closed.get()) return
         when (val scan = coordinator.recoveryStatus()) {
             is MoveRecoveryScanResult.Available -> publishRecovery(scan)
             is MoveRecoveryScanResult.Corrupt -> fail("Taşıma journal'ı bozuk; otomatik sıfırlama yapılmadı.")
@@ -64,17 +68,19 @@ class SyntheticMoveExperimentController(
     }
 
     fun discover(key: SyntheticFixtureKey) {
+        if (closed.get()) return
         update(MoveExperimentUiState(status = "Sentetik fixture doğrulanıyor…", busy = true))
-        executor.execute {
+        executeInBackground {
             val result = discovery.findSource(
                 M0SyntheticMovePolicy.fixture(key),
                 permissionProvider(),
             )
-            postToMain { publishDiscovery(result) }
+            postIfOpen { publishDiscovery(result) }
         }
     }
 
     fun selectTarget(option: String) {
+        if (closed.get()) return
         val candidate = selectedFixture ?: return
         val approval = try {
             candidate.approvalFor(
@@ -90,6 +96,7 @@ class SyntheticMoveExperimentController(
             state.copy(
                 targetSummary = approval.targetSummary(),
                 selectedTargetOption = option,
+                approvalPrepared = true,
                 status = "Kaynak ve hedef özetini inceleyin; henüz yazma isteği başlatılmadı.",
                 canPrepareUndo = false,
                 canReconcile = false,
@@ -98,6 +105,7 @@ class SyntheticMoveExperimentController(
     }
 
     fun confirmPreparedMove() {
+        if (closed.get()) return
         val approval = pendingApproval ?: return
         update(state.copy(busy = true, status = "Uygulama onayı journal'a kaydediliyor…"))
         when (coordinator.recordUserDecision(approval, approved = true)) {
@@ -109,29 +117,56 @@ class SyntheticMoveExperimentController(
         }
     }
 
+    fun declinePreparedMove() {
+        if (closed.get()) return
+        val approval = pendingApproval ?: return
+        update(state.copy(busy = true, status = "Vazgeçme kararı journal'a kaydediliyor…"))
+        when (coordinator.recordUserDecision(approval, approved = false)) {
+            is MoveCoordinatorResult.UserDeclined -> {
+                pendingApproval = null
+                clearPrepared(
+                    message = "İşlemden vazgeçildi; medya değiştirilmedi.",
+                    undoRemainsAvailable = approval.request.operation.undoOf != null,
+                )
+            }
+            else -> {
+                pendingApproval = null
+                resetForRediscovery("Vazgeçme kararı güvenli journal'a kaydedilemedi; işlem kapatıldı.")
+            }
+        }
+    }
+
     fun onSystemAuthorizationResult(granted: Boolean) {
+        if (closed.get()) return
         val approval = pendingApproval ?: return
         when (coordinator.recordSystemAuthorization(approval.request.scope, granted)) {
             is MoveCoordinatorResult.ReadyToExecute -> executePreparedMove(approval)
             is MoveCoordinatorResult.SystemAuthorizationDenied -> {
                 pendingApproval = null
-                fail("Android sistem onayı reddedildi; medya değiştirilmedi.")
+                clearPrepared(
+                    message = "Android sistem onayı reddedildi; medya değiştirilmedi.",
+                    undoRemainsAvailable = approval.request.operation.undoOf != null,
+                )
             }
             else -> {
                 pendingApproval = null
-                fail("Sistem onayı journal ile eşleştirilemedi; işlem durduruldu.")
+                resetForRediscovery("Sistem onayı journal ile eşleştirilemedi; işlem durduruldu.")
             }
         }
     }
 
     fun prepareUndo() {
+        if (closed.get()) return
         val previous = lastSuccessfulApproval ?: return
         update(state.copy(busy = true, status = "Geri alma için güncel fixture tekrar doğrulanıyor…"))
-        executor.execute {
+        executeInBackground {
             val candidate = readUndoCandidate(previous)
-            postToMain {
+            postIfOpen {
                 if (candidate == null) {
-                    fail("Geri alma kaynağı değişmiş veya doğrulanamıyor; geri alma durduruldu.")
+                    lastSuccessfulApproval = null
+                    resetForRediscovery(
+                        "Geri alma kaynağı değişmiş veya doğrulanamıyor; geri alma güvenle durduruldu.",
+                    )
                 } else {
                     publishUndo(previous, candidate)
                 }
@@ -140,14 +175,26 @@ class SyntheticMoveExperimentController(
     }
 
     fun reconcile() {
+        if (closed.get()) return
         val scope = recoveryScope ?: return
         update(state.copy(busy = true, status = "Belirsiz işlem salt-okunur uzlaştırılıyor…"))
-        executor.execute {
+        executeInBackground {
             val result = coordinator.reconcilePending(scope, permissionProvider())
-            postToMain {
+            postIfOpen {
                 when (result) {
-                    is MoveCoordinatorResult.Succeeded -> fail("Uzlaştırma: taşıma doğrulandı.")
-                    is MoveCoordinatorResult.FailedNoMutation -> fail("Uzlaştırma: mutasyon olmadığı doğrulandı.")
+                    is MoveCoordinatorResult.Succeeded -> {
+                        recoveryScope = null
+                        val approval = result.record.approvalEvidence
+                        if (approval == null) {
+                            resetForRediscovery("Uzlaştırma kaydı eksik; işlem yeniden çalıştırılmadı.")
+                        } else {
+                            publishSuccess(approval, "Uzlaştırma tamamlandı. ")
+                        }
+                    }
+                    is MoveCoordinatorResult.FailedNoMutation -> {
+                        recoveryScope = null
+                        resetForRediscovery("Uzlaştırma: mutasyon olmadığı doğrulandı.")
+                    }
                     else -> update(
                         state.copy(
                             status = "Uzlaştırma sonucu UNKNOWN; otomatik tekrar yapılmadı.",
@@ -161,7 +208,12 @@ class SyntheticMoveExperimentController(
     }
 
     override fun close() {
-        journalStore.close()
+        if (!closed.compareAndSet(false, true)) return
+        try {
+            executor.execute { journalStore.close() }
+        } catch (_: RejectedExecutionException) {
+            journalStore.close()
+        }
     }
 
     private fun launchSystemAuthorization(approval: MoveApprovalEvidence) {
@@ -175,15 +227,18 @@ class SyntheticMoveExperimentController(
         } catch (_: RuntimeException) {
             coordinator.recordSystemAuthorization(approval.request.scope, granted = false)
             pendingApproval = null
-            fail("Android yazma onayı başlatılamadı; medya değiştirilmedi.")
+            clearPrepared(
+                message = "Android yazma onayı başlatılamadı; medya değiştirilmedi.",
+                undoRemainsAvailable = approval.request.operation.undoOf != null,
+            )
         }
     }
 
     private fun executePreparedMove(approval: MoveApprovalEvidence) {
         update(state.copy(status = "Onay sonrası preflight yeniden doğrulanıyor…"))
-        executor.execute {
+        executeInBackground {
             val result = coordinator.executeAuthorized(approval.request.scope, permissionProvider())
-            postToMain { publishExecution(approval, result) }
+            postIfOpen { publishExecution(approval, result) }
         }
     }
 
@@ -194,28 +249,35 @@ class SyntheticMoveExperimentController(
         pendingApproval = null
         when (result) {
             is MoveCoordinatorResult.Succeeded -> publishSuccess(approval)
-            is MoveCoordinatorResult.FailedNoMutation -> fail("Mutasyon olmadığı güvenilir biçimde doğrulandı.")
+            is MoveCoordinatorResult.FailedNoMutation -> resetForRediscovery(
+                "Mutasyon olmadığı güvenilir biçimde doğrulandı.",
+            )
             is MoveCoordinatorResult.Unknown -> {
                 recoveryScope = approval.request.scope
                 update(
                     state.copy(
                         status = "Son durum belirsiz (UNKNOWN). Otomatik tekrar yapılmadı.",
+                        approvalPrepared = false,
                         busy = false,
+                        canPrepareUndo = false,
                         canReconcile = true,
                     ),
                 )
             }
-            is MoveCoordinatorResult.Blocked -> fail("Taşıma güvenlik kapısında durdu: ${result.reason}")
-            else -> fail("Beklenmeyen taşıma durumu; medya tekrar değiştirilmedi.")
+            is MoveCoordinatorResult.Blocked -> resetForRediscovery(
+                "Taşıma güvenlik kapısında durdu: ${result.reason}",
+            )
+            else -> resetForRediscovery("Beklenmeyen taşıma durumu; medya tekrar değiştirilmedi.")
         }
     }
 
-    private fun publishSuccess(approval: MoveApprovalEvidence) {
+    private fun publishSuccess(approval: MoveApprovalEvidence, prefix: String = "") {
         lastSuccessfulApproval = approval
         if (approval.request.operation.undoOf == null) {
             update(
                 state.copy(
-                    status = "Taşıma son durum sorgusu ve sentetik SHA-256 ile doğrulandı.",
+                    status = prefix + "Taşıma son durum sorgusu ve sentetik SHA-256 ile doğrulandı.",
+                    approvalPrepared = false,
                     busy = false,
                     canPrepareUndo = true,
                     canReconcile = false,
@@ -224,7 +286,7 @@ class SyntheticMoveExperimentController(
         } else {
             update(
                 MoveExperimentUiState(
-                    status = "Geri alma son durum sorgusu ve sentetik SHA-256 ile doğrulandı.",
+                    status = prefix + "Geri alma son durum sorgusu ve sentetik SHA-256 ile doğrulandı.",
                 ),
             )
         }
@@ -257,6 +319,9 @@ class SyntheticMoveExperimentController(
         val explicitResume = scan.assessments.filter {
             it.disposition == MoveRecoveryDisposition.EXPLICIT_RESUME_REQUIRED
         }
+        val terminal = scan.assessments.filter {
+            it.disposition == MoveRecoveryDisposition.TERMINAL
+        }
         when {
             pending.size == 1 -> {
                 recoveryScope = pending.single().scope
@@ -273,6 +338,12 @@ class SyntheticMoveExperimentController(
             explicitResume.isNotEmpty() -> update(
                 state.copy(
                     status = "Önceki süreçte dispatch öncesi kalan işlem bulundu; eski onay otomatik sürdürülmedi.",
+                ),
+            )
+            terminal.isNotEmpty() -> update(
+                state.copy(
+                    status = "Tamamlanmış önceki işlem kaydı bulundu. Güvenlik nedeniyle önceki " +
+                        "oturumun Undo eylemi otomatik açılmadı; fixture yeniden doğrulanmalıdır.",
                 ),
             )
         }
@@ -325,24 +396,71 @@ class SyntheticMoveExperimentController(
                 sourceSummary = candidate.sourceSummary(),
                 targetSummary = approval.targetSummary(),
                 selectedTargetOption = "UNDO-FIXTURE-SOURCE",
+                approvalPrepared = true,
             ),
         )
     }
 
     private fun fail(message: String) {
-        update(state.copy(status = message, busy = false))
+        resetForRediscovery(message)
+    }
+
+    private fun clearPrepared(message: String, undoRemainsAvailable: Boolean = false) {
+        update(
+            state.copy(
+                status = message,
+                targetSummary = null,
+                selectedTargetOption = null,
+                approvalPrepared = false,
+                busy = false,
+                canPrepareUndo = undoRemainsAvailable,
+                canReconcile = false,
+            ),
+        )
+    }
+
+    private fun resetForRediscovery(message: String) {
+        selectedFixture = null
+        pendingApproval = null
+        recoveryScope = null
+        update(MoveExperimentUiState(status = message))
     }
 
     private fun update(newState: MoveExperimentUiState) {
+        if (closed.get()) return
         state = newState
         publishState(newState)
     }
 
+    private fun executeInBackground(action: () -> Unit) {
+        if (closed.get()) return
+        try {
+            executor.execute {
+                if (!closed.get()) action()
+            }
+        } catch (_: RejectedExecutionException) {
+            resetForRediscovery("Arka plan işlemi başlatılamadı; medya değiştirilmedi.")
+        }
+    }
+
+    private fun postIfOpen(action: () -> Unit) {
+        if (closed.get()) return
+        postToMain {
+            if (!closed.get()) action()
+        }
+    }
+
     private fun SyntheticFixtureCandidate.sourceSummary(): String =
-        "${fixture.mediaKind} • ${source.contentUri} • ${revision.relativePath}${revision.displayName} • " +
-            "${revision.sizeBytes} B • ${fixture.sha256} • sahip: $ownerPackageName"
+        "${fixture.mediaKind.label()} • ${revision.displayName} • ${source.volumeName} • " +
+            "${revision.relativePath} • kimlik #${source.mediaStoreId} • ${revision.sizeBytes} B • " +
+            "sahiplik ve SHA-256 doğrulandı"
 
     private fun MoveApprovalEvidence.targetSummary(): String =
-        "${approvedTargetOptionId.value} • ${request.target.volumeName} • " +
+        "${approvedTargetOptionId.value} • aynı volume: ${request.target.volumeName} • " +
             "${request.target.relativePath}${request.target.displayName}"
+
+    private fun io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.label(): String = when (this) {
+        io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.IMAGE -> "Sentetik fotoğraf"
+        io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.VIDEO -> "Sentetik video"
+    }
 }

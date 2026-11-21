@@ -2,5 +2,5 @@
 <resources>
     <string name="developer_tools_app_label">Picadoosh • Geliştirici Araçları</string>
     <string name="developer_tools_title">Geliştirici araçları (yalnız debug)</string>
-    <string name="developer_tools_warning">Bu ayrı debug ekranı yalnız önceden tanımlı sentetik M0-02 fixture\'ları içindir. Normal Galeri ekranından erişilemez; release sürümünde bulunmaz.</string>
+    <string name="developer_tools_warning">Bu ayrı debug ekranı yalnız önceden tanımlı sentetik DEV-04A fixture\'ları içindir. Normal Galeri ekranından erişilemez; release sürümünde bulunmaz.</string>
 </resources>

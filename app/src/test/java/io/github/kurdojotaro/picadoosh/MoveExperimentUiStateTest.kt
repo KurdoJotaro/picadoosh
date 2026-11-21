@@ -17,6 +17,7 @@ class MoveExperimentUiStateTest {
                 sourceSummary = "source",
                 targetSummary = "target",
                 selectedTargetOption = "ST-01-A",
+                approvalPrepared = true,
             ).canConfirm,
         )
     }
@@ -28,6 +29,7 @@ class MoveExperimentUiStateTest {
                 sourceSummary = "source",
                 targetSummary = "target",
                 selectedTargetOption = "ST-01-A",
+                approvalPrepared = true,
                 busy = true,
             ).canConfirm,
         )
@@ -40,8 +42,43 @@ class MoveExperimentUiStateTest {
                 sourceSummary = "source",
                 targetSummary = "target",
                 selectedTargetOption = "ST-01-B",
+                approvalPrepared = true,
                 canPrepareUndo = true,
             ).canConfirm,
+        )
+    }
+
+    @Test
+    fun staleSummaryCannotConfirmWithoutACurrentlyPreparedApproval() {
+        val state = MoveExperimentUiState(
+            sourceSummary = "source",
+            targetSummary = "target",
+            selectedTargetOption = "ST-01-A",
+        )
+
+        assertFalse(state.canConfirm)
+        assertFalse(state.canDecline)
+    }
+
+    @Test
+    fun unknownOutcomeBlocksNewTargetSelectionUntilExplicitReconciliation() {
+        assertFalse(
+            MoveExperimentUiState(
+                sourceSummary = "source",
+                canReconcile = true,
+            ).canSelectTarget,
+        )
+    }
+
+    @Test
+    fun preparedOperationCanBeExplicitlyDeclined() {
+        assertTrue(
+            MoveExperimentUiState(
+                sourceSummary = "source",
+                targetSummary = "target",
+                selectedTargetOption = "ST-01-A",
+                approvalPrepared = true,
+            ).canDecline,
         )
     }
 }

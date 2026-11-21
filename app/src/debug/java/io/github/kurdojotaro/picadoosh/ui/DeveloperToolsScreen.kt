@@ -27,6 +27,7 @@ fun DeveloperToolsScreen(
     onDiscoverFixtureVideo: () -> Unit,
     onSelectMoveTarget: (String) -> Unit,
     onConfirmMove: () -> Unit,
+    onDeclineMove: () -> Unit,
     onPrepareUndo: () -> Unit,
     onReconcileMove: () -> Unit,
 ) {
@@ -40,10 +41,11 @@ fun DeveloperToolsScreen(
         Text(stringResource(R.string.developer_tools_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.developer_tools_warning), style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = onBack) { Text(stringResource(R.string.gallery_back)) }
-        Text("M0-02 sentetik taşıma deneyi", style = MaterialTheme.typography.titleMedium)
+        Text("DEV-04A güvenli taşıma ve geri alma", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Yalnız ayrı fixture uygulamasının doğrulanmış sentetik öğeleri kullanılabilir. " +
-                "Hedef varsayılan seçilmez; uygulama ve Android onayı ayrıdır.",
+            "Yalnız ayrı fixture uygulamasının doğrulanmış tek bir sentetik öğesi kullanılabilir. " +
+                "Dosya kopyalanmaz veya silinmez; yalnız klasör konumu değişir. " +
+                "Uygulama onayı ve Android sistem onayı ayrıdır.",
             style = MaterialTheme.typography.bodySmall,
         )
         Button(
@@ -57,7 +59,7 @@ fun DeveloperToolsScreen(
             onClick = onDiscoverFixtureVideo,
         ) { Text("Sentetik videoyu doğrula") }
         state.sourceSummary?.let { Text("Kaynak: $it", style = MaterialTheme.typography.bodySmall) }
-        if (state.sourceSummary != null && !state.canPrepareUndo) {
+        if (state.canSelectTarget) {
             Button(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.busy,
@@ -72,7 +74,18 @@ fun DeveloperToolsScreen(
         state.targetSummary?.let { Text("Hedef: $it", style = MaterialTheme.typography.bodySmall) }
         if (state.canConfirm) {
             Button(modifier = Modifier.fillMaxWidth(), onClick = onConfirmMove) {
-                Text("Bu tek öğe işlemini açıkça onayla")
+                Text(
+                    if (state.selectedTargetOption == "UNDO-FIXTURE-SOURCE") {
+                        "Bu tek öğeyi geri almayı açıkça onayla"
+                    } else {
+                        "Bu tek öğeyi taşımayı açıkça onayla"
+                    },
+                )
+            }
+        }
+        if (state.canDecline) {
+            TextButton(modifier = Modifier.fillMaxWidth(), onClick = onDeclineMove) {
+                Text("Vazgeç — medya değişmeyecek")
             }
         }
         if (state.canPrepareUndo) {
@@ -90,6 +103,7 @@ fun DeveloperToolsScreen(
             ) { Text("Belirsiz işlemi salt-okunur uzlaştır") }
         }
         if (state.busy) CircularProgressIndicator()
-        Text(state.status, style = MaterialTheme.typography.bodySmall)
+        Text("İşlem durumu", style = MaterialTheme.typography.titleSmall)
+        Text(state.status, style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -1401,6 +1401,8 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 
 **DEV-04B kapanışı — 2026-11-21:** Kullanıcı başlatmalı yerel SAF export/restore geliştirme kapsamı `CLOSED (USER-VERIFIED)`. Disposable API35 ortamında yanlış parola, bozuk dosya, onay öncesi sıfır mutasyon, add-only/idempotent restore, yeniden açılışta kalıcılık ve çözümlenemeyen medya kimliğinin fail-closed atlanması doğrulandı. Gerçek uninstall/reinstall, Xiaomi 14T/OEM D2D ve process-death/power-loss release/QA kapıları `NOT RUN`; DEV-04A ve DEV-04C bu kapanışın parçası değildir.
 
+**DEV-04A teknik teslimat — 2026-11-21:** Onaylı C1 kapsamı yalnız ayrı UID'li ve hash'i kilitli sentetik tek fotoğraf/video için debug-only taşıma/Undo kabul akışıdır. Mevcut doğrudan MediaStore `RELATIVE_PATH`, uygulama+OS onayı, journal-before-dispatch, postflight, `UNKNOWN/no-retry` ve bağımsız `undoOf` sözleşmeleri ürün ekranına bağlandı; açık uygulama reddi ve lifecycle/reopen fail-closed durumu görünür kılındı. Otomatik JVM/API35 kapıları geçmiştir. Sistem onaylı gerçek sentetik taşıma/Undo ve reddetme GUI kabulü tamamlanmadan C1 `CLOSED` veya gerçek medya için açık sayılamaz.
+
 ### 31.3 İlk sürüm kapsamı ve en yakın görev
 
 - F-05 onaylı ilk sürüm kapsamıdır. `DEV-03B` engelliyken çalışan dahili önizleme hazırlanabilir fakat resmî `v0.1` kabulü ilan edilemez. F-05'i ertelemek/çıkarmak gerekirse durum `USER_DECISION_REQUIRED` olur.
