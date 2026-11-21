@@ -15,10 +15,11 @@
 - **Son ek durum — AI SEARCH SCOPE / 2026-11-14:** Bağımsız arama sonuçlarının Galeri loaded-window kesişiminde kaybolması düzeltildi. Top-K öncesi exact identity/readability kapısı eklendi. 252 JVM PASS; debug/release build ve lint PASS (0 hata, 14/13 uyarı). Kategori önerileri eşiksiz top-24 sıralamadır; sıfır benzerlikli aday da sunulabilir. Rastgele eşik eklenmedi; gerçek skor kalibrasyonu kullanıcı kararıyla ertelendi. APK SHA-256 `DB5D3FD381243BB7256EBE894B2DF854BC35E418A28F52CA4A0911F4D944B2A4`; kontrollü `install -r` ve veri bütünlüğü PASS, ardından kullanıcı kabulü yukarıdaki kayıtla tamamlandı.
 
 - **Tarih:** 2026-11-21 (Europe/Istanbul)
-- **Aşama:** `DEV-04B IMPLEMENTED — 270/270 JVM PASS — API35 7/7 PASS — SAF USER-VERIFIED PASS — PR #13 OPEN / MERGE PENDING`.
+- **Aşama:** `DEV-04B CLOSED — 270/270 JVM PASS — API35 7/7 PASS — SAF USER-VERIFIED PASS — PR #13 SQUASH MERGE AUTHORIZED`.
 - **Dal/commit:** Yalnız ayrı `task/DEV-04`; taban ve doğrulanmış `origin/main` `313df164a0b86511990767299587e032505b8808` (PR #12 squash merge). Uygulama commit'i `f6a0873a06bc5bdc4afa40be2899f75ad7a96bef`; PR #13 kullanıcı kabulü/merge bekliyor. DEV-03A, M0-05 ve diğer worktree'ler korunmuştur.
 - **Karar durumu:** 39 onaylı seçenek kararı ve P0 sınırları değişmedi; `AI-LANG-01` teknik rota seçimi açık.
 - **Strateji:** Önce büyük arşiv için güvenilir salt-okunur katalog/indeks temeli; sonra yüz modelinden bağımsız DEV-03, DEV-04 kullanıcı akışları, Xiaomi kabulü ve en son model/relevance optimizasyonu.
+- **Kapanış sınırı:** Bu `CLOSED` kaydı DEV-04B'nin kullanıcı başlatmalı, parola şifreli yerel SAF yedekleme/geri yükleme geliştirme kapsamınadır ve PR #13 ile `main`e taşınır. Gerçek uninstall/reinstall, Xiaomi 14T/OEM D2D, process-death/power-loss ve bulut sağlayıcı davranışı release/QA kapısı olarak `NOT RUN` kalır. DEV-04A taşıma/undo UX ve DEV-04C tanı/widget kapsamları ayrıca açıktır.
 
 ## Tamamlanan iş
 
