@@ -40,7 +40,7 @@ Her satır tek kabul çıktısı üretir; bağımsız parçalar gereksiz yere M0
 | B2 | `DEV-03B-PEOPLE-F05` | M0-05 kabul edilebilir model/provenance/mahremiyet, B1 | Sentetik kişi kümesinde yanlış birleştirme/bölme ve kullanıcı düzeltmesi cihaz kanıtı | `BLOCKED` |
 | C1 | `DEV-04A-MOVE-UNDO-UX` | M0-02, DEV-02 | Yalnız sentetik öğede uygulama+OS onayı, ret, UNKNOWN ve undo uçtan uca UI kabulü | `CLOSED (USER-VERIFIED) / PR #14 MERGE AUTHORIZED / 276 JVM PASS / API35 AUTOMATED+GUI PASS`; gerçek medya/release/Xiaomi/process-death QA `NOT RUN` |
 | C2 | `DEV-04B-BACKUP-RECOVERY-UX` | M0-03, PL-CRYPTO-01, DEV-02 | Uninstall/reinstall sonrası SAF yedeği+parolayla sentetik metadata restore; yanlış parola/bozuk dosya fail-closed | `CLOSED / 270 JVM PASS / API35 7/7 PASS / SAF USER-VERIFIED / PR #13 MERGE AUTHORIZED`; gerçek uninstall/reinstall ve OEM/process-death QA `NOT RUN` |
-| C3 | `DEV-04C-CONTROLS-DIAGNOSTICS-WIDGETS` | DEV-02; ilgili C1/C2 rotaları | Release'te ayarlar/tarama/tanı ve üç güvenli widget; medya mutasyonu ve hassas veri sızıntısı sıfır | `PLANNED` |
+| C3 | `DEV-04C-CONTROLS-DIAGNOSTICS-WIDGETS` | DEV-02; ilgili C1/C2 rotaları | Release'te ayarlar/tarama/tanı ve üç güvenli widget; medya mutasyonu ve hassas veri sızıntısı sıfır | `IMPLEMENTED / AUTOMATED PASS / API35 2/2 PASS / USER GUI ACCEPTANCE PENDING` |
 | D | `QA-01-XIAOMI-ACCEPTANCE` | A, B1, C1-C3; B2 veya kullanıcı kapsam kararı | Xiaomi 14T 12k salt-okunur katalog, izin/restart/checkpoint/restore/RAM/ısı/pil sonuç matrisi | `PLANNED` |
 | E | `AI-OPT-01` | Ürün akışları + QA ölçümü | Sabit gold set/cihaz bütçesinde alternatif model ve relevance ölçümü; kullanıcı etiketleri korunur | `DEFERRED` |
 

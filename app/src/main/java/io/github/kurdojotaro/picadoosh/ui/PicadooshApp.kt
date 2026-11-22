@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,15 +37,18 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
+import io.github.kurdojotaro.picadoosh.AppStatusSnapshot
 import io.github.kurdojotaro.picadoosh.CategoryUiState
 import io.github.kurdojotaro.picadoosh.BackupFailure
 import io.github.kurdojotaro.picadoosh.BackupPhase
 import io.github.kurdojotaro.picadoosh.BackupUiState
 import io.github.kurdojotaro.picadoosh.CategoryPresentation
+import io.github.kurdojotaro.picadoosh.DiagnosticEvent
 import io.github.kurdojotaro.picadoosh.CatalogJump
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
+import io.github.kurdojotaro.picadoosh.PicadooshWidgetKind
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
@@ -56,7 +60,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
 
 @Composable
-fun PicadooshApp(
+internal fun PicadooshApp(
     initialDestination: AppDestination,
     permission: MediaPermissionSnapshot,
     permissionChange: MediaPermissionChange,
@@ -100,6 +104,13 @@ fun PicadooshApp(
     onConfirmBackupRestore: () -> Unit,
     onCancelBackupAction: () -> Unit,
     onDismissBackupStatus: () -> Unit,
+    diagnosticStatus: AppStatusSnapshot,
+    diagnosticEvents: List<DiagnosticEvent>,
+    widgetPinSupported: Boolean,
+    onPinWidget: (PicadooshWidgetKind) -> Boolean,
+    requestedDestination: AppDestination? = null,
+    destinationRequestSequence: Long = 0,
+    onDestinationRequestConsumed: () -> Unit = {},
 ) {
     var navigationState by rememberSaveable(stateSaver = AppNavigationStateSaver) {
         mutableStateOf(
@@ -110,6 +121,16 @@ fun PicadooshApp(
         )
     }
     val stateHolder = rememberSaveableStateHolder()
+    LaunchedEffect(destinationRequestSequence, requestedDestination) {
+        requestedDestination?.let { destination ->
+            navigationState = if (destination == AppDestination.SETTINGS) {
+                AppNavigation.openSettings(navigationState)
+            } else {
+                AppNavigation.selectTopLevel(navigationState, destination)
+            }
+            onDestinationRequestConsumed()
+        }
+    }
     val routeSelectedItem = when (navigationState.current) {
         AppDestination.GALLERY,
         AppDestination.SMART,
@@ -239,6 +260,9 @@ fun PicadooshApp(
 
                 AppDestination.SETTINGS -> SettingsRouteScreen(
                     backupState = backupState,
+                    diagnosticStatus = diagnosticStatus,
+                    diagnosticEvents = diagnosticEvents,
+                    widgetPinSupported = widgetPinSupported,
                     onBack = { navigationState = AppNavigation.back(navigationState) },
                     onOpenSearch = {
                         navigationState = AppNavigation.selectTopLevel(
@@ -251,6 +275,9 @@ fun PicadooshApp(
                     onConfirmBackupRestore = onConfirmBackupRestore,
                     onCancelBackupAction = onCancelBackupAction,
                     onDismissBackupStatus = onDismissBackupStatus,
+                    onRequestPermission = onRequestPermission,
+                    onRefreshCatalog = onRefreshCatalog,
+                    onPinWidget = onPinWidget,
                     modifier = Modifier.padding(contentPadding),
                 )
             }
@@ -314,6 +341,9 @@ private fun DeferredFeatureScreen(
 @Composable
 private fun SettingsRouteScreen(
     backupState: BackupUiState,
+    diagnosticStatus: AppStatusSnapshot,
+    diagnosticEvents: List<DiagnosticEvent>,
+    widgetPinSupported: Boolean,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
     onCreateBackup: (CharArray, CharArray) -> Unit,
@@ -321,6 +351,9 @@ private fun SettingsRouteScreen(
     onConfirmBackupRestore: () -> Unit,
     onCancelBackupAction: () -> Unit,
     onDismissBackupStatus: () -> Unit,
+    onRequestPermission: () -> Unit,
+    onRefreshCatalog: () -> Unit,
+    onPinWidget: (PicadooshWidgetKind) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     var exportPassword by remember { mutableStateOf("") }
@@ -348,6 +381,14 @@ private fun SettingsRouteScreen(
         Text(
             stringResource(R.string.settings_route_description),
             style = MaterialTheme.typography.bodyLarge,
+        )
+        DiagnosticsSettingsSection(
+            status = diagnosticStatus,
+            events = diagnosticEvents,
+            widgetPinSupported = widgetPinSupported,
+            onRequestPermission = onRequestPermission,
+            onRefreshCatalog = onRefreshCatalog,
+            onPinWidget = onPinWidget,
         )
         Text(
             stringResource(R.string.backup_scope_included),
