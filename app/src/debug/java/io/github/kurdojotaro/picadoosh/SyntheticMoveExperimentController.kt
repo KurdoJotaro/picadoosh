@@ -6,6 +6,8 @@ import io.github.kurdojotaro.picadoosh.core.contracts.M0SyntheticMovePolicy
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveApprovalEvidence
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveCoordinatorResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalLookupResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalService
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveMediaReadResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationId
@@ -40,11 +42,12 @@ class SyntheticMoveExperimentController(
 ) : AutoCloseable {
     private val closed = AtomicBoolean(false)
     private val journalStore = SQLiteMoveJournalStore(context)
+    private val journal = MoveJournalService(journalStore)
     private val metadata = AndroidReadOnlyMoveMetadataSource(context)
     private val discovery = AndroidSyntheticFixtureDiscovery(metadata)
     private val writeRequestFactory = AndroidMoveWriteRequestFactory(context.contentResolver)
     private val coordinator = SingleItemMoveCoordinator(
-        journal = MoveJournalService(journalStore),
+        journal = journal,
         metadataSource = metadata,
         writeAccessChecker = AndroidMoveWriteAccessChecker(context),
         updater = AndroidExactRelativePathUpdater(context.contentResolver),
@@ -340,12 +343,47 @@ class SyntheticMoveExperimentController(
                     status = "Önceki süreçte dispatch öncesi kalan işlem bulundu; eski onay otomatik sürdürülmedi.",
                 ),
             )
-            terminal.isNotEmpty() -> update(
-                state.copy(
-                    status = "Tamamlanmış önceki işlem kaydı bulundu. Güvenlik nedeniyle önceki " +
-                        "oturumun Undo eylemi otomatik açılmadı; fixture yeniden doğrulanmalıdır.",
-                ),
-            )
+            terminal.isNotEmpty() -> recoverTerminalUndo(terminal.map { it.scope })
+        }
+    }
+
+    private fun recoverTerminalUndo(scopes: List<MoveScope>) {
+        update(MoveExperimentUiState(status = "Önceki başarılı taşıma Undo için yeniden doğrulanıyor…", busy = true))
+        executeInBackground {
+            val successfulApprovals = scopes.mapNotNull { scope ->
+                val record = (journal.read(scope) as? MoveJournalLookupResult.Found)?.record
+                    ?: return@mapNotNull null
+                record.approvalEvidence?.takeIf { record.itemOutcome == MoveItemOutcome.SUCCEEDED }
+            }
+            val recoverable = unreversedSuccessfulForwards(successfulApprovals).mapNotNull { approval ->
+                readUndoCandidate(approval)?.let { approval to it }
+            }
+            postIfOpen {
+                when (recoverable.size) {
+                    1 -> {
+                        val (approval, candidate) = recoverable.single()
+                        lastSuccessfulApproval = approval
+                        update(
+                            MoveExperimentUiState(
+                                status = "Önceki başarılı sentetik taşıma yeniden doğrulandı; " +
+                                    "Undo yeni uygulama ve sistem onaylarıyla hazırlanabilir.",
+                                sourceSummary = candidate.sourceSummary(),
+                                canPrepareUndo = true,
+                            ),
+                        )
+                    }
+                    0 -> update(
+                        MoveExperimentUiState(
+                            status = "Tamamlanmış işlem kaydı bulundu; güvenli ve açık bir Undo adayı doğrulanamadı.",
+                        ),
+                    )
+                    else -> update(
+                        MoveExperimentUiState(
+                            status = "Birden fazla güvenli Undo adayı bulundu; otomatik seçim yapılmadı.",
+                        ),
+                    )
+                }
+            }
         }
     }
 
@@ -462,5 +500,17 @@ class SyntheticMoveExperimentController(
     private fun io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.label(): String = when (this) {
         io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.IMAGE -> "Sentetik fotoğraf"
         io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.VIDEO -> "Sentetik video"
+    }
+}
+
+internal fun unreversedSuccessfulForwards(
+    successfulApprovals: List<MoveApprovalEvidence>,
+): List<MoveApprovalEvidence> {
+    val reversedOperationIds = successfulApprovals.mapNotNull {
+        it.request.operation.undoOf
+    }.toSet()
+    return successfulApprovals.filter { approval ->
+        approval.request.operation.undoOf == null &&
+            approval.request.operation.operationId !in reversedOperationIds
     }
 }
