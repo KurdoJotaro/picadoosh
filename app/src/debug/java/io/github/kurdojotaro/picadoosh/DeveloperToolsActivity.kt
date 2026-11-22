@@ -17,7 +17,7 @@ import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Debug-only launcher for the explicitly synthetic M0-02 experiment. */
+/** Debug-only launcher for the explicitly synthetic DEV-04A acceptance flow. */
 class DeveloperToolsActivity : ComponentActivity() {
     private val backgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
@@ -63,6 +63,7 @@ class DeveloperToolsActivity : ComponentActivity() {
                     },
                     onSelectMoveTarget = moveController::selectTarget,
                     onConfirmMove = moveController::confirmPreparedMove,
+                    onDeclineMove = moveController::declinePreparedMove,
                     onPrepareUndo = moveController::prepareUndo,
                     onReconcileMove = moveController::reconcile,
                 )
@@ -72,7 +73,7 @@ class DeveloperToolsActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (::moveController.isInitialized) moveController.close()
-        backgroundExecutor.shutdownNow()
+        backgroundExecutor.shutdown()
         super.onDestroy()
     }
 }
