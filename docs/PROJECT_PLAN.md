@@ -1405,6 +1405,8 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 
 **DEV-04C kapanışı — 2026-11-22:** Release Ayarlar rotasında medya izin/tarama kontrolü ve yalnız redakte yerel durum önizlemesi; ortak app-private durum kaynağına bağlı minimal, AI ilerleme ve tanı widget'ları uygulandı. Widgetlar yalnız Galeri/Akıllı/Ayarlar'ı açar; medya/AI/yedek işi, servis veya ağ başlatmaz. JVM `286/286`, debug/release/Android-test APK, lint ve disposable API35 izole instrumentation `2/2 PASS`. Kullanıcı aynı disposable AVD'de Ayarlar/redakte rapor ile üç widget'ın ekleme, resize, doğru route ve sıfır otomatik iş davranışını doğruladı; C3 `CLOSED (USER-VERIFIED)`. Xiaomi/launcher çeşitliliği, 12k uzun kullanım, süreç ölümü ve RAM/ısı/pil `NOT RUN` olarak QA-01'e kalır.
 
+**DEV-04C GitHub teslimi / DEV serisi kapanışı — 2026-11-23:** Private PR #15 squash merge edildi; gerçek squash commit ve doğrulanmış `origin/main` HEAD `6d9b8a641c0429643469f8632567fad72df982cf`. Böylece DEV-01, DEV-02, yüz-bağımsız DEV-03A ve DEV-04A/B/C'nin planlanan geliştirme teslim kapsamları kapanmıştır. Bu durum `DEV-03B/F-05` M0-05 engelini, F-03 ve ertelenmiş AI iyileştirmelerini, QA-01/Xiaomi/HyperOS/farklı launcher/12k uzun kullanım/process-death/RAM/ısı/pil kapılarını veya DEV-04A debug-only sentetik taşımanın üretim gerçek-medya desteğine dönüşmesini ifade etmez.
+
 ### 31.3 İlk sürüm kapsamı ve en yakın görev
 
 - F-05 onaylı ilk sürüm kapsamıdır. `DEV-03B` engelliyken çalışan dahili önizleme hazırlanabilir fakat resmî `v0.1` kabulü ilan edilemez. F-05'i ertelemek/çıkarmak gerekirse durum `USER_DECISION_REQUIRED` olur.
