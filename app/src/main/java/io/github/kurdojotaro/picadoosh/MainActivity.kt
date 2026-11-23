@@ -1,6 +1,8 @@
 package io.github.kurdojotaro.picadoosh
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kurdojotaro.picadoosh.core.contracts.AppLaunchContract
+import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogCountResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
@@ -34,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private val catalogRequestGate = CatalogRequestGate()
     private val categoryCatalogRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
+    private val appStatusStore by lazy { AppStatusStore(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
     private val indexCandidateSource by lazy {
         MediaCatalogIndexCandidateSource(mediaCatalog, permissionReader::readCurrent)
@@ -85,7 +89,12 @@ class MainActivity : ComponentActivity() {
             ),
             installationIdProvider = InstallationIdentityStore(this)::getOrCreate,
             publishState = { next ->
-                runOnUiThread { if (!isDestroyed) backupState = next }
+                runOnUiThread {
+                    if (!isDestroyed) {
+                        backupState = next
+                        publishAppStatus()
+                    }
+                }
             },
             onRestoreApplied = {
                 runOnUiThread {
@@ -113,6 +122,11 @@ class MainActivity : ComponentActivity() {
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
     private var categoryState by mutableStateOf(CategoryUiState())
     private var backupState by mutableStateOf(BackupUiState())
+    private var diagnosticStatus by mutableStateOf(AppStatusSnapshot())
+    private var diagnosticEvents by mutableStateOf(emptyList<DiagnosticEvent>())
+    private var widgetPinSupported by mutableStateOf(false)
+    private var requestedDestination by mutableStateOf<AppDestination?>(null)
+    private var destinationRequestSequence by mutableStateOf(0L)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -139,6 +153,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        diagnosticStatus = appStatusStore.read()
+        diagnosticEvents = appStatusStore.recentEvents()
+        widgetPinSupported = AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported
+        handleWidgetIntent(intent)
         catalogSort = savedInstanceState?.getString(STATE_CATALOG_SORT)
             ?.let { value -> runCatching { MediaCatalogSort.valueOf(value) }.getOrNull() }
             ?: MediaCatalogSort.NEWEST_FIRST
@@ -207,9 +225,22 @@ class MainActivity : ComponentActivity() {
                     onConfirmBackupRestore = backupController::confirmRestore,
                     onCancelBackupAction = backupController::cancelPendingAction,
                     onDismissBackupStatus = backupController::dismissStatus,
+                    diagnosticStatus = diagnosticStatus,
+                    diagnosticEvents = diagnosticEvents,
+                    widgetPinSupported = widgetPinSupported,
+                    onPinWidget = ::pinWidget,
+                    requestedDestination = requestedDestination,
+                    destinationRequestSequence = destinationRequestSequence,
+                    onDestinationRequestConsumed = { requestedDestination = null },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetIntent(intent)
     }
 
     override fun onResume() {
@@ -261,6 +292,7 @@ class MainActivity : ComponentActivity() {
         if (catalogResult is MediaCatalogResult.Available) {
             catalogResult = MediaCatalogResult.RefreshRequired
         }
+        publishAppStatus()
     }
 
     private fun refreshPermissionState() {
@@ -272,6 +304,7 @@ class MainActivity : ComponentActivity() {
         }
         permission = current
         permissionInitialized = true
+        publishAppStatus()
     }
 
     private fun refreshCatalog() {
@@ -324,6 +357,7 @@ class MainActivity : ComponentActivity() {
             catalogLoadingMore = false
             catalogPageFailed = false
             catalogResult = MediaCatalogResult.PermissionRequired
+            publishAppStatus()
             return
         }
 
@@ -333,6 +367,7 @@ class MainActivity : ComponentActivity() {
         } else {
             catalogLoading = true
         }
+        publishAppStatus()
         val displaySort = catalogSort
         val requestedSort = when (mode) {
             CatalogLoadMode.END -> displaySort.opposite()
@@ -432,6 +467,7 @@ class MainActivity : ComponentActivity() {
                     }
                     catalogLoading = false
                     catalogLoadingMore = false
+                    publishAppStatus()
                 }
             }
         }
@@ -495,7 +531,36 @@ class MainActivity : ComponentActivity() {
         val completedIndexing = next.taskStatus == LocalAiTaskStatus.COMPLETED &&
             localAiState.taskStatus != LocalAiTaskStatus.COMPLETED
         localAiState = next
+        publishAppStatus()
         if (indexChanged || completedIndexing) categoryController.refreshCurrentCatalog()
+    }
+
+    private fun publishAppStatus() {
+        val published = appStatusStore.publish(
+            buildAppStatusSnapshot(
+                permission = permission,
+                catalogResult = catalogResult,
+                catalogLoading = catalogLoading || catalogLoadingMore,
+                localAiState = localAiState,
+                backupState = backupState,
+            ),
+        )
+        diagnosticStatus = published
+        diagnosticEvents = appStatusStore.recentEvents()
+    }
+
+    private fun pinWidget(kind: PicadooshWidgetKind): Boolean =
+        PicadooshWidgetUpdater.requestPin(this, kind)
+
+    private fun handleWidgetIntent(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN_FROM_WIDGET) return
+        val destination = intent.getStringExtra(EXTRA_WIDGET_DESTINATION)
+            ?.let { value -> AppDestination.entries.firstOrNull { it.name == value } }
+            ?.takeIf { it == AppDestination.SETTINGS || it in AppNavigation.topLevelDestinations }
+            ?: return
+        requestedDestination = destination
+        destinationRequestSequence += 1
+        intent.removeExtra(EXTRA_WIDGET_DESTINATION)
     }
 
     private companion object {

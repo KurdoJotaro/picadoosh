@@ -23,6 +23,42 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".MinimalPicadooshWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_minimal_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_picadoosh_minimal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ProgressPicadooshWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_progress_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_picadoosh_progress_info" />
+        </receiver>
+
+        <receiver
+            android:name=".DiagnosticsPicadooshWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_diagnostics_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_picadoosh_diagnostics_info" />
+        </receiver>
     </application>
 
 </manifest>
