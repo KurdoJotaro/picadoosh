@@ -1,5 +1,11 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 Xiaomi kalan GUI kontrolleri — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz kabulü, `QA-01` / PR #16.
+- **Kullanıcı kanıtı:** Sıralama/kaydırma, Viewer/Back ve filtreler geçti. Galeri arka plan/config dönüşü sonrası elle taramayla kullanılabilir kaldı. Tanıda özel bilgi görülmedi. Kısmi satır aralığı ve ön plan invalidation kodla karşılaştırıldı. Uygulama içi widget ekleme isteğinde görünür sonuç yok, Xiaomi launcher seçicisi + üç route bekleniyor. Cihaz ADB listesinde görünmedi, yeni performans testi `NOT RUN`.
+- **Değişiklik:** QA raporu, handoff ve worklog. Üretim kodu değişmedi. Önceki otomatik test kanıtı geçerlidir.
+
 ## QA-01 Xiaomi Galeri kullanıcı yeniden doğrulaması — 2026-11-27 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz kabulü, `QA-01` / PR #16. Test edilen düzeltme `e59c16ab8fad07af7c7b3112291b26e2b49c321b`.
