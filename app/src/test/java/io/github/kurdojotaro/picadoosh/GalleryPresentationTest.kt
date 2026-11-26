@@ -75,6 +75,21 @@ class GalleryPresentationTest {
     }
 
     @Test
+    fun `catalog end jump accounts for the previous-page header`() {
+        assertEquals(
+            200,
+            GalleryPresentation.catalogJumpTargetIndex(
+                jump = CatalogJump.END,
+                sequence = 1,
+                appliedSequence = -1,
+                itemCount = 200,
+                semanticMode = false,
+                hasPreviousPage = true,
+            ),
+        )
+    }
+
+    @Test
     fun `visible viewport reports stable one-based global positions and ignores controls`() {
         val items = (1L..200L).map { id -> item(id, MediaKind.IMAGE, id) }
         val positions = GalleryPresentation.globalPositionByStableKey(

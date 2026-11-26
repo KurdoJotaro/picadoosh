@@ -7,8 +7,10 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,7 +62,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -138,8 +139,20 @@ fun GalleryScreen(
     onOpenSettings: (() -> Unit)? = null,
     catalogLimit: Int = 500,
     gridState: LazyGridState = rememberLazyGridState(),
+    widgetScrollRequest: Long? = null,
+    onWidgetScrollApplied: (Long) -> Unit = {},
 ) {
     var appliedCatalogJumpSequence by rememberSaveable { mutableStateOf(-1L) }
+    val headerScrollState = rememberScrollState()
+    LaunchedEffect(widgetScrollRequest) {
+        if (widgetScrollRequest != null) {
+            if (selectedItem != null) onCloseViewer()
+            appliedCatalogJumpSequence = catalogJumpSequence
+            headerScrollState.scrollTo(0)
+            gridState.requestScrollToItem(0)
+            onWidgetScrollApplied(widgetScrollRequest)
+        }
+    }
     BackHandler(enabled = selectedItem != null, onBack = onCloseViewer)
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -193,6 +206,7 @@ fun GalleryScreen(
                     onExitLocalAi = onExitLocalAi,
                     onOpenSettings = onOpenSettings,
                     gridState = gridState,
+                    headerScrollState = headerScrollState,
                 )
             }
         }
@@ -236,6 +250,7 @@ private fun GalleryCatalog(
     onExitLocalAi: (() -> Unit)?,
     onOpenSettings: (() -> Unit)?,
     gridState: LazyGridState,
+    headerScrollState: ScrollState,
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var standaloneLocalAiOpen by rememberSaveable { mutableStateOf(false) }
@@ -261,7 +276,6 @@ private fun GalleryCatalog(
         ).size
     }
     val showLocalAi = experience == GalleryExperience.LOCAL_AI || standaloneLocalAiOpen
-    val headerScrollState = rememberScrollState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val headerMaxHeight = GalleryLayoutPolicy.maxHeaderHeight(maxHeight, showLocalAi)
         Column(modifier = Modifier.fillMaxSize()) {
@@ -332,22 +346,13 @@ private fun GalleryCatalog(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     )
                 }
-                if (permissionChange != MediaPermissionChange.INITIAL &&
+                if (availableCatalog == null &&
+                    permissionChange != MediaPermissionChange.INITIAL &&
                     permissionChange != MediaPermissionChange.UNCHANGED
                 ) {
                     StatusMessage(
                         text = permissionChange.messageText(),
                         color = MaterialTheme.colorScheme.primaryContainer,
-                    )
-                }
-                if (availableCatalog?.isTruncated == true) {
-                    StatusMessage(
-                        text = pluralStringResource(
-                            R.plurals.media_catalog_truncated,
-                            availableCatalog.items.size,
-                            availableCatalog.items.size,
-                        ),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
                     )
                 }
                 Row(
@@ -892,10 +897,15 @@ private fun MediaGrid(
         appliedSequence = appliedCatalogJumpSequence,
         itemCount = visibleItems.size,
         semanticMode = semanticMode,
+        hasPreviousPage = previousPageToken != null,
     )
     LaunchedEffect(catalogJumpSequence, jumpTargetIndex) {
         if (jumpTargetIndex != null) {
             gridState.scrollToItem(jumpTargetIndex)
+            if (catalogJump == CatalogJump.END) {
+                // A square final row may extend below a short viewport.
+                gridState.scrollBy(gridState.layoutInfo.viewportSize.width.toFloat())
+            }
             onCatalogJumpApplied(catalogJumpSequence)
         }
     }
@@ -925,33 +935,38 @@ private fun MediaGrid(
                 }
             }
         }
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                if (semanticMode) {
-                    stringResource(R.string.local_ai_result_count, visibleItems.size)
-                } else {
-                    val visibleRange = visibleGlobalRange
-                    stringResource(
-                        R.string.media_catalog_position_summary,
-                        totalCount,
-                        visibleItems.size,
-                        if (visibleRange == null) {
-                            "—"
-                        } else {
-                            "${visibleRange.first}–${visibleRange.last}"
-                        },
-                    )
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (!semanticMode) {
+            if (semanticMode) {
+                Text(
+                    stringResource(R.string.local_ai_result_count, visibleItems.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Text(
+                    stringResource(R.string.media_catalog_position_summary, totalCount, visibleItems.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                val rangeLabel = visibleGlobalRange?.let { "${it.first}–${it.last}" } ?: "—"
+                Text(
+                    stringResource(R.string.media_catalog_visible_range, rangeLabel),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (!semanticMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 TextButton(
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         val nextSort = if (catalogSort == MediaCatalogSort.NEWEST_FIRST) {
                             MediaCatalogSort.OLDEST_FIRST
@@ -969,15 +984,6 @@ private fun MediaGrid(
                         },
                     )
                 }
-            }
-        }
-        if (!semanticMode) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
                 TextButton(
                     modifier = Modifier.weight(1f),
                     enabled = !loadingMore,
@@ -1011,7 +1017,7 @@ private fun MediaGrid(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 104.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 state = gridState,
                 contentPadding = PaddingValues(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

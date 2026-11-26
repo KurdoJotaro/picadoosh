@@ -1,5 +1,50 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 Xiaomi kullanıcı kabulü ve teslim kapısı — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, Android cihaz kabulü ve GitHub teslimi, `QA-01` / PR #16.
+- **Kanıt:** `560ce5f` kaynaklı debug APK hash ve imza ile kontrollü `install -r` `PASS`; UID/izin, özel kategori/indeks/model işaretleri ve üç widget bağı korundu. Kullanıcı Tanı widget'ının Ayarlar'ı başa aldığını `USER-VERIFIED PASS` bildirdi. Son widget oturumu 64 frame, 10 janky, p95 48 ms, PSS 118,18 MiB. Galeri yük örneği, release NOT RUN alanları ve cihaz koşulları [QA-01 raporunda](QA-01_ACCEPTANCE_REPORT.md).
+- **Değişiklik ve kapsam:** Yalnız kabul raporu, handoff, worklog, DAG ve plan durum kaydı. Üretim kodu veya P0 kararı değişmedi. GitHub Actions kapalı; CI `NOT RUN`. T-14'ün kalan cihaz/release kontrolleri ayrı açık kanıt kapılarıdır.
+
+## QA-01 widget ile başa açma — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, kullanıcı arayüzü ve fiziksel cihaz kabulü, `QA-01` / PR #16.
+- **Kullanıcı kanıtı:** Android widget seçicisinden Xiaomi'de Minimal → Galeri, İlerleme → Akıllı, Tanı → Ayarlar `USER-VERIFIED PASS`. Doğrudan uygulamadan pin isteği görünür ekleme sağlamadı. Tanı widget açılışında eski Ayarlar scroll konumu korunuyordu.
+- **Uygulama:** MainActivity, PicadooshApp ve GalleryScreen, widget açılışına özgü tek seferlik scroll resetini işler. Sonraki istek eski callback ile temizlenmez. Normal saveable rota konumu, medya erişim ve P0 sözleşmeleri korunur. Test ve [QA raporu](QA-01_ACCEPTANCE_REPORT.md) güncellendi.
+- **Kanıt:** Önceki APK'da widget başa dönme testi beklenen noktada başarısız olarak yeniden üretildi. Son durumda disposable Android 8/8, JVM 287/287, debug/release/test APK build, lint, release izolasyonu `PASS`. Yeni Xiaomi kurulumu ve performans örneği ADB bağlantısı yokken `NOT RUN`.
+
+## QA-01 Xiaomi kalan GUI kontrolleri — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz kabulü, `QA-01` / PR #16.
+- **Kullanıcı kanıtı:** Sıralama/kaydırma, Viewer/Back ve filtreler geçti. Galeri arka plan/config dönüşü sonrası elle taramayla kullanılabilir kaldı. Tanıda özel bilgi görülmedi. Kısmi satır aralığı ve ön plan invalidation kodla karşılaştırıldı. Uygulama içi widget ekleme isteğinde görünür sonuç yok, Xiaomi launcher seçicisi + üç route bekleniyor. Cihaz ADB listesinde görünmedi, yeni performans testi `NOT RUN`.
+- **Değişiklik:** QA raporu, handoff ve worklog. Üretim kodu değişmedi. Önceki otomatik test kanıtı geçerlidir.
+
+## QA-01 Xiaomi Galeri kullanıcı yeniden doğrulaması — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz kabulü, `QA-01` / PR #16. Test edilen düzeltme `e59c16ab8fad07af7c7b3112291b26e2b49c321b`.
+- **Kanıt:** Kullanıcı tarama ve Gerçek sona git tekrar kontrolünü başarılı bildirdi. Yerleşim ve sona atlama `USER-VERIFIED PASS`. Yetkili ADB oturumu görünmediğinden yeni frame/PSS ölçümü `NOT RUN`. Dosya değişiklikleri yalnız QA raporu, worklog ve handoff. Önceki kod ve test kanıtı geçerlidir. Geniş GUI kabulü ve fiziksel ölçüm kapısı beklenir.
+
+## QA-01 Xiaomi Galeri yerleşimi — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz QA ve Compose regresyonu, `QA-01`, `task/QA-01` / PR #16.
+- **Bulgu / düzeltme:** Tam medya erişiminde gerçek katalog 13.587 öğe saydı. Sona atlama ekranında özet sıralama düğmesini dışarı itti ve ızgara sıkıştı. Galeri özeti ile kontroller yeniden yerleştirildi, yanıltıcı sayfalama uyarısı kaldırıldı ve uç atlama son satırın altına iner. Kod sınırlı olarak GalleryScreen, GalleryPresentation ve metin kaynaklarında değişti, JVM ve Android regresyonları eklendi. T-14 ve P0 değişmedi.
+- **Kanıt:** 287/287 JVM, debug/release/Android-test build, lint ve release izin/izolasyon `PASS`. Hedefli disposable API35 `5/5 PASS`. Xiaomi'de exact APK hash, paket kimliği, medya izinleri ve denetlenen özel dosya durumları korunarak `install -r` ve cold launch `PASS`. Görüntü geçici tutulup kaldırıldı. Düzeltilmiş Xiaomi GUI kabulü ve gerçek scroll ölçümü bekleniyor.
+
+## QA-01 Xiaomi ilk cihaz koşusu — 2026-11-26 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-20261126`, Android cihaz kabulü ve güvenlik, `QA-01`. `task/QA-01`, PR #16, cihaz APK'sının tabanı `2bdf6a2313cb382b6ad2f008dae91294d4ca5d5d`.
+- **Kanıt:** Xiaomi 14T / Android 15 / HyperOS 2.0.208.0, paket ön kontrolü, APK hash ve imza, yalnız ana profile `install -r`, telefondaki APK hash eşleşmesi `PASS`. ADB medya izni vermedi. Medya izni öncesinde cold/warm medyanları 856/247 ms ve warm sonrası 215,19 MiB PSS. Galeri yükü ve GUI kabulü `NOT RUN`. 286/286 JVM sonucu ve çevrimdışı debug/release/Android-test build ile lint kapısı doğrulandı.
+- **Değişiklik:** Handoff ve [kabul raporu](QA-01_ACCEPTANCE_REPORT.md) fiziksel cihaz verisini disposable/JVM kanıtından ayırır. Uygulama kodu ve izinler aynı. T-14, P0, OEM D2D ve resmî sürüm kapıları açık. Korunan AVD üzerinde işlem yapılmadı.
+
+## QA-01 ürün dayanıklılığı — 2026-11-26 / Europe/Istanbul
+
+- **Worker / görev:** `codex-root-qa01-20261126`, Android kalite ve teslim worker'ı, `QA-01`. Ayrı `task/QA-01` worktree'si, taban `6d9b8a641c0429643469f8632567fad72df982cf`. GitHub API, PR #12–15'in `main` üzerine birleştiğini doğruladı.
+- **Kapsam ve kabul:** DEV serisinden sonra T-14/P0 arşiv, lifecycle, veri bütünlüğü ve paket kontrolü. Mevcut Kotlin/Android test altyapısı ve disposable API35 kullanıldı. Yeni model, bağımlılık veya modül gerekmedi. 39 karar, P0 kapıları ve açık `AI-LANG-01` korundu.
+- **Dosyalar:** `app/src/androidTest` altında fiziksel arşiv, Activity lifecycle ve process kalıcılık testleri. Navigasyon, boş filtre ve Viewer/Back testlerinde gözlem/zamanlama düzeltildi. [QA-01 raporu](QA-01_ACCEPTANCE_REPORT.md), DAG, plan ve handoff güncellendi. Üretim kaynaklarına dokunulmadı.
+- **Otomatik kapı:** `gradlew.bat testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest lintDebug lintRelease --offline --no-daemon` `PASS`, 854 görev, JVM XML `286/286` (0 failure/error/skipped). Test düzenlemeleri sonrası hedefli Android-test APK ve lint de `PASS`. Release paket kontrolü ve gerçek çalışma zamanı kanıtları [QA-01 raporunda](QA-01_ACCEPTANCE_REPORT.md).
+- **Disposable API 35:** 51 hedefli test `PASS`, iki fixture önkoşulu `NOT RUN`. İki gerçek 12k JPEG koşusu, izin kaybı, PID duruşu sonrası reopen ve Compose regresyon kanıtı raporda. Cold/warm medyanları 4.045/503 ms.
+- **Kapsam dışı/açık:** Korunan AVD, model/indeks ve Xiaomi 14T üzerinde QA komutu yok. Gerçek cihaz, OEM D2D, güç kesintisi ve uzun kullanım ölçümü `NOT RUN`. GitHub Actions kapalı, CI `NOT RUN`. QA dalı için merge yetkisi yok.
+
 ## DEV-04C uygulama ve otomatik doğrulama — 2026-11-22 / Europe-Istanbul
 
 - **worker_id / rol / task / durum:** `codex-root-dev04c-20261122` / Android ürün uygulama, güvenlik ve teslim worker'ı / `DEV-04C-CONTROLS-DIAGNOSTICS-WIDGETS` / `CLOSED (USER-VERIFIED) — PR #15 OPEN — NOT MERGED`.

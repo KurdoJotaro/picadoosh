@@ -231,7 +231,9 @@ class MainActivity : ComponentActivity() {
                     onPinWidget = ::pinWidget,
                     requestedDestination = requestedDestination,
                     destinationRequestSequence = destinationRequestSequence,
-                    onDestinationRequestConsumed = { requestedDestination = null },
+                    onDestinationRequestConsumed = { sequence ->
+                        if (destinationRequestSequence == sequence) requestedDestination = null
+                    },
                 )
             }
         }

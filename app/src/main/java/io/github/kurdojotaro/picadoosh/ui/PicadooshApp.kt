@@ -110,7 +110,7 @@ internal fun PicadooshApp(
     onPinWidget: (PicadooshWidgetKind) -> Boolean,
     requestedDestination: AppDestination? = null,
     destinationRequestSequence: Long = 0,
-    onDestinationRequestConsumed: () -> Unit = {},
+    onDestinationRequestConsumed: (Long) -> Unit = {},
 ) {
     var navigationState by rememberSaveable(stateSaver = AppNavigationStateSaver) {
         mutableStateOf(
@@ -128,7 +128,9 @@ internal fun PicadooshApp(
             } else {
                 AppNavigation.selectTopLevel(navigationState, destination)
             }
-            onDestinationRequestConsumed()
+            if (destination == AppDestination.CATEGORIES || destination == AppDestination.PEOPLE) {
+                onDestinationRequestConsumed(destinationRequestSequence)
+            }
         }
     }
     val routeSelectedItem = when (navigationState.current) {
@@ -162,6 +164,9 @@ internal fun PicadooshApp(
             }
         },
     ) { contentPadding ->
+        val widgetScrollRequest = destinationRequestSequence.takeIf {
+            requestedDestination == navigationState.current
+        }
         stateHolder.SaveableStateProvider(navigationState.current.name) {
             when (navigationState.current) {
                 AppDestination.GALLERY,
@@ -218,6 +223,8 @@ internal fun PicadooshApp(
                     },
                     catalogLimit = catalogLimit,
                     modifier = Modifier.padding(contentPadding),
+                    widgetScrollRequest = widgetScrollRequest,
+                    onWidgetScrollApplied = onDestinationRequestConsumed,
                 )
 
                 AppDestination.CATEGORIES -> CategoriesScreen(
@@ -279,6 +286,8 @@ internal fun PicadooshApp(
                     onRefreshCatalog = onRefreshCatalog,
                     onPinWidget = onPinWidget,
                     modifier = Modifier.padding(contentPadding),
+                    widgetScrollRequest = widgetScrollRequest,
+                    onWidgetScrollApplied = onDestinationRequestConsumed,
                 )
             }
         }
@@ -355,15 +364,24 @@ private fun SettingsRouteScreen(
     onRefreshCatalog: () -> Unit,
     onPinWidget: (PicadooshWidgetKind) -> Boolean,
     modifier: Modifier = Modifier,
+    widgetScrollRequest: Long?,
+    onWidgetScrollApplied: (Long) -> Unit,
 ) {
     var exportPassword by remember { mutableStateOf("") }
     var exportConfirmation by remember { mutableStateOf("") }
     var restorePassword by remember { mutableStateOf("") }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(widgetScrollRequest) {
+        if (widgetScrollRequest != null) {
+            scrollState.scrollTo(0)
+            onWidgetScrollApplied(widgetScrollRequest)
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

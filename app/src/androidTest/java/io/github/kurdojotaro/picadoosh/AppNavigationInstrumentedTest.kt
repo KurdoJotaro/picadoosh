@@ -1,64 +1,74 @@
 package io.github.kurdojotaro.picadoosh
 
-import android.view.accessibility.AccessibilityNodeInfo
+import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import java.util.concurrent.TimeUnit
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AppNavigationInstrumentedTest {
     @Test
-    fun routesRestoreSmallStateAndBackReturnsToGalleryWithoutMediaAccess() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
+    fun diagnosticsWidgetStartsAtTopButNormalSettingsReentryRestoresScroll() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
-            val automation = instrumentation.uiAutomation
-            awaitVisibleText(automation, "Galeri")
-            clickVisibleText(automation, "Kategoriler")
-            awaitVisibleText(automation, "Kategori içeriği için erişilebilir medya kataloğunu yükleyin")
+            val screen = ComposeScreenProbe(scenario)
+            screen.clickText("Ayarlar")
+            screen.awaitText("Yerel tanılama")
+            screen.scrollVerticallyBy(800f)
+            screen.awaitVerticalScroll(atTop = false)
 
-            scenario.recreate()
-            awaitVisibleText(automation, "Kategori içeriği için erişilebilir medya kataloğunu yükleyin")
-            scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
-            awaitVisibleText(automation, "Yerel AI arama")
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            screen.awaitText("Yerel AI arama")
+            screen.clickText("Ayarlar")
+            screen.awaitVerticalScroll(atTop = false)
 
-            clickVisibleText(automation, "Kişiler")
-            awaitVisibleText(automation, "Yüz modeli ve kişi kümeleri")
-            clickVisibleText(automation, "Yerel AI aramayı aç")
-            awaitVisibleText(automation, "Fotoğraflar otomatik indekslenmez")
+            repeat(2) { attempt ->
+                if (attempt > 0) {
+                    screen.scrollVerticallyBy(800f)
+                    screen.awaitVerticalScroll(atTop = false)
+                }
+                scenario.onActivity { activity ->
+                    val scenarioIntent = activity.intent
+                    val intent = Intent(activity, MainActivity::class.java).apply {
+                        action = ACTION_OPEN_FROM_WIDGET
+                        putExtra(EXTRA_WIDGET_DESTINATION, AppDestination.SETTINGS.name)
+                    }
+                    InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, intent)
+                    // ActivityScenario matches lifecycle events using the original launch intent.
+                    activity.intent = scenarioIntent
+                }
+                screen.awaitVerticalScroll(atTop = true)
+                screen.awaitText("Ayarlar")
+            }
         } finally {
             scenario.close()
         }
     }
 
-    private fun clickVisibleText(automation: android.app.UiAutomation, text: String) {
-        val node = awaitVisibleText(automation, text)
-        var current: AccessibilityNodeInfo? = node
-        while (current != null && !current.isClickable) current = current.parent
-        assertNotNull("No clickable node found for $text", current)
-        assertTrue(current!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    @Test
+    fun routesRestoreSmallStateAndBackReturnsToGalleryWithoutMediaAccess() {
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        try {
+            val screen = ComposeScreenProbe(scenario)
+            screen.awaitText("Galeri")
+            screen.clickText("Kategoriler")
+            screen.awaitText("Kategori içeriği için erişilebilir medya kataloğunu yükleyin")
+
+            scenario.recreate()
+            screen.awaitText("Kategori içeriği için erişilebilir medya kataloğunu yükleyin")
+            scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            screen.awaitText("Yerel AI arama")
+
+            screen.clickText("Kişiler")
+            screen.awaitText("Yüz modeli ve kişi kümeleri")
+            screen.clickText("Yerel AI aramayı aç")
+            screen.awaitText("Fotoğraflar otomatik indekslenmez")
+        } finally {
+            scenario.close()
+        }
     }
 
-    @Suppress("DEPRECATION")
-    private fun awaitVisibleText(
-        automation: android.app.UiAutomation,
-        text: String,
-    ): AccessibilityNodeInfo {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        while (System.nanoTime() < deadline) {
-            val root = automation.rootInActiveWindow
-            root?.findAccessibilityNodeInfosByText(text)
-                .orEmpty()
-                .firstOrNull { it.isVisibleToUser }
-                ?.let { return it }
-            root?.recycle()
-            Thread.sleep(100)
-        }
-        throw AssertionError("Visible text not found: $text")
-    }
 }
