@@ -1,5 +1,11 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 Xiaomi ilk cihaz koşusu — 2026-11-26 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-20261126`, Android cihaz kabulü ve güvenlik, `QA-01`. `task/QA-01`, PR #16, cihaz APK'sının tabanı `2bdf6a2313cb382b6ad2f008dae91294d4ca5d5d`.
+- **Kanıt:** Xiaomi 14T / Android 15 / HyperOS 2.0.208.0, paket ön kontrolü, APK hash ve imza, yalnız ana profile `install -r`, telefondaki APK hash eşleşmesi `PASS`. ADB medya izni vermedi. Medya izni öncesinde cold/warm medyanları 856/247 ms ve warm sonrası 215,19 MiB PSS. Galeri yükü ve GUI kabulü `NOT RUN`. 286/286 JVM sonucu ve çevrimdışı debug/release/Android-test build ile lint kapısı doğrulandı.
+- **Değişiklik:** Handoff ve [kabul raporu](QA-01_ACCEPTANCE_REPORT.md) fiziksel cihaz verisini disposable/JVM kanıtından ayırır. Uygulama kodu ve izinler aynı. T-14, P0, OEM D2D ve resmî sürüm kapıları açık. Korunan AVD üzerinde işlem yapılmadı.
+
 ## QA-01 ürün dayanıklılığı — 2026-11-26 / Europe/Istanbul
 
 - **Worker / görev:** `codex-root-qa01-20261126`, Android kalite ve teslim worker'ı, `QA-01`. Ayrı `task/QA-01` worktree'si, taban `6d9b8a641c0429643469f8632567fad72df982cf`. GitHub API, PR #12–15'in `main` üzerine birleştiğini doğruladı.

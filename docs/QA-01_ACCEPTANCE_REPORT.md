@@ -44,12 +44,20 @@ Hedefli API 35 koşularında 51 farklı test `PASS`. İki eski salt-okunur fixtu
 
 Add a guarded disposable API 35 test for a 12,000-file synthetic MediaStore archive, Activity recreation, and test-only state persistence across process restart. Repair Compose navigation, empty-filter, and viewer-back instrumentation synchronization. Record startup, memory, storage, and release isolation evidence. Verification includes 286 JVM and 51 targeted API 35 passes, offline build and lint, and two fixture-dependent skips. GitHub Actions, Xiaomi/HyperOS acceptance, OEM D2D, and power-loss recovery remain untested.
 
-## Xiaomi 14T / HyperOS kabulü — ayrı açık izin gerekir
+## Xiaomi 14T / HyperOS — fiziksel cihaz koşusu
 
-1. Kurulum ve veri kapsamı onaylandıktan sonra Gallery cold/warm start, tam/kısmi/geri alınan medya erişimi, yenileme ve 12k sayımını salt-okunur doğrula.
-2. Uzun kullanımda ileri/geri scroll, başa/sona atlama, filtre/sort, viewer/back ve scroll konumunu kontrol et. Startup, PSS/RSS, frame süresi/jank, ısı ve pil ölçümlerini koşu şartlarıyla kaydet.
-3. Onaylı modelle 10k indeks sınırı, kullanıcı başlatmalı pause/resume/cancel, süreç yeniden açılışı ve arama kapsamının Galeri'den bağımsızlığını doğrula. Kalıcı kategori kararlarını test öncesi/sonrası karşılaştır.
-4. Ayrı sentetik kategori ve yedekle SAF önizleme/onay, yanlış parola/bozuk yedek, add-only restore ve tekrar restore'u doğrula. OEM D2D ve kesinti senaryolarını ayrıca izole planla.
-5. Üç widget'ı hedef launcher'da ekle, yeniden boyutlandır ve aç. Redakte tanıyı ve widget state'ini izin değişiminden ve restart'tan sonra kontrol et.
+- **Ortam:** Xiaomi 14T, arm64-v8a, Android 15/API 35, HyperOS 2.0.208.0.VNEMIXM. QA-01 debug APK, `versionCode=1`, `versionName=0.1.0-dev01`. Android profillerinde kurulu veya saklanmış Picadoosh paketi görülmedi. Uygulamaya özgü harici veri dizini yoktu. SHA-256 ve v2 imza doğrulandı, `adb install -r --user 0` başarılı oldu, kurulu APK SHA-256 aynı.
+- **İzin öncesi açılış:** `am start -W` ile COLD 1459/822/867/843/856 ms (medyan 856 ms), WARM 247/210/291 ms (medyan 247 ms). Galeri arşivi bu koşuda yüklenmedi.
+- **Başlangıç belleği ve frame örneği:** Warm sonrasında PSS 215,19 MiB ve RSS 295,62 MiB. `gfxinfo` yalnız 10 frame gösterdi, 10'u janky. Bu düşük örneklem kaydırma sonucu vermez. Paket exit-info sorgusunda crash, ANR veya low-memory eşleşmesi bulunmadı.
+- **İçerik ve güvenlik:** İlk açılış öncesinde app-private kategori DB ve AI indeks dosyası yoktu. Beklenen model dosyası bulunmadı. ADB medya izni vermedi. Medya kopyalama/değiştirme, otomatik indeks, restore, Move/Undo, fiziksel cihaz instrumentation ve korunan AVD işlemi yapılmadı.
+- **Durum:** Kurulum ve izin öncesi açılış `PASS`. Kullanıcı GUI kabulü, Galeri toplamı, 12k gerçek arşiv, scroll/thumbnail ve yük altı PSS/jank `NOT RUN`. Mevcut model/indeks ve kategori verisi bulunmadığından ilgili içerik akışları `NOT RUN`. OEM D2D ve güç kesintisi `NOT RUN`. PR #16, cihaz kabulü tamamlanana kadar açık.
+
+### Kullanıcı kabulü
+
+1. Picadoosh'ta sistemin izin isteğinde paylaşmak istediğin fotoğraf/video okuma kapsamını seç. **Erişilebilir medyayı tara** ile katalog toplamını not et.
+2. İki tarih yönünü, başa/sona atlamayı ve birkaç uzun ileri/geri kaydırmayı dene. Ortalardan bir öğe açıp dön ve Galeri konumunu kontrol et.
+3. Fotoğraf/Video filtrelerini ve boş sonuç oluşursa Tümü'ne dönüşü dene. Ana ekrana gidip geri dön ve mümkünse bir kez döndür.
+4. Ayarlar'daki redakte tanıyı ve launcher'da widget yönlendirmelerini kontrol et. Sonunda Galeri'yi açık bırak.
+5. İzin kapsamını, toplamı ve hangi kontrollerin geçtiğini bildir. Takılma varsa tekrarlanabilir adımı belirt. Kişisel medya veya ekran görüntüsü paylaşımı gerekmez.
 
 Gerçek medya Move/Undo, F-03 hazır kategoriler, M0-05/F-05, AI-LANG-01, relevance çalışması ve resmî sürüm onayı mevcut ayrı kapılarında kalır.

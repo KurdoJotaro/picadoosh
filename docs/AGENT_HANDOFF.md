@@ -4,6 +4,8 @@
 
 ## Güncel durum
 
+- **QA-01 Xiaomi kabulü / 2026-11-26:** Xiaomi 14T / HyperOS 2.0.208.0 / Android 15'te önceki Picadoosh kurulumu veya saklanmış paket verisi görülmedi. Doğrulanan APK ana profile `install -r` ile kuruldu, kurulu hash eşleşti. İzin öncesi cold/warm medyanları 856/247 ms. [QA raporu](QA-01_ACCEPTANCE_REPORT.md) Galeri kullanıcı kabulü ve yük ölçümü adımlarını içerir. PR #16 için bunlar bekleniyor. OEM D2D ve resmî sürüm kapıları açık.
+
 - **QA-01 / 2026-11-26:** `task/QA-01`, taban `6d9b8a641c0429643469f8632567fad72df982cf`. 286/286 JVM, 51 hedefli API35 testi, debug/release/Android-test build ve lint geçti. İki fiziksel 12k sentetik JPEG koşusu, açılış/RAM, lifecycle, kalıcılık, SQLite, AI ölçeği ve widget kanıtları [QA-01 raporunda](QA-01_ACCEPTANCE_REPORT.md). Xiaomi 14T/HyperOS ve OEM D2D için ayrı kullanıcı izni gerekir. Resmî sürüm kapıları açık.
 - **DEV serisi GitHub kapanışı:** Canlı API doğrulamasında DEV-03A #12, DEV-04B #13, DEV-04A #14 ve DEV-04C #15 `MERGED`. PR #15 squash SHA `6d9b8a641c0429643469f8632567fad72df982cf`. Aşağıdaki eski teslim/açık PR ifadeleri tarihsel kayıtlardır.
 
