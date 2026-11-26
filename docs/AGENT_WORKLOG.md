@@ -1,5 +1,10 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 Xiaomi Galeri kullanıcı yeniden doğrulaması — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz kabulü, `QA-01` / PR #16. Test edilen düzeltme `e59c16ab8fad07af7c7b3112291b26e2b49c321b`.
+- **Kanıt:** Kullanıcı tarama ve Gerçek sona git tekrar kontrolünü başarılı bildirdi. Yerleşim ve sona atlama `USER-VERIFIED PASS`. Yetkili ADB oturumu görünmediğinden yeni frame/PSS ölçümü `NOT RUN`. Dosya değişiklikleri yalnız QA raporu, worklog ve handoff. Önceki kod ve test kanıtı geçerlidir. Geniş GUI kabulü ve fiziksel ölçüm kapısı beklenir.
+
 ## QA-01 Xiaomi Galeri yerleşimi — 2026-11-27 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz QA ve Compose regresyonu, `QA-01`, `task/QA-01` / PR #16.

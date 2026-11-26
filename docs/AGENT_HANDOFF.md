@@ -4,6 +4,8 @@
 
 ## Güncel durum
 
+- **Xiaomi yerleşim tekrar testi / 2026-11-27:** Kullanıcı düzeltilen APK'da Galeri tarama ve gerçek sona atlama akışının doğru çalıştığını bildirdi. Hedefli yerleşim `USER-VERIFIED PASS`. Düzeltme sonrası performans sayaçları ve ilk kabul listesindeki diğer GUI akışları bekleniyor. PR #16 açık. Ayrıntılar [QA raporunda](QA-01_ACCEPTANCE_REPORT.md).
+
 - **QA-01 Xiaomi Galeri bulgusu / 2026-11-27:** Tam erişimde katalog 13.587 öğe saydı. Kullanıcı sona atlamada sıralama düğmesinin görünmeyip ızgaranın sıkıştığını bildirdi, cihaz görüntüsü doğruladı. Dar ekran ve son sayfa grid indeksi düzeltmesi QA dalında. Xiaomi yeniden kabulü tamamlanana kadar PR #16 açık kalır. Ayrıntılar [QA raporunda](QA-01_ACCEPTANCE_REPORT.md).
 
 - **QA-01 Xiaomi kabulü / 2026-11-26:** Xiaomi 14T / HyperOS 2.0.208.0 / Android 15'te önceki Picadoosh kurulumu veya saklanmış paket verisi görülmedi. Doğrulanan APK ana profile `install -r` ile kuruldu, kurulu hash eşleşti. İzin öncesi cold/warm medyanları 856/247 ms. [QA raporu](QA-01_ACCEPTANCE_REPORT.md) Galeri kullanıcı kabulü ve yük ölçümü adımlarını içerir. PR #16 için bunlar bekleniyor. OEM D2D ve resmî sürüm kapıları açık.
