@@ -4,6 +4,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
@@ -34,6 +35,7 @@ class GalleryViewerScrollRestorationInstrumentedTest {
         val selectedItem = mutableStateOf<MediaCatalogItem?>(null)
         val requestDeepScroll = mutableStateOf(false)
         val deepScrollCompleted = mutableStateOf(false)
+        val composedSelection = AtomicReference<MediaCatalogItem?>()
         val gridStateRef = AtomicReference<LazyGridState>()
         val loaderRef = AtomicReference<MediaThumbnailLoader>()
         val items = (1L..611L).map(::item)
@@ -53,6 +55,7 @@ class GalleryViewerScrollRestorationInstrumentedTest {
                                 deepScrollCompleted.value = true
                             }
                         }
+                        val selection = selectedItem.value
                         GalleryScreen(
                             permission = MediaPermissionSnapshot(fullImageAccess = true),
                             permissionChange = MediaPermissionChange.UNCHANGED,
@@ -65,7 +68,7 @@ class GalleryViewerScrollRestorationInstrumentedTest {
                             catalogFilter = MediaCatalogFilter.IMAGES,
                             catalogJump = CatalogJump.START,
                             catalogJumpSequence = 1,
-                            selectedItem = selectedItem.value,
+                            selectedItem = selection,
                             thumbnailLoader = thumbnailLoader,
                             onRequestPermission = {},
                             onRefreshCatalog = {},
@@ -73,6 +76,7 @@ class GalleryViewerScrollRestorationInstrumentedTest {
                             onCloseViewer = { selectedItem.value = null },
                             gridState = gridState,
                         )
+                        SideEffect { composedSelection.set(selection) }
                     }
                 }
                 activity.setContentView(FrameLayout(activity).apply { addView(composeView) })
@@ -86,8 +90,8 @@ class GalleryViewerScrollRestorationInstrumentedTest {
             val beforeViewer = readPosition(scenario, gridStateRef)
 
             scenario.onActivity { selectedItem.value = items[DEEP_ITEM_INDEX] }
+            awaitCondition("viewer composition") { composedSelection.get() == items[DEEP_ITEM_INDEX] }
             instrumentation.waitForIdleSync()
-            assertEquals(items[DEEP_ITEM_INDEX], selectedItem.value)
 
             scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
             awaitCondition("viewer close") { selectedItem.value == null }

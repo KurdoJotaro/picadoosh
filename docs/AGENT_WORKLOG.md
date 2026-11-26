@@ -1,5 +1,14 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 ürün dayanıklılığı — 2026-11-26 / Europe/Istanbul
+
+- **Worker / görev:** `codex-root-qa01-20261126`, Android kalite ve teslim worker'ı, `QA-01`. Ayrı `task/QA-01` worktree'si, taban `6d9b8a641c0429643469f8632567fad72df982cf`. GitHub API, PR #12–15'in `main` üzerine birleştiğini doğruladı.
+- **Kapsam ve kabul:** DEV serisinden sonra T-14/P0 arşiv, lifecycle, veri bütünlüğü ve paket kontrolü. Mevcut Kotlin/Android test altyapısı ve disposable API35 kullanıldı. Yeni model, bağımlılık veya modül gerekmedi. 39 karar, P0 kapıları ve açık `AI-LANG-01` korundu.
+- **Dosyalar:** `app/src/androidTest` altında fiziksel arşiv, Activity lifecycle ve process kalıcılık testleri. Navigasyon, boş filtre ve Viewer/Back testlerinde gözlem/zamanlama düzeltildi. [QA-01 raporu](QA-01_ACCEPTANCE_REPORT.md), DAG, plan ve handoff güncellendi. Üretim kaynaklarına dokunulmadı.
+- **Otomatik kapı:** `gradlew.bat testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest lintDebug lintRelease --offline --no-daemon` `PASS`, 854 görev, JVM XML `286/286` (0 failure/error/skipped). Test düzenlemeleri sonrası hedefli Android-test APK ve lint de `PASS`. Release paket kontrolü ve gerçek çalışma zamanı kanıtları [QA-01 raporunda](QA-01_ACCEPTANCE_REPORT.md).
+- **Disposable API 35:** 51 hedefli test `PASS`, iki fixture önkoşulu `NOT RUN`. İki gerçek 12k JPEG koşusu, izin kaybı, PID duruşu sonrası reopen ve Compose regresyon kanıtı raporda. Cold/warm medyanları 4.045/503 ms.
+- **Kapsam dışı/açık:** Korunan AVD, model/indeks ve Xiaomi 14T üzerinde QA komutu yok. Gerçek cihaz, OEM D2D, güç kesintisi ve uzun kullanım ölçümü `NOT RUN`. GitHub Actions kapalı, CI `NOT RUN`. QA dalı için merge yetkisi yok.
+
 ## DEV-04C uygulama ve otomatik doğrulama — 2026-11-22 / Europe-Istanbul
 
 - **worker_id / rol / task / durum:** `codex-root-dev04c-20261122` / Android ürün uygulama, güvenlik ve teslim worker'ı / `DEV-04C-CONTROLS-DIAGNOSTICS-WIDGETS` / `CLOSED (USER-VERIFIED) — PR #15 OPEN — NOT MERGED`.
