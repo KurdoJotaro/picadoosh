@@ -30,13 +30,15 @@ object GalleryPresentation {
         appliedSequence: Long,
         itemCount: Int,
         semanticMode: Boolean,
+        hasPreviousPage: Boolean = false,
     ): Int? {
         if (semanticMode || sequence <= 0L || sequence == appliedSequence || itemCount <= 0) {
             return null
         }
+        val firstMediaIndex = if (hasPreviousPage) 1 else 0
         return when (jump) {
-            CatalogJump.START -> 0
-            CatalogJump.END -> itemCount - 1
+            CatalogJump.START -> firstMediaIndex
+            CatalogJump.END -> firstMediaIndex + itemCount - 1
             CatalogJump.NONE -> null
         }
     }

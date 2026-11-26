@@ -1,5 +1,11 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 Xiaomi Galeri yerleşimi — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz QA ve Compose regresyonu, `QA-01`, `task/QA-01` / PR #16.
+- **Bulgu / düzeltme:** Tam medya erişiminde gerçek katalog 13.587 öğe saydı. Sona atlama ekranında özet sıralama düğmesini dışarı itti ve ızgara sıkıştı. Galeri özeti ile kontroller yeniden yerleştirildi, yanıltıcı sayfalama uyarısı kaldırıldı ve uç atlama son satırın altına iner. Kod sınırlı olarak GalleryScreen, GalleryPresentation ve metin kaynaklarında değişti, JVM ve Android regresyonları eklendi. T-14 ve P0 değişmedi.
+- **Kanıt:** 287/287 JVM, debug/release/Android-test build, lint ve release izin/izolasyon `PASS`. Hedefli disposable API35 `5/5 PASS`. Xiaomi'de exact APK hash, paket kimliği, medya izinleri ve denetlenen özel dosya durumları korunarak `install -r` ve cold launch `PASS`. Görüntü geçici tutulup kaldırıldı. Düzeltilmiş Xiaomi GUI kabulü ve gerçek scroll ölçümü bekleniyor.
+
 ## QA-01 Xiaomi ilk cihaz koşusu — 2026-11-26 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-qa01-xiaomi-20261126`, Android cihaz kabulü ve güvenlik, `QA-01`. `task/QA-01`, PR #16, cihaz APK'sının tabanı `2bdf6a2313cb382b6ad2f008dae91294d4ca5d5d`.

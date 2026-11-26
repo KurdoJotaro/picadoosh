@@ -50,7 +50,15 @@ Add a guarded disposable API 35 test for a 12,000-file synthetic MediaStore arch
 - **İzin öncesi açılış:** `am start -W` ile COLD 1459/822/867/843/856 ms (medyan 856 ms), WARM 247/210/291 ms (medyan 247 ms). Galeri arşivi bu koşuda yüklenmedi.
 - **Başlangıç belleği ve frame örneği:** Warm sonrasında PSS 215,19 MiB ve RSS 295,62 MiB. `gfxinfo` yalnız 10 frame gösterdi, 10'u janky. Bu düşük örneklem kaydırma sonucu vermez. Paket exit-info sorgusunda crash, ANR veya low-memory eşleşmesi bulunmadı.
 - **İçerik ve güvenlik:** İlk açılış öncesinde app-private kategori DB ve AI indeks dosyası yoktu. Beklenen model dosyası bulunmadı. ADB medya izni vermedi. Medya kopyalama/değiştirme, otomatik indeks, restore, Move/Undo, fiziksel cihaz instrumentation ve korunan AVD işlemi yapılmadı.
-- **Durum:** Kurulum ve izin öncesi açılış `PASS`. Kullanıcı GUI kabulü, Galeri toplamı, 12k gerçek arşiv, scroll/thumbnail ve yük altı PSS/jank `NOT RUN`. Mevcut model/indeks ve kategori verisi bulunmadığından ilgili içerik akışları `NOT RUN`. OEM D2D ve güç kesintisi `NOT RUN`. PR #16, cihaz kabulü tamamlanana kadar açık.
+- **İlk durum:** Kurulum ve izin öncesi açılış `PASS`. Mevcut model/indeks ve kategori verisi bulunmadığından ilgili içerik akışları `NOT RUN`. OEM D2D ve güç kesintisi `NOT RUN`.
+
+### Xiaomi Galeri bulgusu — 2026-11-27
+
+- Kullanıcı tam medya erişimini seçti ve Gerçek sona git işlemini çalıştırdı. Redakte katalog özeti **13.587 toplam / 200 yüklenen** öğeyi doğruladı. İstenen tek ekran görüntüsünde sıralama düğmesi kaybolmuş, ızgaranın yüksekliği daralmış ve görünür aralık 13.585'te bitmişti. Katalog sayımı `PASS`, son konum/yerleşim `FAIL`. Görüntü sadece tanı için kullanıldı; geçici kopya kaldırıldı.
+- Katalog özeti genişliği tüketince sıralama düğmesi aşırı satırlandı. Düzeltme toplam/yüklenen sayı ile görünür aralığı tam genişlikte ayrı satırlara, sıralama ile atlama kontrollerini ortak satıra alır. Izgara kalan yüksekliği alır ve sona git önceki sayfa kontrolünün grid indeksini hesaba katar. Geçerli katalog varken eski izin uyarısı ve sayfalama/AI kapsamını yanlış açıklayan ikinci uyarı kaldırıldı.
+- Düzeltme öncesi birleşik kullanıcı etkileşiminden Android `gfxinfo`: 1.128 frame, 61 janky (%5,41), p50 6 ms, p95 18 ms. Tek süreç örneğinde PSS 141,62 MiB, RSS 205,93 MiB. Bunlar yalıtılmış uzun kaydırma veya bellek eğilimi ölçümü değildir. Tüm 13.587 öğenin fiziksel cihazda taranması ve düzeltilmiş APK'nın kullanıcı kabulü beklenir.
+- **Düzeltme doğrulaması:** 287/287 JVM, çevrimdışı debug/release/test APK build ve lint, release paket izolasyonu `PASS`. Disposable API 35'te 5/5 hedefli Android testi `PASS`: 320 dp pencere ve %130 yazıda sıralama, 12k sentetik metadata kataloğunun son öğesi ve en alt konum; ayrıca Viewer/Back, filtre, navigasyon ve lifecycle. İlk denemeler dar viewport ve son hücrenin yalnız kısmen görünür kalmasını yakaladı.
+- **Xiaomi kontrollü güncellemesi:** Debug SHA-256 `6AD5C786FE998BFB103A07A46D20A20CB7C73F4852E8E2DA0D63DDB175EFF46F`; imza değişmedi. `adb install -r --user 0` ve cold launch `PASS`. Kurulu hash, UID, üç medya izin kararı ve kategori/AI indeksi/model dosyalarının denetlenen durumu korundu. Düzeltilen sürümde gerçek Galeri ve kullanıcı kabulü henüz `NOT RUN`.
 
 ### Kullanıcı kabulü
 
