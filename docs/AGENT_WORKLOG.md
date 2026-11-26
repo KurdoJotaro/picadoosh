@@ -1,5 +1,11 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 Xiaomi kullanıcı kabulü ve teslim kapısı — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, Android cihaz kabulü ve GitHub teslimi, `QA-01` / PR #16.
+- **Kanıt:** `560ce5f` kaynaklı debug APK hash ve imza ile kontrollü `install -r` `PASS`; UID/izin, özel kategori/indeks/model işaretleri ve üç widget bağı korundu. Kullanıcı Tanı widget'ının Ayarlar'ı başa aldığını `USER-VERIFIED PASS` bildirdi. Son widget oturumu 64 frame, 10 janky, p95 48 ms, PSS 118,18 MiB. Galeri yük örneği, release NOT RUN alanları ve cihaz koşulları [QA-01 raporunda](QA-01_ACCEPTANCE_REPORT.md).
+- **Değişiklik ve kapsam:** Yalnız kabul raporu, handoff, worklog, DAG ve plan durum kaydı. Üretim kodu veya P0 kararı değişmedi. GitHub Actions kapalı; CI `NOT RUN`. T-14'ün kalan cihaz/release kontrolleri ayrı açık kanıt kapılarıdır.
+
 ## QA-01 widget ile başa açma — 2026-11-27 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, kullanıcı arayüzü ve fiziksel cihaz kabulü, `QA-01` / PR #16.

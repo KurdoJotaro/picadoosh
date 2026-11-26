@@ -23,7 +23,7 @@ Hedefli API 35 koşularında 51 farklı test `PASS`. İki eski salt-okunur fixtu
 - Aynı disposable debug paketinde temizleme sonrası `am start -W` toplam süreleri: beş gerçek COLD 3.827/4.804/4.813/4.045/3.672 ms (medyan 4.045 ms), üç Android tarafından WARM olarak raporlanan süreç korumalı açılış 595/503/499 ms (medyan 503 ms). Son snapshot PSS 81,94 MiB, RSS 176,91 MiB; meminfo Java/native PSS 15,98/10,75 MiB. Uygulama exit-info sorgusunda ANR, low-memory veya crash eşleşmesi bulunmadı. Frame dağılımı, GC yoğunluğu ve uzun süreli leak ölçümü `NOT RUN`.
 - 12k koşusu x86_64 Android 15/API 35 debug uygulama sürecinde yapıldı. Fixture'lar tek piksellik JPEG'ler. Ölçüm katalog sorgusu ve örnek thumbnail decode süresini kapsar. Gerçek megapiksel arşiv, Compose frame time ve kullanıcı scroll hızı için sonuç vermez.
 - Katalog ekranı taranan aralığın metadata'sını biriktirir. Thumbnail loader iki iş parçacığı ve heap'e göre 4–32 MiB bitmap LRU kullanır. Katalog testi iki sıralama listesini aynı anda tutar. Ölçülen Java/native/PSS değişimleri farklı zaman noktalarında alınan süreç ölçümleridir. Ayrı ayrı nesne tipi veya bitmap byte sayımı yapılmadı.
-- Release paketinde debug geliştirici Activity'si, fixture helper deklarasyonu, model ağırlığı, geniş depolama veya ağ izni gözlenmedi. Yerel LiteRT JNI kütüphanesi mevcut ürün runtime'ıdır. Korunan `Picadoosh-Synthetic-API35` ve Xiaomi 14T üzerinde QA-01 komutu çalıştırılmadı.
+- Release paketinde debug geliştirici Activity'si, fixture helper deklarasyonu, model ağırlığı, geniş depolama veya ağ izni gözlenmedi. Yerel LiteRT JNI kütüphanesi mevcut ürün runtime'ıdır. Bu sentetik koşuda Xiaomi kullanılmadı. Korunan `Picadoosh-Synthetic-API35` QA-01 kapsamında kullanılmadı.
 
 ## Yeniden çalıştırma
 
@@ -42,7 +42,11 @@ Hedefli API 35 koşularında 51 farklı test `PASS`. İki eski salt-okunur fixtu
 
 **Title** `test(qa-01): verify Android archive scale and data durability`
 
-Add a guarded disposable API 35 test for a 12,000-file synthetic MediaStore archive, Activity recreation, and test-only state persistence across process restart. Repair Compose navigation, empty-filter, and viewer-back instrumentation synchronization. Record startup, memory, storage, and release isolation evidence. Verification includes 286 JVM and 51 targeted API 35 passes, offline build and lint, and two fixture-dependent skips. GitHub Actions, Xiaomi/HyperOS acceptance, OEM D2D, and power-loss recovery remain untested.
+Add guarded disposable API 35 coverage for a 12,000-file synthetic MediaStore archive, lifecycle and process-stop persistence. Fix Gallery layout and exact end positioning on Xiaomi, and open widget destinations at the top while keeping normal navigation state. Record startup, memory, storage, and release isolation evidence.
+
+Verification: 287/287 JVM, debug/release/test builds and lint, 51 earlier targeted disposable API 35 passes and 8/8 for the final widget regression suite. Xiaomi 14T / HyperOS 2.0.208.0: 13,587 accessible media counted, Gallery/Viewer/filter/lifecycle/diagnostics and three widget routes user-verified; the final diagnostics widget scroll reset user-verified. APK identity, app UID, permissions, protected markers and widget bindings preserved. GitHub Actions disabled; CI NOT RUN.
+
+An exhaustive real archive traversal, controlled scroll benchmark, physical AI inference, OEM D2D, and power-loss recovery remain NOT RUN. Release certification is tracked separately.
 
 ## Xiaomi 14T / HyperOS — fiziksel cihaz koşusu
 
@@ -67,7 +71,9 @@ Add a guarded disposable API 35 test for a 12,000-file synthetic MediaStore arch
 - Uygulama içinden başlatıcıya gönderilen pin isteği görünür bir ekleme sağlamadı. Kullanıcı üç widget'ı Android'in widget seçicisinden ekledi. Minimal → Galeri, İlerleme → Akıllı, Tanı → Ayarlar yönlendirmeleri Xiaomi 14T'de `USER-VERIFIED PASS`.
 - Kullanıcı Tanı widget'ından yeniden açıldığında daha önce kaydırılmış Ayarlar konumunun geri geldiğini gözlemledi. Widget açılışı, hedef ekranın kaydırma konumunu başa alacak biçimde düzeltildi. Normal uygulama içi gezinmede konum korunur. Hedef değişikliği yalnız UI durumunu etkiler; widget veri işi başlatmaz.
 - **Regresyon:** Eski, hash'i doğrulanmış APK'da normal Ayarlar geri dönüşü konumu korudu, widget sonrası başa dönme beklentisi başarısız oldu. Disposable API 35 üzerinde düzeltmeyle 8/8 `PASS`: yinelenen Tanı widget açılışı, normal Ayarlar konumu, Viewer/Back ve Galeri widget üst konumu, dar katalog sonu, boş filtre, navigasyon, lifecycle ve widget redaksiyonu. 287/287 JVM, debug/release/test APK build, lint ve release izin/izolasyon `PASS`. Güncel debug SHA-256 `DB31674827E96AC924608806328A11416619F014A4AF9FA80C9A4F07A3DBF5AD`.
-- **Bekleyen:** Xiaomi cihazı yetkili ADB listesinde görünmedi. Düzeltilmiş APK'nın kontrollü kurulumu, Tanı widget üst konumunun telefonda tekrar doğrulanması ve güncel frame/PSS ölçümü `NOT RUN`. PR #16 bu kapılar için açık.
+- **Xiaomi son kabulü — 2026-11-27:** Düzeltilmiş ve imzası doğrulanmış APK ana profile `adb install -r` ile kuruldu. Kurulu hash, UID, üç medya izin kararı, kategori/indeks/model denetim işaretleri ve üç widget bağı korundu. Kullanıcı Tanı widget'ının kaydırılmış Ayarlar'ı en üstte açtığını doğruladı: `USER-VERIFIED PASS`.
+- **Son widget oturumu:** Önceden temizlenen Picadoosh sayaçlarında 64 frame, 10 janky (%15,62), p50 14 ms, p95 48 ms ve p99 450 ms. Tek örnek PSS 118,18 MiB, RSS 164,54 MiB. Sorgulanan app exit-info içinde crash/ANR/low-memory eşleşmesi sıfır, bağlı üç widget mevcut. Katalog bu oturumda yüklenmedi. Bu küçük örnek widget/açılış etkileşimini gösterir. Galeri akıcılığı için ayrı, düzeltme öncesi 1.128 frame örneği yukarıda kayıtlıdır.
+- **Kapanış:** Kullanıcı Galeri, Viewer/Back, filtre, arka plan dönüşü, yerel tanı, widget yönleri ve son scroll düzeltmesini kabul etti. Gerçek katalog toplamı doğrulandı. Tüm 13.587 öğenin uçtan uca taranması, kontrollü uzun kaydırma, gerçek model/indeks ve mevcut kategori içerikleri, OEM D2D, güç kesintisi ve ısı/pil `NOT RUN`. Bu kapılar resmî sürüm onayında açık kalır. PR #16'nın birleştirme durumu GitHub kaydında izlenir.
 
 ### Kullanıcı kabulü
 

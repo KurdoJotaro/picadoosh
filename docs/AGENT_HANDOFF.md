@@ -4,6 +4,8 @@
 
 ## Güncel durum
 
+- **QA-01 Xiaomi Kabulü / 2026-11-27:** Xiaomi 14T / HyperOS 2.0.208.0 üzerinde Galeri, Viewer/Back, filtre, lifecycle dönüşü, redakte tanılama, üç widget rotası ve Tanı widget'ından Ayarlar'ın en üstte açılması kullanıcı tarafından doğrulandı. Son APK hash, UID, izinler ve özel veri/widget bağları korundu. 287/287 JVM, 8/8 son disposable Android ve build/lint/release izolasyonu `PASS`. [QA-01 raporu](QA-01_ACCEPTANCE_REPORT.md) gerçek cihaz ölçümlerini ve NOT RUN kapılarını içerir. QA teslim PR'ı #16; resmî release kapıları açık. Aşağıdaki önceki bekleyen durumlar tarihsel kayıttır.
+
 - **QA-01 Xiaomi widget:** Kullanıcı Android widget seçicisinden üç widget'ı ekleyip üç rotayı doğruladı. Tanı widget'ının eski Ayarlar kaydırmasını koruması düzeltildi. Yeni davranış her üç widget hedefinde yalnız kaydırmayı başa alır. Eski APK'da yeniden üretim, yeni APK'da 8/8 hedefli Android ve 287/287 JVM `PASS`. Xiaomi USB bağlantısı, düzeltme sonrası Tanı widget kontrolü ve frame/PSS ölçümü bekleniyor. PR #16 açık.
 
 - **Xiaomi GUI kabulü (kısmi):** Kullanıcı Galeri sıralama/kaydırma, Viewer/Back, filtreler, arka plandan sonra yeniden tarama ile kullanım ve redakte tanılama kontrollerini bildirdi. Kısmi grid satırlarının `Ekranda` aralığına dahil edilmesi ve elle yeniden tarama mevcut sözleşmeyle uyumlu. Uygulama içi widget isteği görünür ekleme sağlamadı. Launcher seçicisinden widget ve yönlendirme kabulü ile ADB ölçümü bekleniyor.

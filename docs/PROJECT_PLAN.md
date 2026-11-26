@@ -1407,7 +1407,7 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 
 **DEV serisi GitHub teslimi — 2026-11-26 doğrulaması:** DEV-03A (#12), DEV-04B (#13), DEV-04A sentetik debug kapsamı (#14) ve DEV-04C (#15) `main` üzerinde birleşti. PR #15 squash SHA `6d9b8a641c0429643469f8632567fad72df982cf`. F-03 ve DEV-03B/M0-05 engelleri açık.
 
-**QA-01:** Disposable Android 15 ölçümleri ve gerçek cihaz kabulü ayrı kanıt düzeylerinde [QA-01 kabul raporunda](QA-01_ACCEPTANCE_REPORT.md) izlenir. T-14 Xiaomi 14T/HyperOS testi, OEM D2D ve sürüm onayı açık kalır.
+**QA-01:** Disposable Android 15 ve Xiaomi 14T/HyperOS kullanıcı kabulü [QA-01 kabul raporunda](QA-01_ACCEPTANCE_REPORT.md) ayrı kanıt düzeylerinde izlenir. Kullanıcı Galeri ve widget akışlarını doğruladı. T-14 kapsamındaki tam arşiv/uzun kullanım kanıtı, OEM D2D ve resmî sürüm onayı ayrı kapılardır.
 
 ### 31.3 İlk sürüm kapsamı ve en yakın görev
 
