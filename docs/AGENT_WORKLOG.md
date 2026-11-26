@@ -1,5 +1,12 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## QA-01 widget ile başa açma — 2026-11-27 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, kullanıcı arayüzü ve fiziksel cihaz kabulü, `QA-01` / PR #16.
+- **Kullanıcı kanıtı:** Android widget seçicisinden Xiaomi'de Minimal → Galeri, İlerleme → Akıllı, Tanı → Ayarlar `USER-VERIFIED PASS`. Doğrudan uygulamadan pin isteği görünür ekleme sağlamadı. Tanı widget açılışında eski Ayarlar scroll konumu korunuyordu.
+- **Uygulama:** MainActivity, PicadooshApp ve GalleryScreen, widget açılışına özgü tek seferlik scroll resetini işler. Sonraki istek eski callback ile temizlenmez. Normal saveable rota konumu, medya erişim ve P0 sözleşmeleri korunur. Test ve [QA raporu](QA-01_ACCEPTANCE_REPORT.md) güncellendi.
+- **Kanıt:** Önceki APK'da widget başa dönme testi beklenen noktada başarısız olarak yeniden üretildi. Son durumda disposable Android 8/8, JVM 287/287, debug/release/test APK build, lint, release izolasyonu `PASS`. Yeni Xiaomi kurulumu ve performans örneği ADB bağlantısı yokken `NOT RUN`.
+
 ## QA-01 Xiaomi kalan GUI kontrolleri — 2026-11-27 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, fiziksel cihaz kabulü, `QA-01` / PR #16.

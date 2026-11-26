@@ -7,6 +7,7 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
@@ -138,8 +139,20 @@ fun GalleryScreen(
     onOpenSettings: (() -> Unit)? = null,
     catalogLimit: Int = 500,
     gridState: LazyGridState = rememberLazyGridState(),
+    widgetScrollRequest: Long? = null,
+    onWidgetScrollApplied: (Long) -> Unit = {},
 ) {
     var appliedCatalogJumpSequence by rememberSaveable { mutableStateOf(-1L) }
+    val headerScrollState = rememberScrollState()
+    LaunchedEffect(widgetScrollRequest) {
+        if (widgetScrollRequest != null) {
+            if (selectedItem != null) onCloseViewer()
+            appliedCatalogJumpSequence = catalogJumpSequence
+            headerScrollState.scrollTo(0)
+            gridState.requestScrollToItem(0)
+            onWidgetScrollApplied(widgetScrollRequest)
+        }
+    }
     BackHandler(enabled = selectedItem != null, onBack = onCloseViewer)
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -193,6 +206,7 @@ fun GalleryScreen(
                     onExitLocalAi = onExitLocalAi,
                     onOpenSettings = onOpenSettings,
                     gridState = gridState,
+                    headerScrollState = headerScrollState,
                 )
             }
         }
@@ -236,6 +250,7 @@ private fun GalleryCatalog(
     onExitLocalAi: (() -> Unit)?,
     onOpenSettings: (() -> Unit)?,
     gridState: LazyGridState,
+    headerScrollState: ScrollState,
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var standaloneLocalAiOpen by rememberSaveable { mutableStateOf(false) }
@@ -261,7 +276,6 @@ private fun GalleryCatalog(
         ).size
     }
     val showLocalAi = experience == GalleryExperience.LOCAL_AI || standaloneLocalAiOpen
-    val headerScrollState = rememberScrollState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val headerMaxHeight = GalleryLayoutPolicy.maxHeaderHeight(maxHeight, showLocalAi)
         Column(modifier = Modifier.fillMaxSize()) {

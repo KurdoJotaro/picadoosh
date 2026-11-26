@@ -15,6 +15,15 @@ import java.util.concurrent.TimeUnit
 internal class ComposeScreenProbe(private val scenario: ActivityScenario<MainActivity>) {
     fun awaitText(text: String) = awaitNode(text) { true }
 
+    fun scrollVerticallyBy(pixels: Float) = awaitNode(null) { node ->
+        node.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, pixels) == true
+    }
+
+    fun awaitVerticalScroll(atTop: Boolean) = awaitNode(null) { node ->
+        val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        range != null && range.maxValue() > 0f && (range.value() == 0f) == atTop
+    }
+
     fun clickText(text: String) = awaitNode(text) { node ->
         val action = generateSequence(node) { it.parent }
             .firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.OnClick)?.action }
@@ -23,7 +32,7 @@ internal class ComposeScreenProbe(private val scenario: ActivityScenario<MainAct
         true
     }
 
-    private fun awaitNode(text: String, onMatch: (SemanticsNode) -> Boolean) {
+    private fun awaitNode(text: String?, onMatch: (SemanticsNode) -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (System.nanoTime() < deadline) {
             var matched = false
@@ -32,14 +41,14 @@ internal class ComposeScreenProbe(private val scenario: ActivityScenario<MainAct
                     ?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
                 matched = nodes.any { node ->
                     node.layoutInfo.isPlaced && !node.boundsInRoot.isEmpty &&
-                        node.config.getOrNull(SemanticsProperties.Text).orEmpty()
-                            .any { it.text.contains(text) } && onMatch(node)
+                        (text == null || node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                            .any { it.text.contains(text) }) && onMatch(node)
                 }
             }
             if (matched) return
             Thread.sleep(100)
         }
-        throw AssertionError("Compose text/action not found: $text")
+        throw AssertionError("Compose text/action not found: ${text ?: "vertical scroller"}")
     }
 
     private fun findComposeRoot(view: View): RootForTest? {

@@ -62,6 +62,13 @@ Add a guarded disposable API 35 test for a 12,000-file synthetic MediaStore arch
 - **Xiaomi yerleşim yeniden kabulü:** Kullanıcı düzeltilen APK'da **Erişilebilir medyayı tara → Gerçek sona git** akışını tekrar deneyip tarif edilen kontrollerin doğru çalıştığını bildirdi. Hedefli yerleşim ve sona atlama `USER-VERIFIED PASS`. Sonraki ADB kontrolünde Xiaomi yetkili cihaz olarak görünmediği için düzeltme sonrası frame/PSS ölçümü alınamadı. İlk kabul akışındaki diğer ekranlar ve kontrollü uzun kaydırma bu bildirimle doğrulanmış sayılmaz. Tam cihaz kabulü beklenir.
 - **Kullanıcının kalan kontrolleri:** Sıralama/kaydırma, Viewer/Back, filtre geçişleri ve Galeri'nin yeniden kullanılabilmesi kullanıcı tarafından başarılı bildirildi. Kullanıcının gördüğü 811–819 → 811–822 → 814–822 aralığı, giren ve çıkan kısmi satırları ayrı sayan viewport semantiğiyle tutarlı. Ön plana dönüşte elle tarama isteği `onResume` katalog/thumbnail invalidation politikasıyla tutarlı. Yerel tanı önizlemesinde özel bilgi görülmedi. Uygulama içi widget düğmelerinden sonra kullanıcı görünür bir ekleme sonucu almadı. Xiaomi launcher widget seçicisi ve üç route henüz doğrulanmadı. Düzeltme sonrası frame/PSS örneği için ADB bağlantısı beklenir.
 
+### Xiaomi widget kullanıcı kabulü
+
+- Uygulama içinden başlatıcıya gönderilen pin isteği görünür bir ekleme sağlamadı. Kullanıcı üç widget'ı Android'in widget seçicisinden ekledi. Minimal → Galeri, İlerleme → Akıllı, Tanı → Ayarlar yönlendirmeleri Xiaomi 14T'de `USER-VERIFIED PASS`.
+- Kullanıcı Tanı widget'ından yeniden açıldığında daha önce kaydırılmış Ayarlar konumunun geri geldiğini gözlemledi. Widget açılışı, hedef ekranın kaydırma konumunu başa alacak biçimde düzeltildi. Normal uygulama içi gezinmede konum korunur. Hedef değişikliği yalnız UI durumunu etkiler; widget veri işi başlatmaz.
+- **Regresyon:** Eski, hash'i doğrulanmış APK'da normal Ayarlar geri dönüşü konumu korudu, widget sonrası başa dönme beklentisi başarısız oldu. Disposable API 35 üzerinde düzeltmeyle 8/8 `PASS`: yinelenen Tanı widget açılışı, normal Ayarlar konumu, Viewer/Back ve Galeri widget üst konumu, dar katalog sonu, boş filtre, navigasyon, lifecycle ve widget redaksiyonu. 287/287 JVM, debug/release/test APK build, lint ve release izin/izolasyon `PASS`. Güncel debug SHA-256 `DB31674827E96AC924608806328A11416619F014A4AF9FA80C9A4F07A3DBF5AD`.
+- **Bekleyen:** Xiaomi cihazı yetkili ADB listesinde görünmedi. Düzeltilmiş APK'nın kontrollü kurulumu, Tanı widget üst konumunun telefonda tekrar doğrulanması ve güncel frame/PSS ölçümü `NOT RUN`. PR #16 bu kapılar için açık.
+
 ### Kullanıcı kabulü
 
 1. Picadoosh'ta sistemin izin isteğinde paylaşmak istediğin fotoğraf/video okuma kapsamını seç. **Erişilebilir medyayı tara** ile katalog toplamını not et.

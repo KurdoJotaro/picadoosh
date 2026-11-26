@@ -116,6 +116,7 @@ class GalleryViewerScrollRestorationInstrumentedTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         val selectedItem = mutableStateOf<MediaCatalogItem?>(null)
+        val widgetScrollRequest = mutableStateOf<Long?>(null)
         val requestDeepScroll = mutableStateOf(false)
         val deepScrollCompleted = mutableStateOf(false)
         val composedSelection = AtomicReference<MediaCatalogItem?>()
@@ -158,6 +159,8 @@ class GalleryViewerScrollRestorationInstrumentedTest {
                             onSelectItem = { selectedItem.value = it },
                             onCloseViewer = { selectedItem.value = null },
                             gridState = gridState,
+                            widgetScrollRequest = widgetScrollRequest.value,
+                            onWidgetScrollApplied = { widgetScrollRequest.value = null },
                         )
                         SideEffect { composedSelection.set(selection) }
                     }
@@ -183,6 +186,11 @@ class GalleryViewerScrollRestorationInstrumentedTest {
 
             assertTrue("Expected a position beyond the 600-record boundary", beforeViewer.index > 500)
             assertEquals(beforeViewer, afterViewer)
+
+            scenario.onActivity { widgetScrollRequest.value = 1L }
+            awaitCondition("widget scrolls the gallery to the top") {
+                readPosition(scenario, gridStateRef) == GridPosition(0, 0)
+            }
         } finally {
             scenario.close()
             loaderRef.get()?.close()

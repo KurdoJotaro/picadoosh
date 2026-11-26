@@ -4,6 +4,8 @@
 
 ## Güncel durum
 
+- **QA-01 Xiaomi widget:** Kullanıcı Android widget seçicisinden üç widget'ı ekleyip üç rotayı doğruladı. Tanı widget'ının eski Ayarlar kaydırmasını koruması düzeltildi. Yeni davranış her üç widget hedefinde yalnız kaydırmayı başa alır. Eski APK'da yeniden üretim, yeni APK'da 8/8 hedefli Android ve 287/287 JVM `PASS`. Xiaomi USB bağlantısı, düzeltme sonrası Tanı widget kontrolü ve frame/PSS ölçümü bekleniyor. PR #16 açık.
+
 - **Xiaomi GUI kabulü (kısmi):** Kullanıcı Galeri sıralama/kaydırma, Viewer/Back, filtreler, arka plandan sonra yeniden tarama ile kullanım ve redakte tanılama kontrollerini bildirdi. Kısmi grid satırlarının `Ekranda` aralığına dahil edilmesi ve elle yeniden tarama mevcut sözleşmeyle uyumlu. Uygulama içi widget isteği görünür ekleme sağlamadı. Launcher seçicisinden widget ve yönlendirme kabulü ile ADB ölçümü bekleniyor.
 
 - **Xiaomi yerleşim tekrar testi / 2026-11-27:** Kullanıcı düzeltilen APK'da Galeri tarama ve gerçek sona atlama akışının doğru çalıştığını bildirdi. Hedefli yerleşim `USER-VERIFIED PASS`. Düzeltme sonrası performans sayaçları ve ilk kabul listesindeki diğer GUI akışları bekleniyor. PR #16 açık. Ayrıntılar [QA raporunda](QA-01_ACCEPTANCE_REPORT.md).
