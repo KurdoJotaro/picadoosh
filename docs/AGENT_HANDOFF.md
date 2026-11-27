@@ -4,6 +4,9 @@
 
 ## Güncel durum
 
+- **PRODUCT-COMPLETION-01 son kabul / 2026-11-28:** PR #17 açık. Disposable API 35'te gerçek yerel modelle iki ardışık sorgu, sentetik sonuç Viewer/Geri ve arama regresyonu **8/8 PASS**. Tek sentetik kayıtla embedding/toplam süreler 88/118 ve 200/215 ms. Doğrulanan uygulama APK'sı değişmedi. Test modeli kaldırıldı ve normal model/indeks yolları boş. Gerçek kullanıcı arşivi, Xiaomi, OEM D2D ve güç kesintisi NOT RUN.
+- **Birleştirme kapısı:** Model olmadan iki kategoriye ekleme, kategori Viewer/Geri, Atla/yeniden açma ve yerel Android SAF yedeği için kullanıcı kabulü bekleniyor. GitHub Actions kapalı, CI NOT RUN. Bu kabul tamamlanmadan görev açık kalır. F-14/F-15 sonraki görevdir.
+
 - **PRODUCT-COMPLETION-01 / 2026-11-27:** Güncel QA-01 tabanında, fotoğraf görüntüleyiciden AI'sız tek/çoklu kişisel kategori ekleme mevcut SQLite kararlarıyla aynı transaction ve şifreli yedek sözleşmesini kullanır. Atla yazmaz, önceki kararları korur. Akıllı'da sorgu düzenleme/temizleme yerinde, açık arama düğmesi/IME ile çalışır. Sorgu değişince eski sonuçlar kalkar, tek worker eski native çağrıyı bitirmeden ikinci inference başlatmaz. İşlem ve viewer açılışında exact fotoğraf kimliği/izin denetlenir. F-13, Galeri, kaynak klasörleri, widget ve release güvenlik kapıları korunur.
 - **Kanıt ve takip:** 292/292 JVM, 32/32 hedefli disposable API 35, debug/release/Android-test build, lint ve release denetimi PASS. Gerçek model disposable AVD'de bulunmadığı için native gecikme, gerçek arşiv kalitesi ve yeni fiziksel cihaz ölçümleri NOT RUN; mevcut QA-01 kanıtı ayrı. F-03, F-05/M0-05 ve AI-LANG-01 açık. Kullanıcı kabulü ve merge beklenir. Sonraki bağımsız ürün dilimi F-14 kayıtlı/birleşik filtreler ve F-15 açık tarama kapsamıdır. Ayrıntılar [WORKLOG](AGENT_WORKLOG.md).
 

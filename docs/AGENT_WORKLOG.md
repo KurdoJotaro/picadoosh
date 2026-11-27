@@ -1,5 +1,12 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCT-COMPLETION-01 son Android kabulü — 2026-11-28 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-product-completion-01-acceptance` / Android kabul ve GitHub teslimi / ayrı görev worktree ve Windows terminali. PR #17 başlangıç HEAD'i `57adb1f1964df1a5bbaa98cd7abdace9120f88d9`; kurulu debug APK'nın SHA-256 değeri `93485C30FD8DB496689F3A8A6B145CD0EC5AD7EAE35FB30B55BF4C642451B867`.
+- **Uygulandı:** `LocalAiSearchResultInstrumentedTest` gerçek runtime, tam hash doğrulanmış tek sentetik JPEG, izole indeks ve iki Türkçe sorguyla çalışır. Aynı sonuç Galeri penceresi boşken Compose viewer'da açılır; Geri, düzenleme ve temizleme doğrulanır. İlk koşulardaki eski fixture sorgusu, test sürücüsü ve geçici model izin sorunları izole testte giderildi. Üretim kodu, izinler ve normal indeks yolu değişmedi. F-04/F-12, T-09/T-12 ve P0 kapıları korunur.
+- **Test edildi:** `gradlew :app:assembleDebugAndroidTest --offline` PASS. Doğrulanmış disposable API 35'te gerçek model testi ve 7 hedefli arama/iptal/Compose regresyonu **8/8 PASS**, atlanan test yok. Gerçek sorgu embedding/toplam controller gecikmesi sırasıyla **88/118 ms** ve **200/215 ms**. Ölçüm, model hazırken tek sentetik kayıtla yapıldı; gerçek arşiv kalitesi veya fiziksel cihaz performansı kanıtı değildir. Önceki 292/292 JVM, 32/32 hedefli API 35 ve build/lint/release sonuçları korunur; tam paket bu kabul oturumunda yeniden çalıştırılmadı.
+- **Güvenlik ve bekleyen kabul:** Pinlenmiş yerel model yalnız disposable uygulama önbelleğinde doğrulandı ve test kopyası koşudan sonra kaldırıldı. Uygulamanın normal model ve indeks yolları boş kaldı. Korunan AVD, Xiaomi, kullanıcı medyası ve kararlarına erişilmedi. Son kullanıcı çoklu üyelik/Atla/yeniden açma ve Android yerel SAF yedekleme kabulü bekleniyor. Actions kapalı, CI NOT RUN. PR yalnız bu kabul PASS olursa squash merge edilir.
+
 ## PRODUCT-COMPLETION-01 — 2026-11-27 / Europe-Istanbul
 
 - **Worker ve kapsam:** `codex-root-product-completion-01` / Android ürün akışları ve güvenlik / `task/PRODUCT-COMPLETION-01`. Windows terminali, ayrı ve temiz worktree, doğrulanmış GitHub `main` tabanı `8d7905b6a544c1f7bdaa81f8768e6f8676c39539`. Korunan AVD ve fiziksel telefon kapsam dışıdır.
