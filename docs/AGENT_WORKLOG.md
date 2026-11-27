@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCT-COMPLETION-01 SAF yedek kabul düzeltmesi — 2026-11-28 / Europe-Istanbul
+
+- **Worker / görev / durum:** `codex-root-product-completion-01-acceptance` / disposable API 35 SAF yedek kabul engeli / `IMPLEMENTED — AUTOMATED PASS — USER SAF RETEST PENDING — PR UPDATE PENDING`.
+- **Kullanıcı kanıtı ve kök neden:** Kullanıcı, uygulama verisini yalnız disposable AVD'de sıfırladıktan sonra yerel `Download` hedefinde şifreli yedeği iki kez oluşturmayı denedi; uygulama her iki denemede de “Yedek dosyası güvenle okunamadı veya doğrulanmış biçimde yazılamadı” diyerek fail-closed kaldı. Salt-okunur ADB kanıtı her denemede 2.850 baytlık dosyanın yazıldığını fakat geri-okuma yoluna geçilmediğini gösterdi. Hedefli gerçek Android testi eski `AndroidBackupDocumentStore.write()` yolunu kırmızı doğruladı: aynı `ParcelFileDescriptor`, hem `FileOutputStream` hem dış `use` tarafından sahiplenilip iki kez kapatıldığı için yazılmış belge başarısız sayılıyordu.
+- **En küçük düzeltme:** SAF çıktı tanıtıcısının tek sahibi olarak `ParcelFileDescriptor.AutoCloseOutputStream` kullanıldı; flush ve `fd.sync()` korunur, ardından mevcut şifre çözme ve exact snapshot read-back doğrulaması değişmeden çalışır. Onaylı yerel document-provider allowlist'i üretimde aynı kalır; test yalnız açıkça enjekte edilen test authority'sini kullanır. Yeni izin, ağ, medya mutasyonu veya yedek formatı değişikliği yoktur.
+- **Regresyon ve build:** Hedefli Android testinde önce `write()` kırmızı, düzeltmeden sonra sağlayıcı yeteneği ve store yazma/geri-okuma **2/2 PASS**. Full JVM **292/292 PASS**, failure/error/skipped `0`; debug/release APK, Android-test APK, lint debug/release `PASS`. Lint her iki varyantta `0 error / 19 warning`; mevcut uyarılar korunur. Yeni debug APK SHA-256 `18BA10EECED5CAE33E252CAA22835D485C23AB86B51DC9440AC024789D4703E6`.
+- **Veri ve açık kapı:** Yalnız `Picadoosh-DEV04-Disposable-API35-20261121` kullanıldı; `install -r` veri koruyarak tamamlandı. Korunan AVD, Xiaomi, gerçek medya/model/indeks/kararlar değişmedi. Kullanıcı yeni APK'da yerel SAF export/read-back özetini tekrar doğrulamadan ve kalan çoklu kategori/Atla/reopen kabulünü bildirmeden PR #17 merge edilmez.
+
 ## PRODUCT-COMPLETION-01 son Android kabulü — 2026-11-28 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-product-completion-01-acceptance` / Android kabul ve GitHub teslimi / ayrı görev worktree ve Windows terminali. PR #17 başlangıç HEAD'i `57adb1f1964df1a5bbaa98cd7abdace9120f88d9`; kurulu debug APK'nın SHA-256 değeri `93485C30FD8DB496689F3A8A6B145CD0EC5AD7EAE35FB30B55BF4C642451B867`.

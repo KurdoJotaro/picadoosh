@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="io.github.kurdojotaro.picadoosh.TestBackupDocumentProvider"
+            android:authorities="io.github.kurdojotaro.picadoosh.test.backupdocuments"
+            android:exported="true" />
+    </application>
+</manifest>

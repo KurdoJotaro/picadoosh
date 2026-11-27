@@ -4,6 +4,7 @@
 
 ## Güncel durum
 
+- **PRODUCT-COMPLETION-01 SAF düzeltmesi / 2026-11-28:** Disposable API 35 kullanıcı kabulünde yerel SAF yedeği dosyayı yazdığı hâlde çift sahipli `ParcelFileDescriptor` kapanışı nedeniyle başarısız görünüyordu. `AutoCloseOutputStream` ile tek sahipli kapanış uygulandı; gerçek Android regresyonu önce kırmızı, sonra provider+store **2/2 PASS**. JVM **292/292**, debug/release/Android-test build ve lint `PASS`; yeni debug APK SHA-256 `18BA10EECED5CAE33E252CAA22835D485C23AB86B51DC9440AC024789D4703E6`. Kullanıcı SAF export özetini ve kalan kategori/Atla/reopen akışını yeniden doğrulayacak; PR #17 henüz merge edilmez.
 - **PRODUCT-COMPLETION-01 son kabul / 2026-11-28:** PR #17 açık. Disposable API 35'te gerçek yerel modelle iki ardışık sorgu, sentetik sonuç Viewer/Geri ve arama regresyonu **8/8 PASS**. Tek sentetik kayıtla embedding/toplam süreler 88/118 ve 200/215 ms. Doğrulanan uygulama APK'sı değişmedi. Test modeli kaldırıldı ve normal model/indeks yolları boş. Gerçek kullanıcı arşivi, Xiaomi, OEM D2D ve güç kesintisi NOT RUN.
 - **Birleştirme kapısı:** Model olmadan iki kategoriye ekleme, kategori Viewer/Geri, Atla/yeniden açma ve yerel Android SAF yedeği için kullanıcı kabulü bekleniyor. GitHub Actions kapalı, CI NOT RUN. Bu kabul tamamlanmadan görev açık kalır. F-14/F-15 sonraki görevdir.
 
