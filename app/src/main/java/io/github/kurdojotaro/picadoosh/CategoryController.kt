@@ -30,9 +30,13 @@ internal class CategoryController(
     private val executor: ExecutorService = Executors.newSingleThreadExecutor(),
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val isCurrentPhoto: (MediaCatalogItem) -> Boolean = { false },
+    private val publishPhotoEditor: (PhotoCategoryEditor?) -> Unit = {},
 ) : AutoCloseable {
     private val generation = AtomicLong(0)
     private val writeInFlight = AtomicBoolean(false)
+    private val photoEditorGeneration = AtomicLong(0)
+    private var photoEditor: PhotoCategoryEditor? = null
 
     private val closed = AtomicBoolean(false)
 
@@ -61,6 +65,7 @@ internal class CategoryController(
 
     fun invalidateCatalog() {
         if (closed.get()) return
+        closePhotoEditor()
         catalog = emptyList()
         catalogComplete = false
         catalogLoaded = false
@@ -130,6 +135,122 @@ internal class CategoryController(
 
     fun rejectSelected(categoryId: UserCategoryId, items: List<MediaCatalogItem>) {
         recordSelected(categoryId, items, CategoryDecisionKind.REJECTED_SUGGESTION)
+    }
+
+    fun openPhotoEditor(item: MediaCatalogItem) {
+        if (closed.get() || item.kind != MediaKind.IMAGE) return
+        val request = photoEditorGeneration.incrementAndGet()
+        val editor = PhotoCategoryEditor(item)
+        setPhotoEditor(editor)
+        executor.execute {
+            if (!isPhotoEditorCurrent(request)) return@execute
+            publishPhotoEditor(request, loadPhotoEditor(editor))
+        }
+    }
+
+    fun closePhotoEditor() {
+        photoEditorGeneration.incrementAndGet()
+        if (photoEditor != null) setPhotoEditor(null)
+    }
+
+    fun savePhotoCategories(categoryIds: Set<UserCategoryId>) {
+        val editor = photoEditor ?: return
+        if (closed.get() || editor.loading || editor.saved || categoryIds.isEmpty()) return
+        val availableIds = editor.choices.asSequence()
+            .filter { it.membership == PhotoCategoryMembership.AVAILABLE }
+            .mapTo(hashSetOf()) { it.category.id }
+        if (!availableIds.containsAll(categoryIds)) return
+        val timestamp = now()
+        val decisions = categoryIds.map { id ->
+            CategoryDecision(
+                categoryId = id,
+                media = editor.item.toIdentity(),
+                kind = CategoryDecisionKind.ACCEPTED_LABEL,
+                evidenceVectorSpaceId = null,
+                createdAtEpochMillis = timestamp,
+            )
+        }
+        if (!writeInFlight.compareAndSet(false, true)) return
+        val request = photoEditorGeneration.incrementAndGet()
+        setPhotoEditor(editor.copy(loading = true, failure = null))
+        executor.execute {
+            try {
+                if (!isPhotoEditorCurrent(request)) return@execute
+                if (!isCurrentPhoto(editor.item)) {
+                    publishPhotoEditor(request, editor.unavailable())
+                    return@execute
+                }
+                if (!isPhotoEditorCurrent(request)) return@execute
+                when (store.recordDecisions(decisions)) {
+                    UserCategoryWriteResult.Applied,
+                    UserCategoryWriteResult.NoChanges,
+                    -> {
+                        val choices = editor.choices.map { choice ->
+                            if (choice.category.id in categoryIds) {
+                                choice.copy(membership = PhotoCategoryMembership.MEMBER)
+                            } else {
+                                choice
+                            }
+                        }
+                        publishPhotoEditor(
+                            request, editor.copy(choices = choices, failure = null, saved = true),
+                        )
+                        refreshOnWorker()
+                    }
+                    UserCategoryWriteResult.Conflict,
+                    UserCategoryWriteResult.IdentityConflict,
+                    UserCategoryWriteResult.MissingCategory,
+                    -> publishPhotoEditor(
+                        request,
+                        loadPhotoEditor(editor).let { current ->
+                            current.copy(failure = current.failure ?: CategoryUiFailure.DECISION_CONFLICT)
+                        },
+                    )
+                    UserCategoryWriteResult.Failure -> publishPhotoEditor(
+                        request,
+                        editor.copy(failure = CategoryUiFailure.STORE_UNAVAILABLE),
+                    )
+                }
+            } finally {
+                writeInFlight.set(false)
+            }
+        }
+    }
+
+    private fun loadPhotoEditor(editor: PhotoCategoryEditor): PhotoCategoryEditor {
+        if (!isCurrentPhoto(editor.item)) return editor.unavailable()
+        return when (val result = store.readAll()) {
+            is UserCategoryReadResult.Success -> editor.copy(
+                choices = result.snapshot.choicesFor(editor.item),
+                loading = false,
+                failure = null,
+            )
+            else -> editor.copy(
+                choices = emptyList(),
+                loading = false,
+                failure = CategoryUiFailure.STORE_UNAVAILABLE,
+            )
+        }
+    }
+
+    private fun PhotoCategoryEditor.unavailable() = copy(
+        choices = emptyList(),
+        loading = false,
+        failure = CategoryUiFailure.STALE_MEDIA,
+    )
+
+    private fun isPhotoEditorCurrent(request: Long) =
+        !closed.get() && photoEditorGeneration.get() == request
+
+    private fun publishPhotoEditor(request: Long, editor: PhotoCategoryEditor) {
+        postToMain {
+            if (isPhotoEditorCurrent(request)) setPhotoEditor(editor)
+        }
+    }
+
+    private fun setPhotoEditor(editor: PhotoCategoryEditor?) {
+        photoEditor = editor
+        publishPhotoEditor(editor)
     }
 
     private fun record(

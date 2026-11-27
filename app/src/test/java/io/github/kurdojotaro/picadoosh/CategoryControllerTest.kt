@@ -258,6 +258,8 @@ class CategoryControllerTest {
         store: FakeCategoryStore,
         index: InMemoryVectorIndexStore,
         states: MutableList<CategoryUiState>,
+        isCurrentPhoto: (MediaCatalogItem) -> Boolean = { false },
+        photoStates: MutableList<PhotoCategoryEditor?> = mutableListOf(),
     ) = CategoryController(
         store = store,
         suggestionEngine = CategorySuggestionEngine(index),
@@ -267,7 +269,81 @@ class CategoryControllerTest {
         executor = DirectExecutorService(),
         now = { 100 },
         newId = { "category-new" },
+        isCurrentPhoto = isCurrentPhoto,
+        publishPhotoEditor = photoStates::add,
     )
+
+    @Test
+    fun manualAssignmentsWithoutIndexOrCompleteCatalogPreservePriorDecisions() {
+        val photo = item(611)
+        val categories = listOf("Gezi", "Aile", "Örnek", "Ret", "Eski").mapIndexed { index, name ->
+            UserCategory(UserCategoryId("manual-$index"), name, createdAtEpochMillis = 10)
+        }
+        val original = listOf(
+            decision(categories[2].id, photo, CategoryDecisionKind.POSITIVE_EXAMPLE),
+            decision(categories[3].id, photo, CategoryDecisionKind.REJECTED_SUGGESTION),
+            decision(categories[4].id, photo.copy(modifiedEpochSeconds = 1), CategoryDecisionKind.ACCEPTED_LABEL),
+        )
+        val store = FakeCategoryStore(UserCategorySnapshot(categories, original))
+        val states = mutableListOf<CategoryUiState>()
+        val editors = mutableListOf<PhotoCategoryEditor?>()
+        controller(store, emptyIndex(), states, { it == photo }, editors).use { controller ->
+            controller.refresh(listOf(item(1)), isComplete = false)
+            controller.openPhotoEditor(photo)
+            assertEquals(
+                listOf(
+                    PhotoCategoryMembership.AVAILABLE, PhotoCategoryMembership.AVAILABLE,
+                    PhotoCategoryMembership.MEMBER, PhotoCategoryMembership.REJECTED,
+                    PhotoCategoryMembership.STALE,
+                ),
+                editors.last()?.choices?.map { it.membership },
+            )
+            controller.closePhotoEditor()
+            assertEquals(original, store.snapshot.decisions) // Skip or back writes nothing.
+            controller.openPhotoEditor(photo)
+            controller.savePhotoCategories(setOf(categories[0].id, categories[3].id))
+            assertEquals(original, store.snapshot.decisions) // Never rewrite an earlier rejection.
+            val selected = setOf(categories[0].id, categories[1].id)
+            controller.savePhotoCategories(selected)
+            controller.savePhotoCategories(selected)
+            assertTrue(editors.last()?.saved == true)
+            val newDecisions = store.snapshot.decisions.drop(original.size)
+            assertEquals(selected, newDecisions.map { it.categoryId }.toSet())
+            assertEquals(2, newDecisions.size)
+            assertTrue(newDecisions.all { it.evidenceVectorSpaceId == null && it.matches(photo) })
+            assertEquals(original, store.snapshot.decisions.take(original.size))
+            controller.refresh(listOf(item(1)), isComplete = false)
+            assertEquals(original + newDecisions, store.snapshot.decisions)
+            assertFalse(states.last().catalogComplete)
+        }
+    }
+
+    @Test
+    fun changedAvailabilityFailsClosedBeforeManualSaveAndInvalidationClosesEditor() {
+        val photo = item(12)
+        val category = UserCategory(UserCategoryId("manual-one"), "Aile", createdAtEpochMillis = 10)
+        val store = FakeCategoryStore(UserCategorySnapshot(listOf(category), emptyList()))
+        val editors = mutableListOf<PhotoCategoryEditor?>()
+        var current: MediaCatalogItem? = photo
+        controller(store, emptyIndex(), mutableListOf(), { it == current }, editors).use { controller ->
+            controller.openPhotoEditor(photo)
+            current = photo.copy(modifiedEpochSeconds = 80)
+            controller.savePhotoCategories(setOf(category.id))
+            assertEquals(CategoryUiFailure.STALE_MEDIA, editors.last()?.failure)
+            assertTrue(store.snapshot.decisions.isEmpty())
+
+            current = photo
+            controller.openPhotoEditor(photo)
+            controller.invalidateCatalog()
+            controller.savePhotoCategories(setOf(category.id))
+            assertEquals(null, editors.last())
+            assertTrue(store.snapshot.decisions.isEmpty())
+
+            controller.openPhotoEditor(photo)
+            controller.savePhotoCategories(setOf(category.id))
+            assertEquals(category.id, store.snapshot.decisions.single().categoryId)
+        }
+    }
 
     private fun emptyIndex() = InMemoryVectorIndexStore(VECTOR_SPACE, 8)
 
@@ -356,12 +432,11 @@ private class FakeCategoryStore(
 
     override fun recordDecisions(decisions: List<CategoryDecision>): UserCategoryWriteResult {
         if (decisions.isEmpty()) return UserCategoryWriteResult.NoChanges
-        val categoryId = decisions.first().categoryId
-        if (decisions.any { it.categoryId != categoryId }) return UserCategoryWriteResult.Failure
-        if (decisions.map { it.media.stableKey }.distinct().size != decisions.size) {
+        if (decisions.map { it.categoryId to it.media.stableKey }.distinct().size != decisions.size) {
             return UserCategoryWriteResult.Failure
         }
-        if (snapshot.categories.none { it.id == categoryId }) {
+        val categoryIds = snapshot.categories.mapTo(hashSetOf()) { it.id }
+        if (decisions.any { it.categoryId !in categoryIds }) {
             return UserCategoryWriteResult.MissingCategory
         }
         val pending = mutableListOf<CategoryDecision>()

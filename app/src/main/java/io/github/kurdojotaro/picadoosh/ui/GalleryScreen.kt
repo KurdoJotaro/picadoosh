@@ -36,6 +36,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,10 +64,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.kurdojotaro.picadoosh.GalleryEmptyState
@@ -78,6 +82,7 @@ import io.github.kurdojotaro.picadoosh.LocalAiModelStatus
 import io.github.kurdojotaro.picadoosh.LocalAiSearchPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
 import io.github.kurdojotaro.picadoosh.LocalAiTaskStatus
+import io.github.kurdojotaro.picadoosh.forQuery
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.CatalogJump
@@ -124,6 +129,7 @@ fun GalleryScreen(
     onJumpToCatalogEnd: () -> Unit = {},
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
+    onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
     localAiState: LocalAiSearchUiState = LocalAiSearchUiState(),
     onVerifyLocalAiModel: () -> Unit = {},
@@ -133,9 +139,9 @@ fun GalleryScreen(
     onCancelLocalAiWork: () -> Unit = {},
     onClearLocalAiResults: () -> Unit = {},
     onLocalAiSearch: (String) -> Unit = {},
+    onSelectLocalAiResult: (MediaCatalogItem) -> Unit = onSelectItem,
     experience: GalleryExperience = GalleryExperience.GALLERY,
     onOpenLocalAi: (() -> Unit)? = null,
-    onExitLocalAi: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     catalogLimit: Int = 500,
     gridState: LazyGridState = rememberLazyGridState(),
@@ -143,6 +149,8 @@ fun GalleryScreen(
     onWidgetScrollApplied: (Long) -> Unit = {},
 ) {
     var appliedCatalogJumpSequence by rememberSaveable { mutableStateOf(-1L) }
+    var localAiQuery by rememberSaveable { mutableStateOf(localAiState.submittedQuery.orEmpty()) }
+    var showMoreLocalAiResults by remember(localAiState.resultItems) { mutableStateOf(false) }
     val headerScrollState = rememberScrollState()
     LaunchedEffect(widgetScrollRequest) {
         if (widgetScrollRequest != null) {
@@ -168,6 +176,7 @@ fun GalleryScreen(
                     item = selectedItem,
                     thumbnailLoader = thumbnailLoader,
                     onBack = onCloseViewer,
+                    onEditPhotoCategories = onEditPhotoCategories,
                 )
             } else {
                 GalleryCatalog(
@@ -193,7 +202,14 @@ fun GalleryScreen(
                     onJumpToCatalogStart = onJumpToCatalogStart,
                     onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
-                    localAiState = localAiState,
+                    localAiState = localAiState.forQuery(localAiQuery),
+                    localAiQuery = localAiQuery,
+                    onLocalAiQueryChange = { draft ->
+                        localAiQuery = draft
+                        if (draft.trim() != localAiState.submittedQuery) onClearLocalAiResults()
+                    },
+                    showMoreLocalAiResults = showMoreLocalAiResults,
+                    onToggleLocalAiResults = { showMoreLocalAiResults = !showMoreLocalAiResults },
                     onVerifyLocalAiModel = onVerifyLocalAiModel,
                     onStartLocalAiIndex = onStartLocalAiIndex,
                     onPauseLocalAiIndex = onPauseLocalAiIndex,
@@ -201,9 +217,9 @@ fun GalleryScreen(
                     onCancelLocalAiWork = onCancelLocalAiWork,
                     onClearLocalAiResults = onClearLocalAiResults,
                     onLocalAiSearch = onLocalAiSearch,
+                    onSelectLocalAiResult = onSelectLocalAiResult,
                     experience = experience,
                     onOpenLocalAi = onOpenLocalAi,
-                    onExitLocalAi = onExitLocalAi,
                     onOpenSettings = onOpenSettings,
                     gridState = gridState,
                     headerScrollState = headerScrollState,
@@ -238,6 +254,10 @@ private fun GalleryCatalog(
     onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     localAiState: LocalAiSearchUiState,
+    localAiQuery: String,
+    onLocalAiQueryChange: (String) -> Unit,
+    showMoreLocalAiResults: Boolean,
+    onToggleLocalAiResults: () -> Unit,
     onVerifyLocalAiModel: () -> Unit,
     onStartLocalAiIndex: () -> Unit,
     onPauseLocalAiIndex: () -> Unit,
@@ -245,21 +265,20 @@ private fun GalleryCatalog(
     onCancelLocalAiWork: () -> Unit,
     onClearLocalAiResults: () -> Unit,
     onLocalAiSearch: (String) -> Unit,
+    onSelectLocalAiResult: (MediaCatalogItem) -> Unit,
     experience: GalleryExperience,
     onOpenLocalAi: (() -> Unit)?,
-    onExitLocalAi: (() -> Unit)?,
     onOpenSettings: (() -> Unit)?,
     gridState: LazyGridState,
     headerScrollState: ScrollState,
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var standaloneLocalAiOpen by rememberSaveable { mutableStateOf(false) }
-    var localAiQuery by rememberSaveable { mutableStateOf("") }
-    var showMoreLocalAiResults by remember(localAiState.resultItems) { mutableStateOf(false) }
     val availableCatalog = catalogResult as? MediaCatalogResult.Available
-    val currentLocalAiResults = remember(localAiState.resultItems, availableCatalog) {
+    val canReadImages = permission.fullImageAccess || permission.selectedVisualAccess
+    val currentLocalAiResults = remember(localAiState.resultItems, availableCatalog, canReadImages) {
         LocalAiSearchPresentation.retainCurrentImages(
-            rankedImages = localAiState.resultItems.orEmpty(),
+            rankedImages = localAiState.resultItems.takeIf { canReadImages }.orEmpty(),
             currentCatalog = availableCatalog?.items.orEmpty(),
         )
     }
@@ -308,6 +327,26 @@ private fun GalleryCatalog(
                             Text(stringResource(R.string.navigation_settings))
                         }
                     }
+                }
+                if (showLocalAi) {
+                    LocalAiSearchControls(
+                        state = localAiState,
+                        query = localAiQuery,
+                        canReadImages = canReadImages,
+                        onQueryChange = onLocalAiQueryChange,
+                        onVerifyModel = onVerifyLocalAiModel,
+                        onStartIndex = onStartLocalAiIndex,
+                        onPauseIndex = onPauseLocalAiIndex,
+                        onResumeIndex = onResumeLocalAiIndex,
+                        onCancel = onCancelLocalAiWork,
+                        onClearResults = onClearLocalAiResults,
+                        resultCount = expandedLocalAiResultCount,
+                        defaultResultCount = defaultLocalAiResultCount,
+                        currentCandidateCount = currentLocalAiResults.size,
+                        resultsExpanded = showMoreLocalAiResults,
+                        onToggleResultExpansion = onToggleLocalAiResults,
+                        onSearch = { onLocalAiSearch(localAiQuery) },
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -369,37 +408,6 @@ private fun GalleryCatalog(
                         onClick = onRefreshCatalog,
                     ) { Text(stringResource(R.string.media_catalog_refresh)) }
                 }
-                if (showLocalAi) {
-                    LocalAiSearchControls(
-                        state = localAiState,
-                        query = localAiQuery,
-                        canIndex = (catalogResult as? MediaCatalogResult.Available)
-                            ?.items
-                            ?.any { item -> item.kind == MediaKind.IMAGE } == true,
-                        onQueryChange = { localAiQuery = it },
-                        onVerifyModel = onVerifyLocalAiModel,
-                        onStartIndex = onStartLocalAiIndex,
-                        onPauseIndex = onPauseLocalAiIndex,
-                        onResumeIndex = onResumeLocalAiIndex,
-                        onCancel = onCancelLocalAiWork,
-                        onClearResults = {
-                            onClearLocalAiResults()
-                            if (experience == GalleryExperience.GALLERY) {
-                                standaloneLocalAiOpen = false
-                            } else {
-                                onExitLocalAi?.invoke()
-                            }
-                        },
-                        resultCount = expandedLocalAiResultCount,
-                        defaultResultCount = defaultLocalAiResultCount,
-                        currentCandidateCount = currentLocalAiResults.size,
-                        resultsExpanded = showMoreLocalAiResults,
-                        onToggleResultExpansion = {
-                            showMoreLocalAiResults = !showMoreLocalAiResults
-                        },
-                        onSearch = { onLocalAiSearch(localAiQuery) },
-                    )
-                }
             }
 
             GalleryResultContent(
@@ -411,6 +419,7 @@ private fun GalleryCatalog(
                 thumbnailLoader = thumbnailLoader,
                 catalogLimit = catalogLimit,
                 onSelectItem = onSelectItem,
+                onSelectLocalAiResult = onSelectLocalAiResult,
                 onLoadNextPage = onLoadNextCatalogPage,
                 onLoadPreviousPage = onLoadPreviousCatalogPage,
                 catalogSort = catalogSort,
@@ -425,6 +434,7 @@ private fun GalleryCatalog(
                 gridState = gridState,
                 localAiState = localAiState,
                 localAiEnabled = showLocalAi,
+                queryEmpty = localAiQuery.isBlank(),
                 resultsExpanded = showMoreLocalAiResults,
                 modifier = Modifier.weight(1f),
             )
@@ -436,7 +446,7 @@ private fun GalleryCatalog(
 private fun LocalAiSearchControls(
     state: LocalAiSearchUiState,
     query: String,
-    canIndex: Boolean,
+    canReadImages: Boolean,
     onQueryChange: (String) -> Unit,
     onVerifyModel: () -> Unit,
     onStartIndex: () -> Unit,
@@ -451,14 +461,39 @@ private fun LocalAiSearchControls(
     onToggleResultExpansion: () -> Unit,
     onSearch: () -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
+    var showIndexControls by rememberSaveable { mutableStateOf(false) }
+    val canSearch = query.isNotBlank() && canReadImages && state.indexedCount > 0 &&
+        state.modelCanRun && !state.busy
+    val submit = {
+        if (canSearch) {
+            focusManager.clearFocus()
+            onSearch()
+        }
+    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            stringResource(R.string.local_ai_explanation),
-            style = MaterialTheme.typography.bodySmall,
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(R.string.local_ai_query_label)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { submit() }),
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    TextButton(onClick = { onQueryChange("") }) {
+                        Text(stringResource(R.string.local_ai_clear_query))
+                    }
+                }
+            },
         )
+        Button(modifier = Modifier.fillMaxWidth(), enabled = canSearch, onClick = submit) {
+            Text(stringResource(R.string.local_ai_search))
+        }
         Text(
             state.localAiStatusText(),
             style = MaterialTheme.typography.bodySmall,
@@ -468,88 +503,84 @@ private fun LocalAiSearchControls(
                 MaterialTheme.colorScheme.onSurface
             },
         )
-        if (state.total > 0) {
-            LinearProgressIndicator(
-                progress = { state.completed.toFloat() / state.total.toFloat() },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        val indexing = state.taskStatus == LocalAiTaskStatus.INDEXING ||
+            state.taskStatus == LocalAiTaskStatus.PAUSING || state.taskStatus == LocalAiTaskStatus.PAUSED
+        if (!indexing && state.taskStatus == LocalAiTaskStatus.SEARCHING) {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.local_ai_cancel)) }
+        }
+        TextButton(onClick = { showIndexControls = !showIndexControls }) {
+            Text(stringResource(
+                if (showIndexControls) R.string.local_ai_hide_index_controls
+                else R.string.local_ai_show_index_controls,
+            ))
+        }
+        if (showIndexControls || indexing) {
             Text(
-                stringResource(
-                    R.string.local_ai_progress,
-                    state.completed,
-                    state.total,
-                    state.succeededThisRun,
-                    state.failedThisRun,
-                    state.persistedThisRun,
-                    state.existingIndexedCount,
-                ),
-                style = MaterialTheme.typography.labelSmall,
+                stringResource(R.string.local_ai_explanation),
+                style = MaterialTheme.typography.bodySmall,
             )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                modifier = Modifier.weight(1f),
-                enabled = !state.busy,
-                onClick = onVerifyModel,
-            ) { Text(stringResource(R.string.local_ai_verify_model)) }
-            Button(
-                modifier = Modifier.weight(1f),
-                enabled = canIndex && state.modelCanRun && !state.busy,
-                onClick = onStartIndex,
-            ) { Text(stringResource(R.string.local_ai_start_index)) }
-        }
-        if (state.taskStatus == LocalAiTaskStatus.INDEXING ||
-            state.taskStatus == LocalAiTaskStatus.PAUSING ||
-            state.taskStatus == LocalAiTaskStatus.PAUSED
-        ) {
+            if (state.total > 0) {
+                LinearProgressIndicator(
+                    progress = { state.completed.toFloat() / state.total.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(
+                        R.string.local_ai_progress,
+                        state.completed,
+                        state.total,
+                        state.succeededThisRun,
+                        state.failedThisRun,
+                        state.persistedThisRun,
+                        state.existingIndexedCount,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
                     modifier = Modifier.weight(1f),
-                    enabled = state.taskStatus != LocalAiTaskStatus.PAUSING,
-                    onClick = if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
-                        onResumeIndex
-                    } else {
-                        onPauseIndex
-                    },
+                    enabled = !state.busy && state.modelStatus != LocalAiModelStatus.VERIFYING,
+                    onClick = onVerifyModel,
+                ) { Text(stringResource(R.string.local_ai_verify_model)) }
+                Button(
+                    modifier = Modifier.weight(1f),
+                    enabled = canReadImages && state.modelCanRun && !state.busy,
+                    onClick = onStartIndex,
+                ) { Text(stringResource(R.string.local_ai_start_index)) }
+            }
+            if (indexing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        stringResource(
-                            if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
-                                R.string.local_ai_resume
-                            } else {
-                                R.string.local_ai_pause
-                            },
-                        ),
-                    )
-                }
-                Button(modifier = Modifier.weight(1f), onClick = onCancel) {
-                    Text(stringResource(R.string.local_ai_cancel))
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        enabled = state.taskStatus != LocalAiTaskStatus.PAUSING,
+                        onClick = if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
+                            onResumeIndex
+                        } else {
+                            onPauseIndex
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                if (state.taskStatus == LocalAiTaskStatus.PAUSED) {
+                                    R.string.local_ai_resume
+                                } else {
+                                    R.string.local_ai_pause
+                                },
+                            ),
+                        )
+                    }
+                    Button(modifier = Modifier.weight(1f), onClick = onCancel) {
+                        Text(stringResource(R.string.local_ai_cancel))
+                    }
                 }
             }
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.busy,
-            singleLine = true,
-            label = { Text(stringResource(R.string.local_ai_query_label)) },
-        )
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = query.isNotBlank() &&
-                state.indexedCount > 0 &&
-                state.modelCanRun &&
-                !state.busy,
-            onClick = onSearch,
-        ) {
-            Text(stringResource(R.string.local_ai_search))
         }
         if (state.resultItems != null) {
             Text(
@@ -654,6 +685,7 @@ private fun GalleryResultContent(
     thumbnailLoader: MediaThumbnailLoader,
     catalogLimit: Int,
     onSelectItem: (MediaCatalogItem) -> Unit,
+    onSelectLocalAiResult: (MediaCatalogItem) -> Unit,
     onLoadNextPage: () -> Unit,
     onLoadPreviousPage: () -> Unit,
     catalogSort: MediaCatalogSort,
@@ -668,6 +700,7 @@ private fun GalleryResultContent(
     gridState: LazyGridState,
     localAiState: LocalAiSearchUiState,
     localAiEnabled: Boolean,
+    queryEmpty: Boolean,
     resultsExpanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -679,7 +712,7 @@ private fun GalleryResultContent(
     when (
         val aiContent = LocalAiGalleryPresentation.content(
             state = effectiveLocalAiState,
-            permissionGranted = permission.canReadVisualMedia,
+            permissionGranted = permission.fullImageAccess || permission.selectedVisualAccess,
             catalogLoading = loading,
             catalogResult = result,
             expanded = resultsExpanded,
@@ -756,7 +789,7 @@ private fun GalleryResultContent(
                 items = aiContent.items,
                 thumbnailLoader = thumbnailLoader,
                 catalogLimit = catalogLimit,
-                onSelectItem = onSelectItem,
+                onSelectItem = onSelectLocalAiResult,
                 gridState = gridState,
                 semanticMode = true,
                 nextPageToken = null,
@@ -780,7 +813,19 @@ private fun GalleryResultContent(
             )
         }
         LocalAiGalleryContent.Gallery -> {
-            if (!permission.canReadVisualMedia) {
+            if (localAiEnabled) {
+                val message = when {
+                    !permission.fullImageAccess && !permission.selectedVisualAccess ->
+                        R.string.local_ai_photo_permission_required
+                    !localAiState.modelCanRun -> R.string.local_ai_search_model_required
+                    localAiState.indexedCount == 0 -> R.string.local_ai_search_index_required
+                    queryEmpty -> R.string.local_ai_search_prompt
+                    else -> R.string.local_ai_search_submit_prompt
+                }
+                CenteredState(modifier) {
+                    Text(stringResource(message), textAlign = TextAlign.Center)
+                }
+            } else if (!permission.canReadVisualMedia) {
                 CenteredState(modifier) {
                     Text(stringResource(R.string.media_permission_required))
                 }
@@ -1172,6 +1217,7 @@ internal fun MediaViewer(
     item: MediaCatalogItem,
     thumbnailLoader: MediaThumbnailLoader,
     onBack: () -> Unit,
+    onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1194,6 +1240,14 @@ internal fun MediaViewer(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (item.kind == MediaKind.IMAGE && onEditPhotoCategories != null) {
+            TextButton(
+                modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp),
+                onClick = { onEditPhotoCategories(item) },
+            ) {
+                Text(stringResource(R.string.photo_categories_action), color = Color.White)
+            }
         }
         Box(
             modifier = Modifier

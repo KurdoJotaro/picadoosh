@@ -255,6 +255,21 @@ class GalleryPresentationTest {
     }
 
     @Test
+    fun `viewer closes for a revised photo or video-only access`() {
+        val selected = item(1, MediaKind.IMAGE, 10)
+        assertNull(GalleryPresentation.retainSelection(
+            selected,
+            MediaPermissionSnapshot(fullImageAccess = true),
+            MediaCatalogResult.Available(listOf(selected.copy(modifiedEpochSeconds = 11))),
+        ))
+        assertNull(GalleryPresentation.retainSelection(
+            selected,
+            MediaPermissionSnapshot(fullVideoAccess = true),
+            MediaCatalogResult.Available(listOf(selected)),
+        ))
+    }
+
+    @Test
     fun `selection requires matching volume id and uri together`() {
         val selected = item(17, MediaKind.IMAGE, 10)
         val inconsistentCatalogItem = selected.copy(

@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ActivityScenario
 import java.util.concurrent.TimeUnit
 
@@ -30,6 +31,10 @@ internal class ComposeScreenProbe(private val scenario: ActivityScenario<MainAct
             ?: return@awaitNode false
         check(action()) { "Compose action for '$text' was not handled" }
         true
+    }
+
+    fun replaceInput(text: String) = awaitNode(null) { node ->
+        node.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(text)) == true
     }
 
     private fun awaitNode(text: String?, onMatch: (SemanticsNode) -> Boolean) {

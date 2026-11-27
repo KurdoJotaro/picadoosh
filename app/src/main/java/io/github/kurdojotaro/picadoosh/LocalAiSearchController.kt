@@ -83,16 +83,19 @@ internal class LocalAiSearchController(
         executor.execute {
             try {
                 when (artifactVerifier(modelFile)) {
-                    is ModelArtifactVerification.Verified -> publishIfCurrent(taskGeneration) {
-                        copy(
-                            modelStatus = if (runtime == null) {
-                                LocalAiModelStatus.VERIFIED
-                            } else {
-                                LocalAiModelStatus.READY
-                            },
-                            indexedCount = safeIndexCount(),
-                            failure = null,
-                        )
+                    is ModelArtifactVerification.Verified -> {
+                        val indexedCount = safeIndexCount()
+                        publishIfCurrent(taskGeneration) {
+                            copy(
+                                modelStatus = if (runtime == null) {
+                                    LocalAiModelStatus.VERIFIED
+                                } else {
+                                    LocalAiModelStatus.READY
+                                },
+                                indexedCount = indexedCount,
+                                failure = null,
+                            )
+                        }
                     }
                     ModelArtifactVerification.Missing -> publishIfCurrent(taskGeneration) {
                         copy(modelStatus = LocalAiModelStatus.MISSING, failure = LocalAiFailure.MODEL_UNAVAILABLE)
@@ -122,7 +125,7 @@ internal class LocalAiSearchController(
     fun startIndexingByUser(
         candidateSource: (MediaPermissionSnapshot, () -> Boolean) -> IndexCandidateInventoryResult,
     ) {
-        if (state.busy || closed) return
+        if (state.busy || state.modelStatus == LocalAiModelStatus.VERIFYING || closed) return
         val permissionAtStart = permissionProvider()
         if (!permissionAtStart.fullImageAccess && !permissionAtStart.selectedVisualAccess) {
             publish {
@@ -153,6 +156,7 @@ internal class LocalAiSearchController(
                 existingIndexedCount = 0,
                 resultItems = null,
                 searchAttempted = false,
+                submittedQuery = null,
                 failure = null,
             )
         }
@@ -214,22 +218,21 @@ internal class LocalAiSearchController(
     }
 
     fun clearSearchResultsByUser() {
-        if (state.busy || closed) return
-        generation.incrementAndGet()
+        if (state.submittedQuery == null || closed) return
+        if (state.taskStatus == LocalAiTaskStatus.SEARCHING) cancelByUser()
         publish {
             copy(
-                taskStatus = LocalAiTaskStatus.IDLE,
-                completed = 0,
-                total = 0,
-                succeededThisRun = 0,
-                failedThisRun = 0,
-                persistedThisRun = 0,
-                existingIndexedCount = 0,
+                taskStatus = if (busy) taskStatus else LocalAiTaskStatus.IDLE,
                 resultItems = null,
                 searchAttempted = false,
+                submittedQuery = null,
                 failure = null,
             )
         }
+    }
+
+    fun hideUnavailableSearchResult(item: MediaCatalogItem) {
+        publish { copy(resultItems = resultItems?.filterNot { it.item == item }) }
     }
 
     fun searchByUser(query: String, currentCatalog: List<MediaCatalogItem>) {
@@ -244,15 +247,19 @@ internal class LocalAiSearchController(
             () -> Boolean,
         ) -> IndexCandidateInventoryResult,
     ) {
-        if (state.busy || closed || query.isBlank()) return
+        val submitted = query.trim()
+        if (state.busy || state.modelStatus == LocalAiModelStatus.VERIFYING || closed ||
+            submitted.isEmpty()
+        ) return
         val taskGeneration = generation.incrementAndGet()
         val permissionAtStart = permissionProvider()
-        if (!permissionAtStart.canReadVisualMedia) {
+        if (!permissionAtStart.fullImageAccess && !permissionAtStart.selectedVisualAccess) {
             publish {
                 copy(
                     taskStatus = LocalAiTaskStatus.FAILED,
                     resultItems = null,
                     searchAttempted = true,
+                    submittedQuery = submitted,
                     failure = LocalAiFailure.PERMISSION_CHANGED,
                 )
             }
@@ -263,6 +270,7 @@ internal class LocalAiSearchController(
                 taskStatus = LocalAiTaskStatus.SEARCHING,
                 resultItems = null,
                 searchAttempted = true,
+                submittedQuery = submitted,
                 failure = null,
             )
         }
@@ -287,7 +295,7 @@ internal class LocalAiSearchController(
                 val activeRuntime = ensureRuntime(taskGeneration)
                 requireTaskActive(taskGeneration)
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
-                val vector = activeRuntime.embed(EmbeddingInput.Text(query.trim()))
+                val vector = activeRuntime.embed(EmbeddingInput.Text(submitted))
                 requireTaskActive(taskGeneration)
                 if (permissionProvider() != permissionAtStart) throw PermissionChangedException()
                 val currentImageKeys = currentCatalog.asSequence()
@@ -311,25 +319,20 @@ internal class LocalAiSearchController(
                 )
                 requireTaskActive(taskGeneration)
                 requirePermissionUnchanged(permissionAtStart)
-                publishIfCurrent(taskGeneration) {
+                publishSearchCompletion(taskGeneration) {
                     copy(
                         taskStatus = LocalAiTaskStatus.COMPLETED,
-                        indexedCount = safeIndexCount(),
+                        indexedCount = indexedStableKeys.size,
                         resultItems = resolved,
                         failure = null,
                     )
                 }
             } catch (_: TaskCancelledException) {
-                publishIfCurrent(taskGeneration) {
-                    copy(
-                        taskStatus = LocalAiTaskStatus.CANCELLED,
-                        resultItems = null,
-                        searchAttempted = true,
-                        failure = null,
-                    )
-                }
+                publishIfCurrent(taskGeneration) { searchCancelled() }
             } catch (failure: Throwable) {
-                publishFailure(taskGeneration, classify(failure))
+                publishSearchCompletion(taskGeneration) {
+                    copy(taskStatus = LocalAiTaskStatus.FAILED, failure = classify(failure))
+                }
             }
         }
     }
@@ -344,6 +347,7 @@ internal class LocalAiSearchController(
         publish {
             copy(
                 taskStatus = if (busy) LocalAiTaskStatus.CANCELLED else LocalAiTaskStatus.IDLE,
+                modelStatus = modelStatus.afterInterruptedInitialization(),
                 completed = 0,
                 total = 0,
                 succeededThisRun = 0,
@@ -352,6 +356,7 @@ internal class LocalAiSearchController(
                 existingIndexedCount = 0,
                 resultItems = null,
                 searchAttempted = false,
+                submittedQuery = null,
                 failure = null,
             )
         }
@@ -665,6 +670,29 @@ internal class LocalAiSearchController(
         publishIfCurrent(taskGeneration) {
             copy(taskStatus = LocalAiTaskStatus.FAILED, failure = failure)
         }
+    }
+
+    private fun publishSearchCompletion(
+        taskGeneration: Long,
+        transform: LocalAiSearchUiState.() -> LocalAiSearchUiState,
+    ) {
+        publishIfCurrent(taskGeneration) {
+            if (cancelRequested) searchCancelled() else transform()
+        }
+    }
+
+    private fun LocalAiSearchUiState.searchCancelled() = copy(
+        taskStatus = if (submittedQuery == null) LocalAiTaskStatus.IDLE else LocalAiTaskStatus.CANCELLED,
+        modelStatus = modelStatus.afterInterruptedInitialization(),
+        resultItems = null,
+        searchAttempted = submittedQuery != null,
+        failure = null,
+    )
+
+    private fun LocalAiModelStatus.afterInterruptedInitialization() = when (this) {
+        LocalAiModelStatus.VERIFYING -> LocalAiModelStatus.UNCHECKED
+        LocalAiModelStatus.INITIALIZING -> LocalAiModelStatus.VERIFIED
+        else -> this
     }
 
     private fun publishIfCurrent(

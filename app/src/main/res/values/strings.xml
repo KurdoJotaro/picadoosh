@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="photo_categories_action">Kategorilere ekle</string>
+    <string name="photo_categories_description">Bu fotoğraf için bir veya daha fazla kişisel kategori seçin. Önceki kararlar korunur.</string>
+    <string name="photo_categories_empty">Henüz kişisel kategoriniz yok. Kategoriler sekmesinden bir kategori oluşturabilirsiniz.</string>
+    <string name="photo_categories_loading">Kategoriler kontrol ediliyor…</string>
+    <string name="photo_categories_saved">Fotoğraf seçtiğiniz kategorilere eklendi.</string>
+    <string name="photo_categories_unavailable">Fotoğraf artık doğrulanamıyor. Galeri’yi yenileyip fotoğrafı yeniden açın.</string>
+    <string name="photo_categories_conflict">Kategori kararları değişti. Güncel listeyi inceleyip tekrar seçin.</string>
+    <string name="photo_categories_store_failure">Kategori kayıtlarına erişilemedi. Daha sonra tekrar deneyin.</string>
+    <string name="photo_categories_member">Bu kategoride</string>
+    <string name="photo_categories_rejected">Daha önce reddedildi</string>
+    <string name="photo_categories_unverified">Önceki medya kimliği farklı</string>
+    <string name="photo_categories_save">Seçilenlere ekle</string>
+    <string name="photo_categories_skip">Atla</string>
+    <string name="photo_categories_done">Tamam</string>
     <string name="app_name">Picadoosh</string>
     <string name="gallery_title">Galeri</string>
     <string name="navigation_gallery">Galeri</string>
@@ -113,7 +127,15 @@
     <string name="local_ai_cancel">İptal et</string>
     <string name="local_ai_query_label">Türkçe fotoğraf araması</string>
     <string name="local_ai_search">Yerel olarak ara</string>
-    <string name="local_ai_clear_results">AI sonuçlarını kapat ve galeriye dön</string>
+    <string name="local_ai_clear_results">Sonuçları temizle</string>
+    <string name="local_ai_clear_query">Sil</string>
+    <string name="local_ai_show_index_controls">Model ve indeks ayarları</string>
+    <string name="local_ai_hide_index_controls">Model ve indeks ayarlarını kapat</string>
+    <string name="local_ai_photo_permission_required">Arama için fotoğraf erişimi verin.</string>
+    <string name="local_ai_search_model_required">Arama için çevrimdışı modeli Model ve indeks ayarları’ndan doğrulayın. Galeri model olmadan çalışır.</string>
+    <string name="local_ai_search_index_required">Fotoğraflar henüz indekslenmedi. Model ve indeks ayarları’ndan indekslemeyi başlatabilirsiniz.</string>
+    <string name="local_ai_search_prompt">Aramak istediğiniz fotoğrafı tarif edin.</string>
+    <string name="local_ai_search_submit_prompt">Yeni sonuçlar için Yerel olarak ara’ya dokunun.</string>
     <string name="local_ai_show_more">Diğer sıralı adayları göster (%1$d)</string>
     <string name="local_ai_show_best_only">Yalnız güçlü adayları göster</string>
     <string name="local_ai_progress">İşlenen: %1$d / %2$d • başarılı: %3$d • başarısız: %4$d • kalıcı checkpoint: %5$d • önceden mevcut: %6$d</string>
@@ -133,7 +155,7 @@
     <string name="local_ai_status_searching">Türkçe sorgu cihazda işleniyor…</string>
     <string name="local_ai_status_cancelled">İşlem iptal edildi; otomatik yeniden deneme yapılmadı.</string>
     <string name="local_ai_status_ready">Yerel indeks kaydı: %1$d. Aramada yalnız güncel ve erişilebilir fotoğraflar gösterilir.</string>
-    <string name="local_ai_current_candidate_pool">Güncel katalogla eşleşen ve okunabilen indeks kaydı: %1$d.</string>
+    <string name="local_ai_current_candidate_pool">Bu aramada gösterilebilen fotoğraf: %1$d.</string>
     <string name="local_ai_failure_model">Model yok veya bütünlük doğrulaması başarısız. Hiçbir fotoğraf işlenmedi.</string>
     <string name="local_ai_failure_permission">Medya erişimi değişti; işlem güvenli biçimde durdu.</string>
     <string name="local_ai_failure_media">Bir fotoğraf artık okunamıyor veya revizyonu değişti; otomatik yeniden deneme yok.</string>

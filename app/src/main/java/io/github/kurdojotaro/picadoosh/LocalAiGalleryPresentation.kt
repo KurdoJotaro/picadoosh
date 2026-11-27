@@ -2,6 +2,7 @@ package io.github.kurdojotaro.picadoosh
 
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 
 internal sealed interface LocalAiGalleryContent {
     data object Gallery : LocalAiGalleryContent
@@ -35,15 +36,32 @@ internal object LocalAiGalleryPresentation {
         state.failure?.let { failure -> return LocalAiGalleryContent.Failed(failure) }
         if (!permissionGranted) return LocalAiGalleryContent.PermissionRequired
         if (catalogLoading) return LocalAiGalleryContent.CatalogLoading
-        val available = catalogResult as? MediaCatalogResult.Available
-            ?: return LocalAiGalleryContent.CatalogState(catalogResult)
+        if (catalogResult != null && catalogResult !is MediaCatalogResult.Available) {
+            return LocalAiGalleryContent.CatalogState(catalogResult)
+        }
         val current = LocalAiSearchPresentation.retainCurrentImages(
             rankedImages = state.resultItems.orEmpty(),
-            currentCatalog = available.items,
+            currentCatalog = (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty(),
         )
         if (current.isEmpty()) return LocalAiGalleryContent.NoResults
         return LocalAiGalleryContent.Results(
             LocalAiSearchPresentation.displayRankedImages(current, expanded).map { it.item },
         )
+    }
+
+    fun retainSelection(
+        selected: MediaCatalogItem?,
+        permission: MediaPermissionSnapshot,
+        state: LocalAiSearchUiState,
+        catalogResult: MediaCatalogResult?,
+    ): MediaCatalogItem? {
+        selected ?: return null
+        if (state.busy || (!permission.fullImageAccess && !permission.selectedVisualAccess)) return null
+        if (catalogResult != null && catalogResult !is MediaCatalogResult.Available) return null
+        val selectedResult = state.resultItems.orEmpty().firstOrNull { it.item == selected } ?: return null
+        return LocalAiSearchPresentation.retainCurrentImages(
+            rankedImages = listOf(selectedResult),
+            currentCatalog = (catalogResult as? MediaCatalogResult.Available)?.items.orEmpty(),
+        ).firstOrNull()?.item
     }
 }

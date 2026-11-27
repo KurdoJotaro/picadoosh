@@ -3,10 +3,49 @@ package io.github.kurdojotaro.picadoosh
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LocalAiGalleryPresentationTest {
+    @Test
+    fun editedOrClearedQueryCannotDisplayPreviousResultsOrTheirFailure() {
+        val completed = LocalAiSearchUiState(
+            taskStatus = LocalAiTaskStatus.COMPLETED,
+            searchAttempted = true,
+            submittedQuery = "deniz",
+            resultItems = listOf(result(1)),
+        )
+        assertEquals(LocalAiGalleryContent.Gallery, content(completed.forQuery("dağ")))
+        assertEquals(LocalAiGalleryContent.Gallery, content(completed.forQuery("")))
+        assertEquals(completed, completed.forQuery(" deniz "))
+        val failed = completed.copy(resultItems = null, failure = LocalAiFailure.RUNTIME_ERROR)
+        assertEquals(null, failed.forQuery("ağaç").failure)
+    }
+
+    @Test
+    fun independentSearchResultOpensOutsideGalleryAndRejectsAnyKnownStaleRevision() {
+        val selected = image(614)
+        val state = LocalAiSearchUiState(
+            taskStatus = LocalAiTaskStatus.COMPLETED,
+            searchAttempted = true,
+            resultItems = listOf(result(614)),
+        )
+        val permission = MediaPermissionSnapshot(fullImageAccess = true)
+        assertEquals(selected, LocalAiGalleryPresentation.retainSelection(
+            selected, permission, state, MediaCatalogResult.Available(emptyList()),
+        ))
+        assertEquals(selected, LocalAiGalleryPresentation.retainSelection(
+            selected, permission, state, null,
+        ))
+        assertEquals(null, LocalAiGalleryPresentation.retainSelection(
+            selected, permission, state, MediaCatalogResult.Available(listOf(image(614, revision = 2))),
+        ))
+        assertEquals(null, LocalAiGalleryPresentation.retainSelection(
+            selected, MediaPermissionSnapshot(fullVideoAccess = true), state, null,
+        ))
+    }
+
     @Test
     fun independentSearchResultsSurviveGalleryWindowsSortAndEmptyVideoFilter() {
         val all = (1L..614L).map { image(it) }

@@ -1,5 +1,29 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCT-COMPLETION-01 — 2026-11-27 / Europe-Istanbul
+
+- **Worker ve kapsam:** `codex-root-product-completion-01` / Android ürün akışları ve güvenlik / `task/PRODUCT-COMPLETION-01`. Windows terminali, ayrı ve temiz worktree, doğrulanmış GitHub `main` tabanı `8d7905b6a544c1f7bdaa81f8768e6f8676c39539`. Korunan AVD ve fiziksel telefon kapsam dışıdır.
+- **Ürün kapısı:** (1) QA-01 sonrasında fotoğraftan doğrudan organizasyon ve kesintisiz sorgu düzenleme günlük kullanımı tamamlar. (2) Viewer'dan çoklu kategori seçimi ve Akıllı'da yerinde yeni arama eklenir. (3) Mevcut SQLite kararları, yedek biçimi, Compose viewer ve çevrimdışı arama kullanılır. (4) Yeni katman, DB, model veya tasarım sistemi gerekmez. (5) Eklenti niteliğinde açık insan kararı, güncel exact medya ve izin kontrolü; silme, overwrite ve dosya mutasyonu yok. (6) Karar atomikliği, stale/izin, arama yarışları, JVM/build/lint, API 35 ve regresyon testleri. (7) Disposable API 35'te fotoğraf → kategori → aynı viewer ve ardışık sorgu kabulü. (8) Araç zinciri ve bağımlılıklar sabit. F-04/F-11/F-12/F-13, T-03/T-04/T-12 ve UX-NAV-01 korunur.
+
+| Alan | Durum | Gözlem |
+|---|---|---|
+| Galeri ve Viewer, F-11, F-13, T-06 | IMPLEMENTED | Galeri-first, fotoğraf/video, sayfalama, kaynak klasörleri, toplu öneri incelemesi ve üç widget. Fotoğraf türü/kimlik/revizyon denetimi güçlendirildi. |
+| F-04 kişisel kategoriler | IMPLEMENTED | AI önerileri ve mevcut SQLite'a yazılan fotoğraf merkezli çoklu kategori ekleme. Atla ve Geri yazmaz. Üyelik, ret ve belirsiz eski kimlik görünür ve korunur. |
+| F-12 anlamsal arama | IMPLEMENTED | Akıllı ekranında düzenle/sil/yeni arama. Sorgu değişince eski sonuçlar kalkar; halen çalışan native çağrı bitene kadar yeni inference başlamaz. Arşiv relevance, native gecikme ve AI-LANG-01 açık. |
+| F-02 benzerlik grupları | PARTIAL | Kategori önerileri görsel benzerliği kullanır. Bağımsız benzerlik grupları UX'i eksik. |
+| F-14, F-15 | PARTIAL | Filtre/sıralama ve açık tarama var. Birleşik/kayıtlı filtreler ile klasör/medya türü/motor tarama kapsamı sonraki ürün dilimine kalır. |
+| F-03, F-05 | BLOCKED | Hazır taksonomi/atama kararı ve yüz modeli/M0-05 kabulü açık. Resmî v0.1/REL kapısı açık. |
+| F-01, F-06–F-09 | DEFERRED | Birebir kopya, OCR, video AI, boyut analizi ve diğer fiziksel albümler önceki plana göre ertelenmiştir. |
+| F-10 | DEFERRED | Onaylı planın kapsam dışı kalite tespiti. |
+| T-01/T-13/ST-01; T-02/T-03/T-04/T-12 | PARTIAL | Taşıma ve Undo yalnız sentetik debug. Şifreli yerel SAF yedek/restore mevcut; otomatik tetikleme, 3/7/4 koruma ve kapsamlı kurtarma açık. |
+| T-05/T-07/T-08/T-10/T-11 | PARTIAL | Yerel tanılama, açık indeks başlat/duraklat/iptal, hash doğrulamalı yerel model ve MediaStore/yerel SAF yedeği var. Arka plan kaynak politikası, redakte uzaktan rapor, model edinim UI'si ve kullanıcı seçmeli SAF medya kapsamı bu değişikliğe dahil değildir. |
+| T-09/T-14 ve cihaz/release | NEEDS_VERIFICATION | Kimlik kanıtı ve önceki QA-01 kabulü korunur. Tam fiziksel arşiv gezintisi, kontrollü uzun kaydırma, OEM D2D ve güç kesintisi NOT RUN kalır. |
+
+- **Uygulama:** `CategoryController`, `PhotoCategoriesDialog` ve mevcut SQLite batch transaction'ı exact fotoğraf için seçilen kategorilere `ACCEPTED_LABEL` (vector-space kanıtı null) ekler. Aynı veri modeli ve karar saklama biçimi şifreli add-only backup/restore ile uyumlu. Akıllı sorgu düzenleme ve iptal `LocalAiSearchController` içinde tek worker ile korunur. Akıllı viewer Galeri sayfasından bağımsız çalışır ve açılmadan önce exact Fotoğraf URI/revizyon/izin yeniden denetlenir. Mevcut grid, thumbnail cache, global sıralama/sayfalama ve kaynak klasörleri korunur.
+- **Doğrulama:** `gradlew testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest lintDebug lintRelease --offline` PASS. JVM 292/292; app lint debug/release 0 hata, 13 uyarı, 3 hint. Debug/release/test APK ve release manifest/paket denetimi PASS. Scoped hedefli API 35: gerçek SQLite + restore/Android JCA 12, exact sentetik MediaStore fotoğrafı ve stale revizyon/URI 1, kontrollü arama/index lifecycle ve Compose 7, 12k metadata/Galeri/navigation/widget/lifecycle 8, 10k indeks 4: toplam 32/32 PASS. İlk koştaki kütüphane runner kullanıcı kimliği ve açılır model paneli test adımı düzeltildikten sonra ilgili gruplar tekrar PASS.
+- **Ölçüm:** Aynı disposable API 35/x86_64 koşusunda kontrollü runtime + tek vektör 31 ms; sentetik 10k vektör reopen 325 ms ve Top100 arama 622 ms. Model dosyası bu test AVD'sinde yoktu. Gerçek LiteRT inference gecikmesi ve aynı koşullarda fiziksel cihaz performans karşılaştırması NOT RUN. Bu nedenle yazarken otomatik inference yerine düğme/IME araması seçildi. Arama kalitesi ölçülmedi.
+- **Teslim:** Debug APK 84.025.957 bayt, SHA-256 `93485C30FD8DB496689F3A8A6B145CD0EC5AD7EAE35FB30B55BF4C642451B867`. GitHub depo Private, Actions disabled ve CI NOT RUN. Xiaomi, korunan AVD, kullanıcı medyası, var olan model/indeks ve kararlar bu görevde açılmadı. Disposable fixture yalnız kendi sentetik kaydı ve ayrı test DB'leri ile çalıştı. İnsan GUI kabulü, gerçek SAF manuel etiket döngüsü, gerçek model, OEM D2D, uzun fiziksel arşiv gezintisi ve güç kesintisi NOT RUN. Hedef `main` PR'ı kullanıcı kabulü için açık kalır.
+
 ## QA-01 Xiaomi kullanıcı kabulü ve teslim kapısı — 2026-11-27 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-qa01-xiaomi-layout-20261127`, Android cihaz kabulü ve GitHub teslimi, `QA-01` / PR #16.

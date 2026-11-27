@@ -101,14 +101,9 @@ object GalleryPresentation {
         catalogResult: MediaCatalogResult?,
     ): MediaCatalogItem? {
         selected ?: return null
-        if (!permission.canReadVisualMedia) return null
+        if (!permission.allows(selected.kind)) return null
         val available = catalogResult as? MediaCatalogResult.Available ?: return null
-        return available.items.firstOrNull { candidate ->
-            candidate.volumeName == selected.volumeName &&
-                candidate.mediaStoreId == selected.mediaStoreId &&
-                candidate.contentUri == selected.contentUri &&
-                candidate.kind == selected.kind
-        }
+        return available.items.firstOrNull { it.sameRevisionAs(selected) }
     }
 }
 

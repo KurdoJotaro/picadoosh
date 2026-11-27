@@ -174,6 +174,40 @@ class SQLiteUserCategoryStoreInstrumentedTest {
     }
 
     @Test
+    fun manualSamePhotoInTwoCategoriesReopensAtomicallyAndPreservesRejection() {
+        val name = testDatabase("manual_categories")
+        val first = category("Seyahat", "manual-first")
+        val second = category("Aile", "manual-second")
+        val target = media(2001)
+        val firstLabel = decision(first.id, target, CategoryDecisionKind.ACCEPTED_LABEL)
+            .copy(evidenceVectorSpaceId = null)
+        val secondLabel = firstLabel.copy(categoryId = second.id)
+        val rejected = decision(second.id, media(2002), CategoryDecisionKind.REJECTED_SUGGESTION)
+
+        SQLiteUserCategoryStore.createForTest(context, name).use { store ->
+            assertEquals(UserCategoryWriteResult.Applied, store.createWithPositiveExample(
+                first, decision(first.id, media(1), CategoryDecisionKind.POSITIVE_EXAMPLE),
+            ))
+            assertEquals(UserCategoryWriteResult.Applied, store.createWithPositiveExample(
+                second, decision(second.id, media(2), CategoryDecisionKind.POSITIVE_EXAMPLE),
+            ))
+            assertEquals(UserCategoryWriteResult.Applied, store.recordDecision(rejected))
+            assertEquals(UserCategoryWriteResult.Conflict, store.recordDecisions(listOf(
+                firstLabel, rejected.copy(kind = CategoryDecisionKind.ACCEPTED_LABEL),
+            )))
+            val afterConflict = (store.readAll() as UserCategoryReadResult.Success).snapshot
+            assertTrue(afterConflict.decisions.none { it.media == target })
+            assertEquals(UserCategoryWriteResult.Applied, store.recordDecisions(listOf(firstLabel, secondLabel)))
+            assertEquals(UserCategoryWriteResult.NoChanges, store.recordDecisions(listOf(firstLabel, secondLabel)))
+        }
+        SQLiteUserCategoryStore.createForTest(context, name).use { store ->
+            val snapshot = (store.readAll() as UserCategoryReadResult.Success).snapshot
+            assertEquals(setOf(firstLabel, secondLabel), snapshot.decisions.filter { it.media == target }.toSet())
+            assertEquals(rejected, snapshot.decisions.single { it.media == rejected.media })
+        }
+    }
+
+    @Test
     fun unknownSchemaVersionIsRejectedWithoutDeletingDatabase() {
         val name = testDatabase("schema")
         SQLiteUserCategoryStore.createForTest(context, name).use { store ->
