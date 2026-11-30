@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCT-COMPLETION-01 SAF yalnız-yazma uyumluluk düzeltmesi — 2026-11-30 / Europe-Istanbul
+
+- **Worker / görev / durum:** `codex-root-product-completion-01-acceptance` / disposable API 35 SAF export kabul engeli / `IMPLEMENTED — AUTOMATED PASS — USER SAF RETEST PENDING`.
+- **Kanıtlanan kök neden:** Tek sahipli descriptor düzeltmesinden sonra kullanıcı gerçek sistem dosya seçicisinde aynı fail-closed export hatasını yeniden doğruladı. Android `ContentResolver` sözleşmesi, sağlayıcı esnekliği için mümkünse yalnız `r` veya `w` erişimi kullanılmasını ister; mevcut store gereksiz biçimde seek edilebilir okuma+yazma `rwt` tanıtıcısı ve `fsync` talep ediyordu. Yalnız yazma kabul eden izole test provider'ında mevcut yol gerçek Android'de kırmızı doğrulandı (`1 test / 1 failure`).
+- **En küçük düzeltme:** `AndroidBackupDocumentStore`, `ContentResolver.openOutputStream(uri, "wt")` ile exclusive/truncate yazma kullanır; ham `ParcelFileDescriptor`, seek ve `fsync` bağımlılığı kaldırıldı. Çıktı kapanmadan başarı dönülmez. Controller'ın kapanış sonrası aynı URI'yi yeniden okuma, şifreyi doğrulama ve exact snapshot eşitliği kapıları değişmeden zorunludur; allowlist, yedek biçimi, parola, medya kimliği ve restore semantiği değişmedi.
+- **Doğrulama:** Kırmızı test düzeltme sonrasında normal provider + yalnız-yazma provider için **2/2 API 35 PASS**. Tam JVM **292/292 PASS**, failure/error/skipped `0`; debug/release APK, Android-test APK ve debug/release lint `PASS` (`0 error`, mevcut 22 bulgu). `git diff --check` PASS. Debug APK SHA-256 `8E5B206CFBCED47298BDBAAF862323D50DA27103C5D4E5ED44CA36908471E144`.
+- **Veri ve açık kapı:** Yalnız `Picadoosh-DEV04-Disposable-API35-20261121` kullanıldı; `install -r` UID `10209` ve mevcut kategori DB'sini korudu. Korunan AVD, Xiaomi, gerçek medya/model/indeks/kararlar değişmedi. Gerçek Android sistem dosya seçicisi export/read-back sonucu kullanıcı tarafından doğrulanana kadar PR #17 merge edilmez.
+
 ## PRODUCT-COMPLETION-01 SAF yedek kabul düzeltmesi — 2026-11-28 / Europe-Istanbul
 
 - **Worker / görev / durum:** `codex-root-product-completion-01-acceptance` / disposable API 35 SAF yedek kabul engeli / `IMPLEMENTED — AUTOMATED PASS — USER SAF RETEST PENDING — PR UPDATE PENDING`.

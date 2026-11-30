@@ -21,6 +21,9 @@ public final class TestBackupDocumentProvider extends ContentProvider {
         String name = candidate != null && candidate.matches("[A-Za-z0-9_-]{1,64}")
                 ? candidate
                 : "test";
+        if ("write-only".equals(name) && mode.contains("r") && mode.contains("w")) {
+            throw new FileNotFoundException("Test provider accepts exclusive writes only");
+        }
         File file = new File(requireContextCacheDir(), "backup-document-" + name + ".bin");
         int flags = mode.indexOf('w') >= 0
                 ? ParcelFileDescriptor.MODE_CREATE

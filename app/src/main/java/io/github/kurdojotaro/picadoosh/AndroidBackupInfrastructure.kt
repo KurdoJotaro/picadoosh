@@ -3,7 +3,6 @@ package io.github.kurdojotaro.picadoosh
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import io.github.kurdojotaro.picadoosh.core.contracts.CategoryDecision
 import io.github.kurdojotaro.picadoosh.core.contracts.CategoryMediaIdentity
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
@@ -22,17 +21,16 @@ internal class AndroidBackupDocumentStore(
         return try {
             val uri = Uri.parse(documentId)
             if (!uri.isApprovedLocalBackupDocument(approvedAuthorities)) return false
-            val descriptor = contentResolver.openFileDescriptor(uri, "rwt") ?: return false
-            ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
+            val output = contentResolver.openOutputStream(uri, "wt") ?: return false
+            output.use {
                 var offset = 0
                 while (offset < bytes.size) {
                     if (Thread.currentThread().isInterrupted) return false
                     val count = minOf(DEFAULT_BUFFER_SIZE, bytes.size - offset)
-                    output.write(bytes, offset, count)
+                    it.write(bytes, offset, count)
                     offset += count
                 }
-                output.flush()
-                output.fd.sync()
+                it.flush()
             }
             true
         } catch (_: IOException) {
