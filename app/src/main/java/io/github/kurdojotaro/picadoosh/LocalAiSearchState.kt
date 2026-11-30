@@ -48,6 +48,7 @@ data class LocalAiSearchUiState(
     val resultItems: List<LocalAiSearchResult>? = null,
     val searchAttempted: Boolean = false,
     val failure: LocalAiFailure? = null,
+    val submittedQuery: String? = null,
 ) {
     val busy: Boolean
         get() = taskStatus == LocalAiTaskStatus.INDEXING ||
@@ -60,6 +61,13 @@ data class LocalAiSearchUiState(
         get() = modelStatus == LocalAiModelStatus.VERIFIED ||
             modelStatus == LocalAiModelStatus.READY
 }
+
+internal fun LocalAiSearchUiState.forQuery(draft: String): LocalAiSearchUiState =
+    if (submittedQuery == null || submittedQuery == draft.trim()) {
+        this
+    } else {
+        copy(resultItems = null, searchAttempted = false, failure = null)
+    }
 
 data class LocalAiSearchResult(
     val item: MediaCatalogItem,

@@ -51,6 +51,7 @@ class AtomicEncryptedSnapshotFileStore internal constructor(
         }
         val partial = File(parent, destination.name + PARTIAL_SUFFIX)
         val previousExists = destination.isFile
+        val canonicalSnapshot = snapshot.copy(records = snapshot.canonicalRecords())
         return try {
             if (partial.exists() && !partial.delete()) return SnapshotFileWriteResult.Failure
             val encrypted = codec.encrypt(snapshot, recoveryPassword)
@@ -61,7 +62,7 @@ class AtomicEncryptedSnapshotFileStore internal constructor(
             }
             faultInjector.failAt(SnapshotWritePhase.AFTER_PARTIAL_WRITE)
             val verification = codec.decrypt(partial.readBytes(), recoveryPassword)
-            if (verification !is MetadataSnapshotReadResult.Success || verification.snapshot != snapshot) {
+            if (verification !is MetadataSnapshotReadResult.Success || verification.snapshot != canonicalSnapshot) {
                 partial.delete()
                 return if (previousExists) {
                     SnapshotFileWriteResult.PreviousSnapshotPreserved
@@ -78,7 +79,7 @@ class AtomicEncryptedSnapshotFileStore internal constructor(
                 StandardCopyOption.REPLACE_EXISTING,
             )
             val committed = codec.decrypt(destination.readBytes(), recoveryPassword)
-            if (committed is MetadataSnapshotReadResult.Success && committed.snapshot == snapshot) {
+            if (committed is MetadataSnapshotReadResult.Success && committed.snapshot == canonicalSnapshot) {
                 SnapshotFileWriteResult.Verified
             } else {
                 SnapshotFileWriteResult.Failure

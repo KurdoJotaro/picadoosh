@@ -141,9 +141,8 @@ class SQLiteUserCategoryStore private constructor(
 
     override fun recordDecisions(decisions: List<CategoryDecision>): UserCategoryWriteResult {
         if (decisions.isEmpty()) return UserCategoryWriteResult.NoChanges
-        val categoryId = decisions.first().categoryId
-        if (decisions.any { it.categoryId != categoryId }) return UserCategoryWriteResult.Failure
-        if (decisions.map { it.media.stableKey }.distinct().size != decisions.size) {
+        val categoryIds = decisions.mapTo(hashSetOf()) { it.categoryId }
+        if (decisions.mapTo(hashSetOf()) { it.categoryId to it.media.stableKey }.size != decisions.size) {
             return UserCategoryWriteResult.Failure
         }
         val database = writableDatabaseOrNull() ?: return UserCategoryWriteResult.Failure
@@ -152,13 +151,13 @@ class SQLiteUserCategoryStore private constructor(
         try {
             database.beginTransaction()
             started = true
-            if (!database.categoryExists(categoryId)) {
+            if (categoryIds.any { !database.categoryExists(it) }) {
                 result = UserCategoryWriteResult.MissingCategory
             } else {
                 val pending = mutableListOf<CategoryDecision>()
                 var conflict: UserCategoryWriteResult? = null
                 for (decision in decisions) {
-                    val existing = database.readDecision(categoryId, decision.media)
+                    val existing = database.readDecision(decision.categoryId, decision.media)
                     when {
                         existing?.hasSameIntentAs(decision) == true -> Unit
                         existing != null && existing.media != decision.media -> {

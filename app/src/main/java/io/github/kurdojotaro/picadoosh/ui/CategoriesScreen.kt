@@ -74,6 +74,7 @@ internal fun CategoriesScreen(
     onLoadNextCatalogPage: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
+    onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
     onCreateCategory: (String, MediaCatalogItem) -> Unit,
     onAcceptSuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
     onRejectSuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
@@ -106,7 +107,9 @@ internal fun CategoriesScreen(
 
     Surface(modifier = modifier.fillMaxSize()) {
         when {
-            selectedItem != null -> MediaViewer(selectedItem, thumbnailLoader, onCloseViewer)
+            selectedItem != null -> MediaViewer(
+                selectedItem, thumbnailLoader, onCloseViewer, onEditPhotoCategories,
+            )
             source != null -> MediaCollectionScreen(
                 title = source.displayName,
                 items = source.items,

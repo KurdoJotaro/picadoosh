@@ -9,31 +9,30 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.storage.EncryptedMetadataSnapshotCodec
 import java.io.ByteArrayOutputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 
 internal class AndroidBackupDocumentStore(
     private val contentResolver: ContentResolver,
+    private val approvedAuthorities: Set<String> = APPROVED_LOCAL_BACKUP_AUTHORITIES,
 ) : BackupDocumentStore {
     override fun write(documentId: String, bytes: ByteArray): Boolean {
         return try {
             val uri = Uri.parse(documentId)
-            if (!uri.isApprovedLocalBackupDocument()) return false
-            contentResolver.openFileDescriptor(uri, "rwt")?.use { descriptor ->
-                FileOutputStream(descriptor.fileDescriptor).use { output ->
-                    var offset = 0
-                    while (offset < bytes.size) {
-                        if (Thread.currentThread().isInterrupted) return false
-                        val count = minOf(DEFAULT_BUFFER_SIZE, bytes.size - offset)
-                        output.write(bytes, offset, count)
-                        offset += count
-                    }
-                    output.flush()
-                    output.fd.sync()
+            if (!uri.isApprovedLocalBackupDocument(approvedAuthorities)) return false
+            val output = contentResolver.openOutputStream(uri, "wt") ?: return false
+            output.use {
+                var offset = 0
+                while (offset < bytes.size) {
+                    if (Thread.currentThread().isInterrupted) return false
+                    val count = minOf(DEFAULT_BUFFER_SIZE, bytes.size - offset)
+                    it.write(bytes, offset, count)
+                    offset += count
                 }
-            } != null
+                it.flush()
+            }
+            true
         } catch (_: IOException) {
             false
         } catch (_: SecurityException) {
@@ -46,7 +45,7 @@ internal class AndroidBackupDocumentStore(
     override fun read(documentId: String): BackupDocumentReadResult {
         return try {
             val uri = Uri.parse(documentId)
-            if (!uri.isApprovedLocalBackupDocument()) {
+            if (!uri.isApprovedLocalBackupDocument(approvedAuthorities)) {
                 return BackupDocumentReadResult.MissingOrUnreadable
             }
             val input = contentResolver.openInputStream(uri)
@@ -216,11 +215,14 @@ internal class InstallationIdentityStore(context: Context) {
 
 private fun MediaCatalogItem.backupStableKey(): String = "$volumeName:$mediaStoreId"
 
-private fun Uri.isApprovedLocalBackupDocument(): Boolean = authority in setOf(
+private val APPROVED_LOCAL_BACKUP_AUTHORITIES = setOf(
     "com.android.externalstorage.documents",
     "com.android.providers.downloads.documents",
     "com.android.providers.media.documents",
 )
+
+private fun Uri.isApprovedLocalBackupDocument(approvedAuthorities: Set<String>): Boolean =
+    authority in approvedAuthorities
 
 private fun MediaCatalogItem.matches(identity: CategoryMediaIdentity): Boolean =
     volumeName == identity.volumeName &&

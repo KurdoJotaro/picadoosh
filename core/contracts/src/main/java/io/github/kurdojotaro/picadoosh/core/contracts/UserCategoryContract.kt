@@ -144,7 +144,7 @@ interface UserCategoryStore : AutoCloseable {
     fun recordDecision(decision: CategoryDecision): UserCategoryWriteResult
 
     /**
-     * Atomically records an explicit set of human decisions for one category. Same-intent replays
+     * Atomically records an explicit set of human decisions. Same-intent replays
      * are idempotent. If any item conflicts, none of the new decisions may be persisted.
      */
     fun recordDecisions(decisions: List<CategoryDecision>): UserCategoryWriteResult

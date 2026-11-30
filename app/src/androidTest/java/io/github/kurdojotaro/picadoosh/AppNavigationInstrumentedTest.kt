@@ -65,6 +65,9 @@ class AppNavigationInstrumentedTest {
             screen.clickText("Kişiler")
             screen.awaitText("Yüz modeli ve kişi kümeleri")
             screen.clickText("Yerel AI aramayı aç")
+            screen.awaitText("Türkçe fotoğraf araması")
+            screen.scrollVerticallyBy(160f)
+            screen.clickText("Model ve indeks ayarları")
             screen.awaitText("Fotoğraflar otomatik indekslenmez")
         } finally {
             scenario.close()

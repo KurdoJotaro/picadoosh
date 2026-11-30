@@ -31,25 +31,33 @@ class SQLiteUserCategoryRestoreInstrumentedTest {
     fun restorePlanCommitsAtomicallyAndSurvivesReopen() {
         val category = category()
         val decision = decision(category.id)
+        val manualLabel = decision.copy(
+            media = decision.media.copy(
+                mediaStoreId = 203,
+                contentUri = "content://media/external_primary/images/media/203",
+            ),
+            kind = CategoryDecisionKind.ACCEPTED_LABEL,
+            evidenceVectorSpaceId = null,
+        )
         val empty = UserCategorySnapshot(emptyList(), emptyList())
         val plan = UserCategoryRestorePlan(
             expectedCurrent = empty,
             categoriesToAdd = listOf(category),
-            decisionsToAdd = listOf(decision),
+            decisionsToAdd = listOf(decision, manualLabel),
             unchangedCount = 0,
             conflictEntityIds = emptyList(),
             reviewEntityIds = emptyList(),
         )
         SQLiteUserCategoryStore.createForTest(context, databaseName).use { store ->
             assertEquals(
-                UserCategoryRestoreApplyResult.Applied(1, 1),
+                UserCategoryRestoreApplyResult.Applied(1, 2),
                 store.applyRestorePlan(plan),
             )
         }
         SQLiteUserCategoryStore.createForTest(context, databaseName).use { reopened ->
             assertEquals(
                 UserCategoryReadResult.Success(
-                    UserCategorySnapshot(listOf(category), listOf(decision)),
+                    UserCategorySnapshot(listOf(category), listOf(decision, manualLabel)),
                 ),
                 reopened.readAll(),
             )

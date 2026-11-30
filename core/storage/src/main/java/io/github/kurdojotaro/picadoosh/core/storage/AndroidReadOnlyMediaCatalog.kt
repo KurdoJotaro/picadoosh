@@ -22,8 +22,8 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaUriReadability
 import io.github.kurdojotaro.picadoosh.core.contracts.ReadOnlyMediaCatalog
 
 class AndroidReadOnlyMediaCatalog(
-    context: Context,
-    contentResolver: ContentResolver,
+    private val context: Context,
+    private val contentResolver: ContentResolver,
 ) : ReadOnlyMediaCatalog {
     private val delegate = ReadOnlyMediaCatalogService(
         AndroidMediaStoreQuerySource(context.applicationContext, contentResolver),
@@ -44,6 +44,41 @@ class AndroidReadOnlyMediaCatalog(
 
     override fun checkReadability(item: MediaCatalogItem): MediaUriReadability =
         delegate.checkReadability(item)
+
+    /** Verify the exact snapshot without relying on any loaded Gallery or category window. */
+    fun isCurrentReadableImage(item: MediaCatalogItem): Boolean {
+        if (item.kind != MediaKind.IMAGE) return false
+        return try {
+            if (item.volumeName !in MediaStore.getExternalVolumeNames(context)) return false
+            val uri = ContentUris.withAppendedId(
+                MediaStore.Images.Media.getContentUri(item.volumeName),
+                item.mediaStoreId,
+            )
+            if (uri.toString() != item.contentUri) return false
+            val matches = contentResolver.query(
+                uri,
+                arrayOf(
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.VOLUME_NAME,
+                    MediaStore.MediaColumns.DATE_MODIFIED,
+                    MediaStore.MediaColumns.SIZE,
+                ),
+                Bundle.EMPTY,
+                null,
+            )?.use { cursor ->
+                cursor.moveToFirst() && !cursor.isNull(0) && !cursor.isNull(1) &&
+                    !cursor.isNull(2) && !cursor.isNull(3) &&
+                    cursor.getLong(0) == item.mediaStoreId &&
+                    cursor.getString(1) == item.volumeName &&
+                    cursor.getLong(2) == item.modifiedEpochSeconds &&
+                    cursor.getLong(3) == item.sizeBytes &&
+                    !cursor.moveToNext()
+            } == true
+            matches && checkReadability(item) == MediaUriReadability.READABLE
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
 }
 
 private class AndroidMediaStoreQuerySource(

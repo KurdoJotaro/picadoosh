@@ -16,6 +16,9 @@ import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingVector
 import io.github.kurdojotaro.picadoosh.feature.ai.ModelArtifactVerification
 import io.github.kurdojotaro.picadoosh.feature.ai.ModelSpaceManifest
 import io.github.kurdojotaro.picadoosh.feature.ai.OfflineEmbeddingRuntime
+import io.github.kurdojotaro.picadoosh.feature.ai.LocalVectorIndex
+import io.github.kurdojotaro.picadoosh.feature.ai.MediaIndexIdentity
+import io.github.kurdojotaro.picadoosh.feature.ai.VectorIndexEntry
 import io.github.kurdojotaro.picadoosh.feature.ai.VectorNormalization
 import java.io.File
 import java.util.UUID
@@ -30,6 +33,48 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LocalAiIndexingControlInstrumentedTest {
+    @Test
+    fun editingDuringNativeSearchDiscardsOldResultWithoutStartingOverlappingInference() {
+        val runtime = BlockingRuntime(blockFirstEmbedding = true)
+        withHarness(runtime) { harness ->
+            val photo = item(204)
+            val dimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION
+            LocalVectorIndex(harness.indexStore).upsert(VectorIndexEntry(
+                identity = MediaIndexIdentity(
+                    photo.contentUri, photo.volumeName, photo.mediaStoreId,
+                    photo.modifiedEpochSeconds, photo.sizeBytes,
+                ),
+                vectorSpaceId = harness.indexStore.vectorSpaceId,
+                vector = EmbeddingVector.checked(
+                    FloatArray(dimension).apply { this[0] = 1f },
+                    dimension,
+                    VectorNormalization.L2,
+                ),
+            ))
+            harness.controller.searchByUser("deniz", listOf(photo))
+            assertTrue(runtime.embeddingStarted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            harness.controller.clearSearchResultsByUser()
+            assertEquals(LocalAiTaskStatus.CANCELLING, harness.latest().taskStatus)
+            assertEquals(null, harness.latest().submittedQuery)
+            harness.controller.searchByUser("eski ara istek", listOf(photo))
+            assertEquals(1, runtime.embedCalls.get())
+
+            runtime.allowEmbedding.countDown()
+            val cleared = harness.await(LocalAiTaskStatus.IDLE)
+            assertEquals(null, cleared.resultItems)
+            assertTrue(harness.states.none { it.resultItems != null })
+
+            val started = SystemClock.elapsedRealtimeNanos()
+            harness.controller.searchByUser("dağ", listOf(photo))
+            val completed = harness.await(LocalAiTaskStatus.COMPLETED)
+            val millis = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000
+            assertEquals(2, runtime.embedCalls.get())
+            assertEquals("dağ", completed.submittedQuery)
+            assertEquals(listOf(photo), completed.resultItems?.map { it.item })
+            android.util.Log.i("PicadooshTest", "Controlled one-vector search completed in ${millis}ms")
+        }
+    }
+
     @Test
     fun cancelDuringRuntimeInitializationAcknowledgesImmediatelyAndStartsNoInference() {
         val runtime = BlockingRuntime(blockInitialize = true)

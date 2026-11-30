@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private val categoryCatalogExecutor = Executors.newSingleThreadExecutor()
     private val catalogRequestGate = CatalogRequestGate()
     private val categoryCatalogRequestGate = CatalogRequestGate()
+    private val aiViewerRequestGate = CatalogRequestGate()
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val appStatusStore by lazy { AppStatusStore(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
@@ -73,6 +74,13 @@ class MainActivity : ComponentActivity() {
             vectorSpaceId = vectorIndexStore.vectorSpaceId,
             postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
             publishState = { categoryState = it },
+            isCurrentPhoto = { item ->
+                val permission = permissionReader.readCurrent()
+                (permission.fullImageAccess || permission.selectedVisualAccess) &&
+                    mediaCatalog.isCurrentReadableImage(item) &&
+                    permissionReader.readCurrent() == permission
+            },
+            publishPhotoEditor = { photoCategoryEditor = it },
         )
     }
     private val categoryController by categoryControllerDelegate
@@ -121,6 +129,7 @@ class MainActivity : ComponentActivity() {
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
     private var categoryState by mutableStateOf(CategoryUiState())
+    private var photoCategoryEditor by mutableStateOf<PhotoCategoryEditor?>(null)
     private var backupState by mutableStateOf(BackupUiState())
     private var diagnosticStatus by mutableStateOf(AppStatusSnapshot())
     private var diagnosticEvents by mutableStateOf(emptyList<DiagnosticEvent>())
@@ -190,7 +199,11 @@ class MainActivity : ComponentActivity() {
                     onJumpToCatalogStart = ::jumpToCatalogStart,
                     onJumpToCatalogEnd = ::jumpToCatalogEnd,
                     onSelectItem = { selectedMedia = it },
-                    onCloseViewer = { selectedMedia = null },
+                    onCloseViewer = {
+                        aiViewerRequestGate.invalidate()
+                        categoryController.closePhotoEditor()
+                        selectedMedia = null
+                    },
                     localAiState = localAiState,
                     onVerifyLocalAiModel = { localAiController.verifyModelByUser() },
                     onStartLocalAiIndex = {
@@ -203,7 +216,12 @@ class MainActivity : ComponentActivity() {
                     onLocalAiSearch = { query ->
                         localAiController.searchByUser(query, ::enumerateSearchCandidates)
                     },
+                    onSelectLocalAiResult = ::openLocalAiResult,
                     categoryState = categoryState,
+                    photoCategoryEditor = photoCategoryEditor,
+                    onOpenPhotoCategoryEditor = categoryController::openPhotoEditor,
+                    onClosePhotoCategoryEditor = categoryController::closePhotoEditor,
+                    onSavePhotoCategories = categoryController::savePhotoCategories,
                     onCreateCategory = categoryController::createCategory,
                     onAcceptCategorySuggestion = categoryController::accept,
                     onRejectCategorySuggestion = categoryController::reject,
@@ -254,6 +272,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         catalogRequestGate.invalidate()
         categoryCatalogRequestGate.invalidate()
+        aiViewerRequestGate.invalidate()
         backgroundExecutor.shutdownNow()
         categoryCatalogExecutor.shutdownNow()
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.close()
@@ -283,6 +302,7 @@ class MainActivity : ComponentActivity() {
     private fun invalidateCatalogRequests() {
         catalogRequestGate.invalidate()
         categoryCatalogRequestGate.invalidate()
+        aiViewerRequestGate.invalidate()
         catalogLoading = false
         catalogLoadingMore = false
         catalogPageFailed = false
@@ -310,6 +330,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshCatalog() {
+        if (localAiControllerDelegate.isInitialized()) localAiController.clearSearchResultsByUser()
         requestCatalogPage(token = null, mode = CatalogLoadMode.START)
         requestCategoryCatalog()
     }
@@ -480,6 +501,28 @@ class MainActivity : ComponentActivity() {
         isCancelled: () -> Boolean,
     ): IndexCandidateInventoryResult = indexCandidateSource.enumerate(permissionAtStart, isCancelled)
 
+    private fun openLocalAiResult(item: MediaCatalogItem) {
+        val resultSet = localAiState.resultItems ?: return
+        if (resultSet.none { it.item == item }) return
+        val request = aiViewerRequestGate.beginRequest()
+        val permissionAtStart = permissionReader.readCurrent()
+        backgroundExecutor.execute {
+            val available = (permissionAtStart.fullImageAccess || permissionAtStart.selectedVisualAccess) &&
+                mediaCatalog.isCurrentReadableImage(item)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                aiViewerRequestGate.publishIfCurrent(request) {
+                    if (localAiState.resultItems !== resultSet) return@publishIfCurrent
+                    if (available && permissionReader.readCurrent() == permissionAtStart) {
+                        selectedMedia = item
+                    } else {
+                        localAiController.hideUnavailableSearchResult(item)
+                    }
+                }
+            }
+        }
+    }
+
     private fun enumerateSearchCandidates(
         permissionAtStart: MediaPermissionSnapshot,
         indexedStableKeys: Set<String>,
@@ -530,7 +573,8 @@ class MainActivity : ComponentActivity() {
 
     private fun publishLocalAiState(next: LocalAiSearchUiState) {
         val indexChanged = next.indexedCount != localAiState.indexedCount
-        val completedIndexing = next.taskStatus == LocalAiTaskStatus.COMPLETED &&
+        val completedIndexing = next.submittedQuery == null &&
+            next.taskStatus == LocalAiTaskStatus.COMPLETED &&
             localAiState.taskStatus != LocalAiTaskStatus.COMPLETED
         localAiState = next
         publishAppStatus()

@@ -58,6 +58,8 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogSort
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionChange
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
+import io.github.kurdojotaro.picadoosh.PhotoCategoryEditor
+import io.github.kurdojotaro.picadoosh.LocalAiGalleryPresentation
 
 @Composable
 internal fun PicadooshApp(
@@ -92,7 +94,12 @@ internal fun PicadooshApp(
     onCancelLocalAiWork: () -> Unit,
     onClearLocalAiResults: () -> Unit,
     onLocalAiSearch: (String) -> Unit,
+    onSelectLocalAiResult: (MediaCatalogItem) -> Unit,
     categoryState: CategoryUiState,
+    photoCategoryEditor: PhotoCategoryEditor?,
+    onOpenPhotoCategoryEditor: (MediaCatalogItem) -> Unit,
+    onClosePhotoCategoryEditor: () -> Unit,
+    onSavePhotoCategories: (Set<UserCategoryId>) -> Unit,
     onCreateCategory: (String, MediaCatalogItem) -> Unit,
     onAcceptCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
     onRejectCategorySuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
@@ -123,6 +130,7 @@ internal fun PicadooshApp(
     val stateHolder = rememberSaveableStateHolder()
     LaunchedEffect(destinationRequestSequence, requestedDestination) {
         requestedDestination?.let { destination ->
+            onCloseViewer()
             navigationState = if (destination == AppDestination.SETTINGS) {
                 AppNavigation.openSettings(navigationState)
             } else {
@@ -134,9 +142,9 @@ internal fun PicadooshApp(
         }
     }
     val routeSelectedItem = when (navigationState.current) {
-        AppDestination.GALLERY,
-        AppDestination.SMART,
-        -> GalleryPresentation.retainSelection(selectedItem, permission, catalogResult)
+        AppDestination.GALLERY -> GalleryPresentation.retainSelection(selectedItem, permission, catalogResult)
+        AppDestination.SMART ->
+            LocalAiGalleryPresentation.retainSelection(selectedItem, permission, localAiState, catalogResult)
         AppDestination.CATEGORIES ->
             CategoryPresentation.retainSelection(selectedItem, permission, categoryState)
         AppDestination.PEOPLE,
@@ -146,6 +154,7 @@ internal fun PicadooshApp(
     val viewerOpen = routeSelectedItem != null
 
     BackHandler(enabled = !viewerOpen && navigationState.current != AppDestination.GALLERY) {
+        onCloseViewer()
         navigationState = AppNavigation.back(navigationState)
     }
 
@@ -155,6 +164,7 @@ internal fun PicadooshApp(
                 MainNavigationBar(
                     current = navigationState.current,
                     onSelect = { destination ->
+                        onCloseViewer()
                         navigationState = AppNavigation.selectTopLevel(
                             navigationState,
                             destination,
@@ -193,6 +203,7 @@ internal fun PicadooshApp(
                     onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
+                    onEditPhotoCategories = onOpenPhotoCategoryEditor,
                     localAiState = localAiState,
                     onVerifyLocalAiModel = onVerifyLocalAiModel,
                     onStartLocalAiIndex = onStartLocalAiIndex,
@@ -201,6 +212,7 @@ internal fun PicadooshApp(
                     onCancelLocalAiWork = onCancelLocalAiWork,
                     onClearLocalAiResults = onClearLocalAiResults,
                     onLocalAiSearch = onLocalAiSearch,
+                    onSelectLocalAiResult = onSelectLocalAiResult,
                     experience = if (navigationState.current == AppDestination.SMART) {
                         GalleryExperience.LOCAL_AI
                     } else {
@@ -212,13 +224,8 @@ internal fun PicadooshApp(
                             AppDestination.SMART,
                         )
                     },
-                    onExitLocalAi = {
-                        navigationState = AppNavigation.selectTopLevel(
-                            navigationState,
-                            AppDestination.GALLERY,
-                        )
-                    },
                     onOpenSettings = {
+                        onCloseViewer()
                         navigationState = AppNavigation.openSettings(navigationState)
                     },
                     catalogLimit = catalogLimit,
@@ -236,6 +243,7 @@ internal fun PicadooshApp(
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
+                    onEditPhotoCategories = onOpenPhotoCategoryEditor,
                     onCreateCategory = onCreateCategory,
                     onAcceptSuggestion = onAcceptCategorySuggestion,
                     onRejectSuggestion = onRejectCategorySuggestion,
@@ -290,6 +298,13 @@ internal fun PicadooshApp(
                     onWidgetScrollApplied = onDestinationRequestConsumed,
                 )
             }
+        }
+        if (photoCategoryEditor != null && routeSelectedItem == photoCategoryEditor.item) {
+            PhotoCategoriesDialog(
+                editor = photoCategoryEditor,
+                onDismiss = onClosePhotoCategoryEditor,
+                onSave = onSavePhotoCategories,
+            )
         }
     }
 }

@@ -14,6 +14,27 @@ import org.junit.Test
 
 class AtomicEncryptedSnapshotFileStoreTest {
     @Test
+    fun `unordered records survive verified atomic commit`() {
+        val directory = Files.createTempDirectory("picadoosh-snapshot-order-").toFile()
+        try {
+            val original = snapshot("v1")
+            val unordered = original.copy(records = listOf(
+                original.records.single().copy(entityId = "z"),
+                original.records.single().copy(entityId = "a"),
+            ))
+            val file = directory.resolve("metadata.picadoosh")
+            val store = AtomicEncryptedSnapshotFileStore(testCodec())
+            assertEquals(SnapshotFileWriteResult.Verified, store.write(file, unordered, password()))
+            assertEquals(
+                unordered.copy(records = unordered.canonicalRecords()),
+                (store.read(file, password()) as MetadataSnapshotReadResult.Success).snapshot,
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `verified snapshot is committed and readable`() {
         val directory = Files.createTempDirectory("picadoosh-snapshot-").toFile()
         try {

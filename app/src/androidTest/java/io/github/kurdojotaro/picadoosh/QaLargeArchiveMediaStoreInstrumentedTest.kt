@@ -28,6 +28,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -36,6 +37,46 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class QaLargeArchiveMediaStoreInstrumentedTest {
+    @Test
+    fun exactPhotoDecisionValidationRejectsWrongRevisionAndUri() {
+        assertEquals(35, Build.VERSION.SDK_INT)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        assumeTrue(InstrumentationRegistry.getArguments().getString("qa01Archive") == "disposable")
+        val avdName = ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("getprop ro.boot.qemu.avd_name"),
+        ).bufferedReader().use { it.readText().trim() }
+        assertEquals("Picadoosh-DEV04-Disposable-API35-20261121", avdName)
+        val context = instrumentation.targetContext
+        val resolver = context.contentResolver
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val relativePath = "Pictures/PicadooshQA01/${UUID.randomUUID()}/"
+        val bytes = onePixelJpeg()
+        val uri = insertImage(resolver, collection, relativePath, "${NAME_PREFIX}exact.jpg", bytes, BASE_EPOCH_SECONDS)
+        try {
+            val item = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
+                ?.use { cursor ->
+                    check(cursor.moveToFirst())
+                    MediaCatalogItem(
+                        mediaStoreId = ContentUris.parseId(uri),
+                        volumeName = MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                        contentUri = uri.toString(),
+                        kind = io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.IMAGE,
+                        displayName = "${NAME_PREFIX}exact.jpg",
+                        mimeType = "image/jpeg",
+                        sizeBytes = bytes.size.toLong(),
+                        modifiedEpochSeconds = cursor.getLong(0),
+                        relativePath = relativePath,
+                    )
+                } ?: error("Exact synthetic photo not found")
+            val catalog = AndroidReadOnlyMediaCatalog(context, resolver)
+            assertTrue(catalog.isCurrentReadableImage(item))
+            assertFalse(catalog.isCurrentReadableImage(item.copy(modifiedEpochSeconds = item.modifiedEpochSeconds + 1)))
+            assertFalse(catalog.isCurrentReadableImage(item.copy(contentUri = "$collection")))
+        } finally {
+            assertEquals(1, resolver.delete(uri, null, null))
+        }
+    }
+
     @Test
     fun physicalTwelveThousandArchiveIsStableReadableAndMeasured() {
         assertEquals(35, Build.VERSION.SDK_INT)

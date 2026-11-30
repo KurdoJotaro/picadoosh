@@ -22,7 +22,7 @@ import org.junit.Test
 
 class UserCategoryMetadataBackupTest {
     @Test
-    fun snapshotSeparatesCategoryAndDecisionAndRequiresReviewForUnhashedMedia() {
+    fun snapshotEncryptsManualLabelWithoutVectorSpaceAndRequiresReviewForUnhashedMedia() {
         val category = UserCategory(UserCategoryId("category-1"), "Kediler", createdAtEpochMillis = 10)
         val decision = CategoryDecision(
             category.id,
@@ -35,7 +35,7 @@ class UserCategoryMetadataBackupTest {
                 30,
             ),
             CategoryDecisionKind.ACCEPTED_LABEL,
-            "space-a",
+            null,
             40,
         )
         val result = UserCategorySnapshotService(
