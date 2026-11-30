@@ -1,5 +1,14 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCT-COMPLETION-01 final kullanıcı kabulü — 2026-11-30 / Europe-Istanbul
+
+- **Worker / görev / durum:** `codex-root-product-completion-01-final-20261130` / final kabul, güvenlik incelemesi ve GitHub teslim worker'ı / `PRODUCT-COMPLETION-01` / `USER-VERIFIED PASS — MERGE AUTHORIZED`.
+- **Kullanıcı kanıtı:** Kullanıcı, kanonik sıralama düzeltmesini içeren disposable API 35 kurulumunda gerçek Android SAF dosya seçicisiyle yeni şifreli yedek oluşturdu. Uygulama sonucu `kategori: 2`, `karar: 4`, `güçlü medya kanıtı: 4`, `inceleme gerektiren: 0` olarak doğrulandı. Bu sonuç `USER-VERIFIED PASS`; ajan tarafından GUI testi çalıştırılmış gibi gösterilmez.
+- **Kapsam kabulü:** Önceki kullanıcı kabulinde model olmadan çoklu manuel kategori üyeliği, kategori Viewer/Geri, Atla'nın karar yazmaması, yeniden açılışta kalıcılık ve Akıllı ekranında ardışık sorgu/temizleme akışları geçti. Gerçek EmbeddingGemma ile disposable API 35 ardışık sorgu ve Viewer/Geri otomatik kanıtı da kayıtlıdır. Böylece PR #17 için kalan SAF kapısı kapanmıştır.
+- **Sınırlar:** Korunan `Picadoosh-Synthetic-API35`, Xiaomi 14T, gerçek kullanıcı medyası/modeli/indeksi ve kararları değiştirilmedi. GitHub Actions kapalıdır; CI `NOT RUN`. F-03, F-05/M0-05, AI-LANG-01, F-14 birleşik/kayıtlı filtreler, F-15 açık tarama kapsamı, OEM D2D ve güç kesintisi doğrulamaları açık kalır.
+- **Teslim:** Final diff/gizlilik taraması ve taze JVM/build/lint doğrulaması sonrasında PR #17 için önceden verilen squash merge yetkisi uygulanır. `main`e ulaşan squash commit ile `PRODUCT-COMPLETION-01` kapsamı `CLOSED` olur.
+
+
 ## PRODUCT-COMPLETION-01 çoklu kategori yedek doğrulaması — 2026-11-30 / Europe-Istanbul
 
 - **Worker / görev:** `codex-root-backup-canonical-20261130`, GPT-6 Astra, Windows terminali; `PRODUCT-COMPLETION-01` mevcut dalında kabul engeli düzeltmesi. F-04, T-12 ve P0 yedek bütünlüğü korunur.
