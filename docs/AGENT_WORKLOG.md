@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCT-COMPLETION-01 çoklu kategori yedek doğrulaması — 2026-11-30 / Europe-Istanbul
+
+- **Worker / görev:** `codex-root-backup-canonical-20261130`, GPT-6 Astra, Windows terminali; `PRODUCT-COMPLETION-01` mevcut dalında kabul engeli düzeltmesi. F-04, T-12 ve P0 yedek bütünlüğü korunur.
+- **Kanıt düzeltmesi:** Önceki sohbetin `run-as content read` sonucundaki sıfır bayt, SAF okuma arızası kanıtı değildir. Bastırılmamış komut `ACCESS_CONTENT_PROVIDERS_EXTERNALLY` SecurityException verir; shell content aracı uygulamanın ContentResolver yolu değildir. Önceki provider uyumluluk testleri bu kullanıcı hatasının kök nedenini tek başına ispatlamaz.
+- **Yeniden üretilen hata:** SQLite kategori/kararları oluşturulma sırasıyla döndürür. Şifreli payload codec'i kayıtları tür/kimlik sırasına kanonikleştirir. Controller, çözülmüş kanonik listeyi orijinal listeyle sıra-duyarlı karşılaştırdığı için sağlam çoklu kategori yedeğine DOCUMENT_IO verir. Tek kategorili eski test bu hatayı kapsamaz. Geçerli iki kategorili controller regresyonu düzeltme öncesinde ERROR/EXPORT_SUCCEEDED uyuşmazlığıyla FAIL, düzeltmeden sonra PASS oldu.
+- **Düzeltme:** SAF controller ve aynı kontrolü kullanan atomik yerel snapshot store, çözülmüş sonucu beklenen snapshot'ın kanonik kayıt sırasıyla karşılaştırır. Tüm alanlar, revision/identity/payload, kayıt adedi, AEAD/parola kontrolü korunur; yedek formatı, DB, izin veya şifreleme politikası değişmez. Çoklu kategori controller, atomik dosya ve Android şifreli provider regresyonları eklendi.
+- **Doğrulama:** `testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease --offline` PASS; tüm modüllerde **294/294 JVM**, hata/atlanan 0. Disposable API 35 `AndroidBackupDocumentStoreInstrumentedTest` **3/3 PASS** (normal provider, yalnız-yazma provider, çok kayıtlı gerçek Android kripto+geri okuma). `git diff --check` PASS. APK SHA-256 `8D4A820511D1638676083800256DC3F07EFF2864A6FABB91866A8E0485DB0ED8` kurulum sonrası da eşleşti. `install -r` ve test öncesi/sonrası kategori DB + journal hash'leri aynı; UID `10209` korundu. Kullanıcı gerçek SAF retesti PENDING; PR #17 merge kapısı kapalıdır. Korunan AVD, Xiaomi, gerçek medya/model/indeks/kararlara erişilmedi.
+
 ## PRODUCT-COMPLETION-01 SAF yalnız-yazma uyumluluk düzeltmesi — 2026-11-30 / Europe-Istanbul
 
 - **Worker / görev / durum:** `codex-root-product-completion-01-acceptance` / disposable API 35 SAF export kabul engeli / `IMPLEMENTED — AUTOMATED PASS — USER SAF RETEST PENDING`.

@@ -219,7 +219,7 @@ class BackupController(
                     -> return@execute publishFailure(BackupFailure.DOCUMENT_IO)
                 }
                 if (verified !is MetadataSnapshotReadResult.Success ||
-                    verified.snapshot != snapshot
+                    verified.snapshot != snapshot.copy(records = snapshot.canonicalRecords())
                 ) {
                     return@execute publishFailure(BackupFailure.DOCUMENT_IO)
                 }

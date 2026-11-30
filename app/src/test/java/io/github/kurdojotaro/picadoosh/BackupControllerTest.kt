@@ -22,6 +22,34 @@ import org.junit.Test
 
 class BackupControllerTest {
     @Test
+    fun `export verifies multiple categories and decisions despite creation order`() {
+        val original = snapshot()
+        val earlier = original.categories.single().copy(id = UserCategoryId("z-first"))
+        val later = original.categories.single().copy(
+            id = UserCategoryId("a-second"), createdAtEpochMillis = 11, updatedAtEpochMillis = 11,
+            displayName = "Dogs", normalizedName = "dogs",
+        )
+        val data = UserCategorySnapshot(
+            listOf(earlier, later),
+            listOf(
+                original.decisions.single().copy(categoryId = earlier.id),
+                original.decisions.single().copy(categoryId = later.id),
+            ),
+        )
+        val store = MutableBackupStore(data)
+        val documents = MemoryDocumentStore()
+        var state = BackupUiState()
+        controller(store, documents) { state = it }.run {
+            assertTrue(prepareExport(password(), password()))
+            exportTo("backup")
+        }
+        assertEquals(BackupPhase.EXPORT_SUCCEEDED, state.phase)
+        assertEquals(2, state.exportSummary?.categoryCount)
+        assertEquals(2, state.exportSummary?.decisionCount)
+        assertEquals(data, store.snapshot)
+    }
+
+    @Test
     fun `export writes verified encrypted document without media bytes or index`() {
         val store = MutableBackupStore(snapshot())
         val documents = MemoryDocumentStore()
