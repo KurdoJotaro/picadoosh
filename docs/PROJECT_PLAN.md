@@ -8,6 +8,10 @@
 
 > **Mühendislik ilkesi:** Telefonun kararlılığı, orijinal fotoğraflar ve kullanıcı etiketleri, özelliklerden ve performanstan daha değerlidir. AI kendi kararıyla medya taşımaz veya silmez. Gerçek taşıma yalnızca kullanıcı tarafından açıkça başlatılır. Güvenilirliği test edilmemiş mekanizma gerçek arşivde etkinleştirilmez.
 
+### AI-EVALUATION-01 ölçüm durumu — 2026-12-01
+
+33 açık lisanslı gerçek görsel ve pinned LiteRT 440M model disposable API35'te değerlendirildi; [ölçüm ve sınırlamalar](AI_EVALUATION_REPORT_01.md) kayıtlıdır. Türkçe/İngilizce farkı ve kategori önerilerinin yanlış adayları kanıtlandı. Güvenilir bir otomatik eşik veya F-02 görsel grup kalitesi kanıtlanmadığından model, kullanıcı incelemesi gerektiren mevcut yardımcı rolde kalır; F-02/F-03 uygulama kapıları, F-05/M0-05 ve AI-LANG-01 teknik seçimi açık kalır. 39 onaylı karar ve P0 sınırları değişmedi.
+
 ### Güncel uygulama durumu — PRODUCT-COMPLETION-02 (2026-12-01)
 
 - **F-14 IMPLEMENTED / AUTOMATED VERIFIED:** medya türü, kaynak klasörü, tarih ve kişisel kategori ölçütleri global erişilebilir metadata üzerinde birleştirilir; kayıtlı filtre CRUD ve yeniden açılış kalıcılığı vardır. Boyutlar arası semantik AND, aynı boyuttaki çoklu seçim OR'dur. Thumbnail'lar mevcut lazy/bounded loader'da kalır. Cihaza özgü filtre tercihleri mevcut kategori/karar şifreli yedek formatına eklenmemiştir.

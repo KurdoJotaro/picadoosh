@@ -5,6 +5,7 @@ val prepareM004BenchmarkAssets = tasks.register<Sync>("prepareM004BenchmarkAsset
     from(rootProject.file("docs/M0-04_BENCHMARK_SCENES.tsv"))
     from(rootProject.file("docs/M0-04_BENCHMARK_QUERIES.tsv"))
     from(rootProject.file("docs/AI_SEARCH_QUALITY_PROBES.tsv"))
+    from(rootProject.file("docs/AI_EVALUATION_DATASET_v1.tsv"))
     into(m004BenchmarkAssets)
 }
 

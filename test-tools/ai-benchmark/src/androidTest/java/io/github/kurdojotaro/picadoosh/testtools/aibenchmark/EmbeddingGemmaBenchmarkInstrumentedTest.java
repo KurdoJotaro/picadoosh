@@ -55,7 +55,7 @@ public final class EmbeddingGemmaBenchmarkInstrumentedTest {
         assertEquals(36, scenes.size());
         assertEquals(60, queries.size());
 
-        File rendered = new File(context.getCacheDir(), "m0-04-eg2-scenes");
+        File rendered = new File(context.getFilesDir(), "m0-04-eg2-scenes");
         deleteRecursively(rendered);
         assertTrue(rendered.mkdirs());
         File report = new File(context.getExternalFilesDir("reports"), "m0-04-embeddinggemma-cpu.json");

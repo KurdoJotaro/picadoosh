@@ -2,6 +2,10 @@
 
 **Başlangıç geliştirme planı (v2.6).** Görevlerin güncel yürütme durumu, tarihli status overlay ve kanonik `HANDOFF`/`WORKLOG` kayıtlarıyla tutulur. Tüm worker'ların görev kapsamı `AGENTS.md`, `WORKER_PROTOCOL.md`, son `HANDOFF` tarafından belirlenir; gerçek test çalıştırılmadığında `NOT RUN`.
 
+## AI-EVALUATION-01 ölçüm katmanı — 2026-12-01
+
+Pinned text+vision model, 33 açık lisanslı gerçek görselde disposable API35 üzerinde ölçüldü; [kanıt ve kaynaklar](AI_EVALUATION_REPORT_01.md). Doğrudan Türkçe arama yararlı örnekler verir fakat İngilizce kontrolünden zayıf ve bazı sorgularda başarısızdır. Kategori önerileri yanlış adayları içerir; bağımsız veriyle eşik/negatif örnek kuralı iyileşmesi kanıtlanmadı. F-02 görsel grup güvenilirliği, F-03 hazır kategori politikası, F-05/M0-05 ve AI-LANG-01 açık kalır; yeni model veya kullanıcı verisi politikası uygulanmadı.
+
 ## PRODUCT-COMPLETION-02 durum katmanı — 2026-12-01
 
 `PRODUCT-COMPLETION-01` sonrasında F-14 ve F-15 aynı ürün diliminde tamamlandı. Global birleşik/kayıtlı filtreler ile kullanıcı kontrollü AI kaynak kapsamı mevcut Galeri/Akıllı/Kategoriler akışlarına bağlandı; yeni model, dependency, izin, ağ veya medya mutasyonu eklenmedi. Otomatik kanıt JVM `301/301`, disposable API35 `2/2`, debug/release/Android-test build ve lint `PASS`; gerçek model/Xiaomi `NOT RUN`. F-03, F-05/M0-05 ve AI-LANG-01 bağımsız açık düğümler olarak kalır.

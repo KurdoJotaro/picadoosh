@@ -51,7 +51,7 @@ public final class EmbeddingGemmaSearchQualityProbeInstrumentedTest {
         assertEquals(36, sceneIds.size());
         assertEquals(5, probes.size());
 
-        File rendered = new File(context.getCacheDir(), "ai-search-quality-probes");
+        File rendered = new File(context.getFilesDir(), "ai-search-quality-probes");
         deleteRecursively(rendered);
         assertTrue(rendered.mkdirs());
         File cache = new File(context.getCodeCacheDir(), "ai-search-quality-runtime");
