@@ -2,6 +2,10 @@
 
 **Başlangıç geliştirme planı (v2.6).** Görevlerin güncel yürütme durumu, tarihli status overlay ve kanonik `HANDOFF`/`WORKLOG` kayıtlarıyla tutulur. Tüm worker'ların görev kapsamı `AGENTS.md`, `WORKER_PROTOCOL.md`, son `HANDOFF` tarafından belirlenir; gerçek test çalıştırılmadığında `NOT RUN`.
 
+## PRODUCT-COMPLETION-02 durum katmanı — 2026-12-01
+
+`PRODUCT-COMPLETION-01` sonrasında F-14 ve F-15 aynı ürün diliminde tamamlandı. Global birleşik/kayıtlı filtreler ile kullanıcı kontrollü AI kaynak kapsamı mevcut Galeri/Akıllı/Kategoriler akışlarına bağlandı; yeni model, dependency, izin, ağ veya medya mutasyonu eklenmedi. Otomatik kanıt JVM `301/301`, disposable API35 `2/2`, debug/release/Android-test build ve lint `PASS`; gerçek model/Xiaomi `NOT RUN`. F-03, F-05/M0-05 ve AI-LANG-01 bağımsız açık düğümler olarak kalır.
+
 | Sıra | ID | Görev | Bağımlılık | Çıktı/gate |
 |---|---|---|---|---|
 | PL | PL-UX-01 | UX-NAV-01=A, S01–S12, global arama, öneri state, izin ve recovery | Karar A | UX spec + 40 kabul vakası, BELGELENDİ |

@@ -47,6 +47,10 @@ import io.github.kurdojotaro.picadoosh.DiagnosticEvent
 import io.github.kurdojotaro.picadoosh.CatalogJump
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiSearchUiState
+import io.github.kurdojotaro.picadoosh.GalleryFilterCriteria
+import io.github.kurdojotaro.picadoosh.GalleryFilterUiState
+import io.github.kurdojotaro.picadoosh.AiScanScope
+import io.github.kurdojotaro.picadoosh.AiScanScopeUiState
 import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.PicadooshWidgetKind
 import io.github.kurdojotaro.picadoosh.R
@@ -82,11 +86,17 @@ internal fun PicadooshApp(
     onLoadNextCatalogPage: () -> Unit = {},
     onLoadPreviousCatalogPage: () -> Unit = {},
     onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    filterUiState: GalleryFilterUiState,
+    onApplyGalleryFilter: (GalleryFilterCriteria) -> Unit,
+    onSaveGalleryFilter: (String?, String, GalleryFilterCriteria) -> Unit,
+    onDeleteGalleryFilter: (String) -> Unit,
     onJumpToCatalogStart: () -> Unit,
     onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     localAiState: LocalAiSearchUiState,
+    scanScopeState: AiScanScopeUiState,
+    onUpdateScanScope: (AiScanScope) -> Unit,
     onVerifyLocalAiModel: () -> Unit,
     onStartLocalAiIndex: () -> Unit,
     onPauseLocalAiIndex: () -> Unit,
@@ -199,12 +209,18 @@ internal fun PicadooshApp(
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
                     onLoadPreviousCatalogPage = onLoadPreviousCatalogPage,
                     onCatalogQueryChange = onCatalogQueryChange,
+                    filterUiState = filterUiState,
+                    onApplyGalleryFilter = onApplyGalleryFilter,
+                    onSaveGalleryFilter = onSaveGalleryFilter,
+                    onDeleteGalleryFilter = onDeleteGalleryFilter,
                     onJumpToCatalogStart = onJumpToCatalogStart,
                     onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     onEditPhotoCategories = onOpenPhotoCategoryEditor,
                     localAiState = localAiState,
+                    scanScopeState = scanScopeState,
+                    onUpdateScanScope = onUpdateScanScope,
                     onVerifyLocalAiModel = onVerifyLocalAiModel,
                     onStartLocalAiIndex = onStartLocalAiIndex,
                     onPauseLocalAiIndex = onPauseLocalAiIndex,

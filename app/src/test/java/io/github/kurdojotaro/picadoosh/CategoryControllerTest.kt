@@ -26,6 +26,32 @@ import org.junit.Test
 
 class CategoryControllerTest {
     @Test
+    fun `scan scope limits suggestions without hiding accepted decisions or source folders`() {
+        val store = FakeCategoryStore()
+        val index = InMemoryVectorIndexStore(VECTOR_SPACE, 8).apply {
+            replace(entry(item(1), vector(1f, 0f)))
+            replace(entry(item(2), vector(0.9f, 0.1f)))
+            replace(entry(item(3), vector(0.8f, 0.2f)))
+        }
+        val states = mutableListOf<CategoryUiState>()
+        val controller = controller(store, index, states)
+        val catalog = listOf(
+            item(1, relativePath = "Pictures/Keep/"),
+            item(2, relativePath = "Pictures/Keep/"),
+            item(3, relativePath = "Pictures/Excluded/"),
+        )
+        controller.refresh(catalog, isComplete = true)
+        controller.createCategory("Kediler", catalog.first())
+        controller.refresh(catalog, isComplete = true) { it.relativePath == "Pictures/Keep/" }
+
+        val state = states.last()
+        assertEquals(listOf(1L), state.userCategories.single().acceptedItems.map { it.mediaStoreId })
+        assertEquals(listOf(2L), state.userCategories.single().suggestions.map { it.item.mediaStoreId })
+        assertEquals(3, state.sourceFolders.sumOf { it.items.size })
+        controller.close()
+    }
+
+    @Test
     fun completeCategoryInventoryKeepsAllSourceFoldersBeyondGalleryFirstPage() {
         val states = mutableListOf<CategoryUiState>()
         val controller = controller(FakeCategoryStore(), emptyIndex(), states)

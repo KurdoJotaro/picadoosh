@@ -26,10 +26,12 @@ internal class MediaCatalogIndexCandidateSource(
 ) {
     fun enumerate(
         permissionAtStart: MediaPermissionSnapshot,
+        includes: (MediaCatalogItem) -> Boolean = { true },
         isCancelled: () -> Boolean = { false },
     ): IndexCandidateInventoryResult = enumerateMatching(
         permissionAtStart = permissionAtStart,
         indexedStableKeys = null,
+        includes = includes,
         isCancelled = isCancelled,
     )
 
@@ -40,15 +42,17 @@ internal class MediaCatalogIndexCandidateSource(
     fun enumerateIndexed(
         permissionAtStart: MediaPermissionSnapshot,
         indexedStableKeys: Set<String>,
+        includes: (MediaCatalogItem) -> Boolean = { true },
         isCancelled: () -> Boolean = { false },
     ): IndexCandidateInventoryResult {
         if (indexedStableKeys.isEmpty()) return IndexCandidateInventoryResult.Complete(emptyList())
-        return enumerateMatching(permissionAtStart, indexedStableKeys, isCancelled)
+        return enumerateMatching(permissionAtStart, indexedStableKeys, includes, isCancelled)
     }
 
     private fun enumerateMatching(
         permissionAtStart: MediaPermissionSnapshot,
         indexedStableKeys: Set<String>?,
+        includes: (MediaCatalogItem) -> Boolean,
         isCancelled: () -> Boolean,
     ): IndexCandidateInventoryResult {
         if (!permissionAtStart.fullImageAccess && !permissionAtStart.selectedVisualAccess) {
@@ -73,6 +77,7 @@ internal class MediaCatalogIndexCandidateSource(
                 is MediaCatalogResult.Available -> {
                     page.items.asSequence()
                         .filter { it.kind == MediaKind.IMAGE }
+                        .filter(includes)
                         .filter { item ->
                             indexedStableKeys == null ||
                                 "${item.volumeName}:${item.mediaStoreId}" in indexedStableKeys

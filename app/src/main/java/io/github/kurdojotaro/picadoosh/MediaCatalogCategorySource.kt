@@ -26,7 +26,7 @@ internal class MediaCatalogCategorySource(
     private val catalog: ReadOnlyMediaCatalog,
     private val currentPermission: () -> MediaPermissionSnapshot,
     private val pageSize: Int = 200,
-    private val maxItems: Int = 12_000,
+    private val maxItems: Int = 50_000,
 ) {
     fun enumerate(
         permissionAtStart: MediaPermissionSnapshot,

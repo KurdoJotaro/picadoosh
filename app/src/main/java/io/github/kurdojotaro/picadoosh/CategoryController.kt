@@ -52,14 +52,19 @@ internal class CategoryController(
     @Volatile
     private var catalogLoaded: Boolean = false
 
+    @Volatile
+    private var suggestionScope: (MediaCatalogItem) -> Boolean = { true }
+
     fun refresh(
         items: List<MediaCatalogItem>,
         isComplete: Boolean,
+        suggestionScope: (MediaCatalogItem) -> Boolean = { true },
     ) {
         if (closed.get()) return
         catalog = items.toList()
         catalogComplete = isComplete
         catalogLoaded = true
+        this.suggestionScope = suggestionScope
         refreshAsync()
     }
 
@@ -390,10 +395,11 @@ internal class CategoryController(
                 },
             )
         }
-        val identities = items.filter { it.kind == MediaKind.IMAGE }.map { it.toIdentity() }
+        val suggestionItems = items.filter { it.kind == MediaKind.IMAGE && suggestionScope(it) }
+        val identities = suggestionItems.map { it.toIdentity() }
         val preparation = suggestionEngine.prepare(identities)
         val contents = snapshot.categories.map { category ->
-            buildCategoryContent(category, snapshot, items, preparation)
+            buildCategoryContent(category, snapshot, items, suggestionItems, preparation)
         }
         return baseState(items).copy(
             userCategories = contents,
@@ -406,6 +412,7 @@ internal class CategoryController(
         category: UserCategory,
         snapshot: UserCategorySnapshot,
         items: List<MediaCatalogItem>,
+        suggestionItems: List<MediaCatalogItem>,
         preparation: CategorySuggestionPreparation,
     ): UserCategoryContent {
         val decisions = snapshot.decisions.filter { it.categoryId == category.id }
@@ -433,7 +440,7 @@ internal class CategoryController(
                 category,
                 accepted,
                 result.hits.mapNotNull { hit ->
-                    items.firstOrNull { item -> hit.media == item.toIdentity() }
+                    suggestionItems.firstOrNull { item -> hit.media == item.toIdentity() }
                         ?.let { CategorySuggestionItem(it, hit.relativeScore) }
                 },
                 result.scope,
