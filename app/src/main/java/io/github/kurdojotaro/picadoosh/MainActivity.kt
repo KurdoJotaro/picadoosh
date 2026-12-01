@@ -29,6 +29,7 @@ import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingGemma2ProductConfig
 import io.github.kurdojotaro.picadoosh.ui.PicadooshApp
 import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -40,6 +41,15 @@ class MainActivity : ComponentActivity() {
     private val permissionReader by lazy { AndroidMediaPermissionReader(this) }
     private val appStatusStore by lazy { AppStatusStore(this) }
     private val mediaCatalog by lazy { AndroidReadOnlyMediaCatalog(this, contentResolver) }
+    private val productPreferences by lazy { ProductPreferenceStore(this) }
+    private val productFilterCategoryStore by lazy { SQLiteUserCategoryStore(this) }
+    private val productCatalogSource by lazy {
+        MediaCatalogProductSource(
+            mediaCatalog,
+            productFilterCategoryStore,
+            permissionReader::readCurrent,
+        )
+    }
     private val indexCandidateSource by lazy {
         MediaCatalogIndexCandidateSource(mediaCatalog, permissionReader::readCurrent)
     }
@@ -73,7 +83,7 @@ class MainActivity : ComponentActivity() {
             suggestionEngine = CategorySuggestionEngine(vectorIndexStore),
             vectorSpaceId = vectorIndexStore.vectorSpaceId,
             postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
-            publishState = { categoryState = it },
+            publishState = ::publishCategoryState,
             isCurrentPhoto = { item ->
                 val permission = permissionReader.readCurrent()
                 (permission.fullImageAccess || permission.selectedVisualAccess) &&
@@ -126,9 +136,12 @@ class MainActivity : ComponentActivity() {
     private var catalogJump by mutableStateOf(CatalogJump.NONE)
     private var catalogJumpSequence by mutableStateOf(0L)
     private var catalogCollection: CatalogCollection? = null
+    private var filteredCatalogSnapshot: FilteredCatalogSnapshot? = null
     private var selectedMedia by mutableStateOf<MediaCatalogItem?>(null)
     private var localAiState by mutableStateOf(LocalAiSearchUiState())
     private var categoryState by mutableStateOf(CategoryUiState())
+    private var filterUiState by mutableStateOf(GalleryFilterUiState())
+    private var scanScopeState by mutableStateOf(AiScanScopeUiState())
     private var photoCategoryEditor by mutableStateOf<PhotoCategoryEditor?>(null)
     private var backupState by mutableStateOf(BackupUiState())
     private var diagnosticStatus by mutableStateOf(AppStatusSnapshot())
@@ -165,13 +178,23 @@ class MainActivity : ComponentActivity() {
         diagnosticStatus = appStatusStore.read()
         diagnosticEvents = appStatusStore.recentEvents()
         widgetPinSupported = AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported
+        val activeCriteria = productPreferences.loadActiveCriteria()
+        filterUiState = GalleryFilterUiState(
+            criteria = activeCriteria,
+            savedFilters = productPreferences.loadSavedFilters(),
+        )
+        scanScopeState = AiScanScopeUiState(scope = productPreferences.loadScanScope())
+        catalogFilter = activeCriteria.mediaFilter
         handleWidgetIntent(intent)
         catalogSort = savedInstanceState?.getString(STATE_CATALOG_SORT)
             ?.let { value -> runCatching { MediaCatalogSort.valueOf(value) }.getOrNull() }
             ?: MediaCatalogSort.NEWEST_FIRST
         catalogFilter = savedInstanceState?.getString(STATE_CATALOG_FILTER)
             ?.let { value -> runCatching { MediaCatalogFilter.valueOf(value) }.getOrNull() }
-            ?: MediaCatalogFilter.ALL
+            ?: activeCriteria.mediaFilter
+        filterUiState = filterUiState.copy(
+            criteria = filterUiState.criteria.copy(mediaFilter = catalogFilter),
+        )
         refreshPermissionState()
         categoryController.invalidateCatalog()
         setContent {
@@ -196,6 +219,10 @@ class MainActivity : ComponentActivity() {
                     onLoadNextCatalogPage = ::loadNextCatalogPage,
                     onLoadPreviousCatalogPage = ::loadPreviousCatalogPage,
                     onCatalogQueryChange = ::changeCatalogQuery,
+                    filterUiState = filterUiState,
+                    onApplyGalleryFilter = ::applyGalleryFilter,
+                    onSaveGalleryFilter = ::saveGalleryFilter,
+                    onDeleteGalleryFilter = ::deleteGalleryFilter,
                     onJumpToCatalogStart = ::jumpToCatalogStart,
                     onJumpToCatalogEnd = ::jumpToCatalogEnd,
                     onSelectItem = { selectedMedia = it },
@@ -205,6 +232,8 @@ class MainActivity : ComponentActivity() {
                         selectedMedia = null
                     },
                     localAiState = localAiState,
+                    scanScopeState = scanScopeState,
+                    onUpdateScanScope = ::updateScanScope,
                     onVerifyLocalAiModel = { localAiController.verifyModelByUser() },
                     onStartLocalAiIndex = {
                         localAiController.startIndexingByUser(::enumerateIndexCandidates)
@@ -279,6 +308,7 @@ class MainActivity : ComponentActivity() {
         if (localAiControllerDelegate.isInitialized()) localAiController.close()
         if (categoryControllerDelegate.isInitialized()) categoryController.close()
         if (backupControllerDelegate.isInitialized()) backupController.close()
+        productFilterCategoryStore.close()
         super.onDestroy()
     }
 
@@ -307,6 +337,7 @@ class MainActivity : ComponentActivity() {
         catalogLoadingMore = false
         catalogPageFailed = false
         catalogCollection = null
+        filteredCatalogSnapshot = null
         selectedMedia = null
         if (thumbnailLoaderDelegate.isInitialized()) thumbnailLoader.invalidate()
         if (localAiControllerDelegate.isInitialized()) localAiController.invalidateCatalog()
@@ -331,18 +362,32 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshCatalog() {
         if (localAiControllerDelegate.isInitialized()) localAiController.clearSearchResultsByUser()
-        requestCatalogPage(token = null, mode = CatalogLoadMode.START)
+        if (filterUiState.criteria.hasCombinedCriteria) {
+            requestFilteredCatalog(CatalogLoadMode.START)
+        } else {
+            requestCatalogPage(token = null, mode = CatalogLoadMode.START)
+        }
         requestCategoryCatalog()
     }
 
     private fun loadNextCatalogPage() {
         if (catalogLoading || catalogLoadingMore) return
+        filteredCatalogSnapshot?.let { snapshot ->
+            filteredCatalogSnapshot = snapshot.next(CATALOG_PAGE_SIZE)
+            catalogResult = filteredCatalogSnapshot?.asResult(CATALOG_PAGE_SIZE)
+            return
+        }
         val nextPageToken = catalogCollection?.nextPageToken ?: return
         requestCatalogPage(token = nextPageToken, mode = CatalogLoadMode.APPEND)
     }
 
     private fun loadPreviousCatalogPage() {
         if (catalogLoading || catalogLoadingMore) return
+        filteredCatalogSnapshot?.let { snapshot ->
+            filteredCatalogSnapshot = snapshot.previous(CATALOG_PAGE_SIZE)
+            catalogResult = filteredCatalogSnapshot?.asResult(CATALOG_PAGE_SIZE)
+            return
+        }
         val previousPageToken = catalogCollection?.previousPageToken ?: return
         requestCatalogPage(token = previousPageToken, mode = CatalogLoadMode.PREPEND)
     }
@@ -352,19 +397,38 @@ class MainActivity : ComponentActivity() {
         catalogRequestGate.invalidate()
         catalogSort = sort
         catalogFilter = filter
+        val criteria = filterUiState.criteria.copy(mediaFilter = filter)
+        productPreferences.saveActiveCriteria(criteria)
+        filterUiState = filterUiState.copy(criteria = criteria, matchingCount = null, failure = null)
         catalogCollection = null
+        filteredCatalogSnapshot = null
         catalogResult = null
         selectedMedia = null
-        requestCatalogPage(token = null, mode = CatalogLoadMode.START)
+        if (criteria.hasCombinedCriteria) requestFilteredCatalog(CatalogLoadMode.START)
+        else requestCatalogPage(token = null, mode = CatalogLoadMode.START)
     }
 
     private fun jumpToCatalogStart() {
         if (catalogLoading || catalogLoadingMore) return
+        filteredCatalogSnapshot?.let { snapshot ->
+            filteredCatalogSnapshot = snapshot.start(CATALOG_PAGE_SIZE)
+            catalogResult = filteredCatalogSnapshot?.asResult(CATALOG_PAGE_SIZE)
+            catalogJump = CatalogJump.START
+            catalogJumpSequence += 1
+            return
+        }
         requestCatalogPage(token = null, mode = CatalogLoadMode.START)
     }
 
     private fun jumpToCatalogEnd() {
         if (catalogLoading || catalogLoadingMore) return
+        filteredCatalogSnapshot?.let { snapshot ->
+            filteredCatalogSnapshot = snapshot.end(CATALOG_PAGE_SIZE)
+            catalogResult = filteredCatalogSnapshot?.asResult(CATALOG_PAGE_SIZE)
+            catalogJump = CatalogJump.END
+            catalogJumpSequence += 1
+            return
+        }
         requestCatalogPage(token = null, mode = CatalogLoadMode.END)
     }
 
@@ -372,6 +436,7 @@ class MainActivity : ComponentActivity() {
         token: MediaCatalogPageToken?,
         mode: CatalogLoadMode,
     ) {
+        filteredCatalogSnapshot = null
         val requestGeneration = catalogRequestGate.beginRequest()
         val permissionAtStart = permissionReader.readCurrent()
         permission = permissionAtStart
@@ -496,10 +561,147 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun applyGalleryFilter(criteria: GalleryFilterCriteria) {
+        catalogRequestGate.invalidate()
+        val normalized = criteria.copy(
+            sourceKeys = criteria.sourceKeys.toSet(),
+            categoryIds = criteria.categoryIds.toSet(),
+        )
+        catalogFilter = normalized.mediaFilter
+        filterUiState = filterUiState.copy(
+            criteria = normalized,
+            matchingCount = null,
+            failure = null,
+        )
+        productPreferences.saveActiveCriteria(normalized)
+        catalogCollection = null
+        filteredCatalogSnapshot = null
+        catalogResult = null
+        selectedMedia = null
+        if (normalized.hasCombinedCriteria) requestFilteredCatalog(CatalogLoadMode.START)
+        else requestCatalogPage(null, CatalogLoadMode.START)
+    }
+
+    private fun saveGalleryFilter(id: String?, name: String, criteria: GalleryFilterCriteria) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed.length > 60) return
+        val saved = SavedGalleryFilter(id ?: UUID.randomUUID().toString(), trimmed, criteria)
+        val next = filterUiState.savedFilters.filterNot { it.id == saved.id } + saved
+        productPreferences.saveSavedFilters(next)
+        filterUiState = filterUiState.copy(savedFilters = next.sortedBy { it.name.lowercase() })
+    }
+
+    private fun deleteGalleryFilter(id: String) {
+        val next = filterUiState.savedFilters.filterNot { it.id == id }
+        productPreferences.saveSavedFilters(next)
+        filterUiState = filterUiState.copy(savedFilters = next)
+    }
+
+    private fun updateScanScope(scope: AiScanScope) {
+        val normalized = AiScanScope(scope.excludedSourceKeys.toSet())
+        productPreferences.saveScanScope(normalized)
+        if (localAiControllerDelegate.isInitialized()) {
+            if (localAiState.busy) localAiController.cancelByUser()
+            localAiController.clearSearchResultsByUser()
+        }
+        val sourceKeys = scanScopeState.sources.mapTo(hashSetOf()) { it.key }
+        scanScopeState = scanScopeState.copy(
+            scope = normalized,
+            candidateCount = scanScopeState.sources
+                .filter { it.key !in normalized.excludedSourceKeys }
+                .sumOf { it.imageCount },
+            unavailableExcludedSourceCount = normalized.excludedSourceKeys.count { it !in sourceKeys },
+        )
+        requestCategoryCatalog()
+    }
+
+    private fun requestFilteredCatalog(mode: CatalogLoadMode) {
+        val requestGeneration = catalogRequestGate.beginRequest()
+        val permissionAtStart = permissionReader.readCurrent()
+        if (!permissionAtStart.canReadVisualMedia) {
+            catalogResult = MediaCatalogResult.PermissionRequired
+            return
+        }
+        catalogLoading = true
+        filterUiState = filterUiState.copy(loading = true, matchingCount = null, failure = null)
+        val criteria = filterUiState.criteria
+        val sort = catalogSort
+        backgroundExecutor.execute {
+            val result = productCatalogSource.enumerate(permissionAtStart, criteria) {
+                Thread.currentThread().isInterrupted || !catalogRequestGate.isCurrent(requestGeneration)
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                catalogRequestGate.publishIfCurrent(requestGeneration) {
+                    when (result) {
+                        is ProductCatalogInventoryResult.Complete -> {
+                            val ordered = result.matchingItems.sortedWith(
+                                compareBy<MediaCatalogItem> { it.modifiedEpochSeconds }
+                                    .thenBy { it.mediaStoreId }
+                                    .let { comparator ->
+                                        if (sort == MediaCatalogSort.NEWEST_FIRST) comparator.reversed()
+                                        else comparator
+                                    },
+                            )
+                            val base = FilteredCatalogSnapshot(
+                                items = ordered,
+                                revisions = result.revisions,
+                                sort = sort,
+                                filter = criteria.mediaFilter,
+                            )
+                            filteredCatalogSnapshot = if (mode == CatalogLoadMode.END) {
+                                base.end(CATALOG_PAGE_SIZE)
+                            } else {
+                                base.start(CATALOG_PAGE_SIZE)
+                            }
+                            catalogCollection = null
+                            catalogResult = filteredCatalogSnapshot?.asResult(CATALOG_PAGE_SIZE)
+                            val currentKeys = result.sources.mapTo(hashSetOf()) { it.key }
+                            filterUiState = filterUiState.copy(
+                                sources = result.sources,
+                                loading = false,
+                                matchingCount = ordered.size,
+                                unavailableSourceCount = criteria.sourceKeys.count { it !in currentKeys },
+                                failure = null,
+                            )
+                            catalogJump = if (mode == CatalogLoadMode.END) CatalogJump.END else CatalogJump.START
+                            catalogJumpSequence += 1
+                        }
+                        ProductCatalogInventoryResult.PermissionChanged -> failFiltered(ProductFilterFailure.PERMISSION_CHANGED)
+                        ProductCatalogInventoryResult.RefreshRequired -> failFiltered(ProductFilterFailure.CATALOG_CHANGED)
+                        ProductCatalogInventoryResult.QueryFailed,
+                        ProductCatalogInventoryResult.CategoryStoreFailed,
+                        -> failFiltered(ProductFilterFailure.QUERY_FAILED)
+                        ProductCatalogInventoryResult.CapacityExceeded -> failFiltered(ProductFilterFailure.CAPACITY_EXCEEDED)
+                        ProductCatalogInventoryResult.Cancelled -> Unit
+                    }
+                    catalogLoading = false
+                    publishAppStatus()
+                }
+            }
+        }
+    }
+
+    private fun failFiltered(failure: ProductFilterFailure) {
+        filteredCatalogSnapshot = null
+        catalogResult = when (failure) {
+            ProductFilterFailure.PERMISSION_CHANGED -> MediaCatalogResult.AccessRevokedOrMissing
+            ProductFilterFailure.CATALOG_CHANGED -> MediaCatalogResult.RefreshRequired
+            ProductFilterFailure.QUERY_FAILED,
+            ProductFilterFailure.CAPACITY_EXCEEDED,
+            -> MediaCatalogResult.QueryFailed
+        }
+        filterUiState = filterUiState.copy(loading = false, failure = failure)
+    }
+
     private fun enumerateIndexCandidates(
         permissionAtStart: MediaPermissionSnapshot,
         isCancelled: () -> Boolean,
-    ): IndexCandidateInventoryResult = indexCandidateSource.enumerate(permissionAtStart, isCancelled)
+    ): IndexCandidateInventoryResult = indexCandidateSource.enumerate(
+        permissionAtStart,
+        scanScopeState.scope::includes,
+        isCancelled,
+    )
 
     private fun openLocalAiResult(item: MediaCatalogItem) {
         val resultSet = localAiState.resultItems ?: return
@@ -530,6 +732,7 @@ class MainActivity : ComponentActivity() {
     ): IndexCandidateInventoryResult = indexCandidateSource.enumerateIndexed(
         permissionAtStart,
         indexedStableKeys,
+        scanScopeState.scope::includes,
         isCancelled,
     )
 
@@ -549,7 +752,11 @@ class MainActivity : ComponentActivity() {
                 categoryCatalogRequestGate.publishIfCurrent(requestGeneration) {
                     when (result) {
                         is CategoryCatalogInventoryResult.Complete ->
-                            categoryController.refresh(result.items, isComplete = true)
+                            categoryController.refresh(
+                                result.items,
+                                isComplete = true,
+                                suggestionScope = scanScopeState.scope::includes,
+                            )
                         CategoryCatalogInventoryResult.PermissionChanged ->
                             categoryController.invalidateCatalog()
                         CategoryCatalogInventoryResult.RefreshRequired ->
@@ -579,6 +786,30 @@ class MainActivity : ComponentActivity() {
         localAiState = next
         publishAppStatus()
         if (indexChanged || completedIndexing) categoryController.refreshCurrentCatalog()
+    }
+
+    private fun publishCategoryState(next: CategoryUiState) {
+        categoryState = next
+        val sources = next.sourceFolders.map { folder ->
+            SourceFolderOption(
+                key = folder.key,
+                displayName = folder.displayName,
+                mediaCount = folder.items.size,
+                imageCount = folder.items.count { it.kind == io.github.kurdojotaro.picadoosh.core.contracts.MediaKind.IMAGE },
+            )
+        }
+        val sourceKeys = sources.mapTo(hashSetOf()) { it.key }
+        filterUiState = filterUiState.copy(
+            sources = sources,
+            categories = next.userCategories.map { it.category.id.value to it.category.displayName },
+            unavailableSourceCount = filterUiState.criteria.sourceKeys.count { it !in sourceKeys },
+        )
+        val scope = scanScopeState.scope
+        scanScopeState = scanScopeState.copy(
+            sources = sources,
+            candidateCount = sources.filter { it.key !in scope.excludedSourceKeys }.sumOf { it.imageCount },
+            unavailableExcludedSourceCount = scope.excludedSourceKeys.count { it !in sourceKeys },
+        )
     }
 
     private fun publishAppStatus() {

@@ -8,6 +8,12 @@
 
 > **Mühendislik ilkesi:** Telefonun kararlılığı, orijinal fotoğraflar ve kullanıcı etiketleri, özelliklerden ve performanstan daha değerlidir. AI kendi kararıyla medya taşımaz veya silmez. Gerçek taşıma yalnızca kullanıcı tarafından açıkça başlatılır. Güvenilirliği test edilmemiş mekanizma gerçek arşivde etkinleştirilmez.
 
+### Güncel uygulama durumu — PRODUCT-COMPLETION-02 (2026-12-01)
+
+- **F-14 IMPLEMENTED / AUTOMATED VERIFIED:** medya türü, kaynak klasörü, tarih ve kişisel kategori ölçütleri global erişilebilir metadata üzerinde birleştirilir; kayıtlı filtre CRUD ve yeniden açılış kalıcılığı vardır. Boyutlar arası semantik AND, aynı boyuttaki çoklu seçim OR'dur. Thumbnail'lar mevcut lazy/bounded loader'da kalır. Cihaza özgü filtre tercihleri mevcut kategori/karar şifreli yedek formatına eklenmemiştir.
+- **F-15 IMPLEMENTED / AUTOMATED VERIFIED:** kullanıcı kaynak klasörlerini AI kapsamına dahil/hariç bırakır; aynı kapsam yeni indeks adaylarına, indexed arama çözümlemesine ve kategori önerilerine uygulanır. Değişiklik otomatik indeksleme veya cleanup başlatmaz; karar/kategori/indeks silmez. Kullanıcı başlatmalı pause/resume/cancel/checkpoint ve 10.000 indeks kapasitesi korunur.
+- **Kanıt:** JVM `301/301`, disposable API35 `2/2`, debug/release/Android-test build ve lint `PASS`; gerçek model inference ve Xiaomi bu görevde `NOT RUN`. 39 karar, P0 ve açık AI-LANG-01 değişmedi.
+
 ## 1. Yönetici özeti ve hedef
 
 Kullanıcının Xiaomi 14T telefonundaki yaklaşık 12.000 medya dosyasını, buluta fotoğraf göndermeksizin; yerel AI kullanarak benzerlik, kategori, kişisel kategori öğretme, yüz gruplama ve doğal dille arama üzerinden düzenlemek; kullanıcı denetimli grid önizleme ile gereksiz medyaları gerçek `Silinecekler` konumuna **güvenli taşımak**. Uygulama asla bağımsız dosya silme/çöpe atma işlevi gerçekleştirmez. Yedekler yalnızca etiketler, kullanıcı kararları, veritabanı meta verisi ve gerekli ilişki bilgilerini kapsar.

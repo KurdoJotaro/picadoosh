@@ -46,6 +46,20 @@ class MediaCatalogIndexCandidateSourceTest {
     }
 
     @Test
+    fun `scope is applied before the ten thousand write capacity gate`() {
+        val permission = MediaPermissionSnapshot(fullImageAccess = true)
+        val catalog = PagedCatalog((1L..12_000L).map { id ->
+            item(id).copy(relativePath = if (id <= 9_000) "Pictures/Keep/" else "Pictures/Skip/")
+        })
+        val result = MediaCatalogIndexCandidateSource(catalog, { permission }).enumerate(
+            permissionAtStart = permission,
+            includes = { it.relativePath == "Pictures/Keep/" },
+        )
+
+        assertEquals(9_000, (result as IndexCandidateInventoryResult.Complete).items.size)
+    }
+
+    @Test
     fun `search resolution accepts catalogs above index capacity and retains only indexed identities`() {
         val permission = MediaPermissionSnapshot(fullImageAccess = true)
         val indexedKeys = (1L..10_000L).mapTo(hashSetOf()) {

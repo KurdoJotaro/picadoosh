@@ -34,18 +34,18 @@ class MediaCatalogCategorySourceTest {
     }
 
     @Test
-    fun `twelve thousand metadata are accepted and excess is explicit`() {
+    fun `large archive metadata are bounded and excess is explicit`() {
         val permission = MediaPermissionSnapshot(fullImageAccess = true)
         val exact = MediaCatalogCategorySource(
-            PagedCatalog((1L..12_000L).map(::image)),
+            PagedCatalog((1L..50_000L).map(::image)),
             { permission },
         ).enumerate(permission)
         val excess = MediaCatalogCategorySource(
-            PagedCatalog((1L..12_001L).map(::image)),
+            PagedCatalog((1L..50_001L).map(::image)),
             { permission },
         ).enumerate(permission)
 
-        assertEquals(12_000, (exact as CategoryCatalogInventoryResult.Complete).items.size)
+        assertEquals(50_000, (exact as CategoryCatalogInventoryResult.Complete).items.size)
         assertEquals(CategoryCatalogInventoryResult.CapacityExceeded, excess)
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -73,6 +76,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.kurdojotaro.picadoosh.GalleryEmptyState
+import io.github.kurdojotaro.picadoosh.GalleryDateFilter
+import io.github.kurdojotaro.picadoosh.GalleryFilterCriteria
+import io.github.kurdojotaro.picadoosh.GalleryFilterUiState
+import io.github.kurdojotaro.picadoosh.AiScanScope
+import io.github.kurdojotaro.picadoosh.AiScanScopeUiState
 import io.github.kurdojotaro.picadoosh.GalleryLayoutPolicy
 import io.github.kurdojotaro.picadoosh.GalleryPresentation
 import io.github.kurdojotaro.picadoosh.LocalAiFailure
@@ -125,6 +133,10 @@ fun GalleryScreen(
     onLoadNextCatalogPage: () -> Unit = {},
     onLoadPreviousCatalogPage: () -> Unit = {},
     onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit = { _, _ -> },
+    filterUiState: GalleryFilterUiState = GalleryFilterUiState(),
+    onApplyGalleryFilter: (GalleryFilterCriteria) -> Unit = {},
+    onSaveGalleryFilter: (String?, String, GalleryFilterCriteria) -> Unit = { _, _, _ -> },
+    onDeleteGalleryFilter: (String) -> Unit = {},
     onJumpToCatalogStart: () -> Unit = {},
     onJumpToCatalogEnd: () -> Unit = {},
     onSelectItem: (MediaCatalogItem) -> Unit,
@@ -132,6 +144,8 @@ fun GalleryScreen(
     onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
     localAiState: LocalAiSearchUiState = LocalAiSearchUiState(),
+    scanScopeState: AiScanScopeUiState = AiScanScopeUiState(),
+    onUpdateScanScope: (AiScanScope) -> Unit = {},
     onVerifyLocalAiModel: () -> Unit = {},
     onStartLocalAiIndex: () -> Unit = {},
     onPauseLocalAiIndex: () -> Unit = {},
@@ -199,10 +213,16 @@ fun GalleryScreen(
                     onLoadNextCatalogPage = onLoadNextCatalogPage,
                     onLoadPreviousCatalogPage = onLoadPreviousCatalogPage,
                     onCatalogQueryChange = onCatalogQueryChange,
+                    filterUiState = filterUiState,
+                    onApplyGalleryFilter = onApplyGalleryFilter,
+                    onSaveGalleryFilter = onSaveGalleryFilter,
+                    onDeleteGalleryFilter = onDeleteGalleryFilter,
                     onJumpToCatalogStart = onJumpToCatalogStart,
                     onJumpToCatalogEnd = onJumpToCatalogEnd,
                     onSelectItem = onSelectItem,
                     localAiState = localAiState.forQuery(localAiQuery),
+                    scanScopeState = scanScopeState,
+                    onUpdateScanScope = onUpdateScanScope,
                     localAiQuery = localAiQuery,
                     onLocalAiQueryChange = { draft ->
                         localAiQuery = draft
@@ -250,10 +270,16 @@ private fun GalleryCatalog(
     onLoadNextCatalogPage: () -> Unit,
     onLoadPreviousCatalogPage: () -> Unit,
     onCatalogQueryChange: (MediaCatalogSort, MediaCatalogFilter) -> Unit,
+    filterUiState: GalleryFilterUiState,
+    onApplyGalleryFilter: (GalleryFilterCriteria) -> Unit,
+    onSaveGalleryFilter: (String?, String, GalleryFilterCriteria) -> Unit,
+    onDeleteGalleryFilter: (String) -> Unit,
     onJumpToCatalogStart: () -> Unit,
     onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     localAiState: LocalAiSearchUiState,
+    scanScopeState: AiScanScopeUiState,
+    onUpdateScanScope: (AiScanScope) -> Unit,
     localAiQuery: String,
     onLocalAiQueryChange: (String) -> Unit,
     showMoreLocalAiResults: Boolean,
@@ -274,6 +300,7 @@ private fun GalleryCatalog(
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var standaloneLocalAiOpen by rememberSaveable { mutableStateOf(false) }
+    var showFilterDialog by rememberSaveable { mutableStateOf(false) }
     val availableCatalog = catalogResult as? MediaCatalogResult.Available
     val canReadImages = permission.fullImageAccess || permission.selectedVisualAccess
     val currentLocalAiResults = remember(localAiState.resultItems, availableCatalog, canReadImages) {
@@ -331,6 +358,8 @@ private fun GalleryCatalog(
                 if (showLocalAi) {
                     LocalAiSearchControls(
                         state = localAiState,
+                        scanScopeState = scanScopeState,
+                        onUpdateScanScope = onUpdateScanScope,
                         query = localAiQuery,
                         canReadImages = canReadImages,
                         onQueryChange = onLocalAiQueryChange,
@@ -369,6 +398,13 @@ private fun GalleryCatalog(
                             Text(stringResource(R.string.local_ai_toggle))
                         }
                     }
+                }
+                if (experience == GalleryExperience.GALLERY) {
+                    GalleryFilterControls(
+                        state = filterUiState,
+                        onOpen = { showFilterDialog = true },
+                        onApply = onApplyGalleryFilter,
+                    )
                 }
                 if (showPermissionDetails) {
                     Text(permission.detailText(), style = MaterialTheme.typography.bodySmall)
@@ -440,11 +476,239 @@ private fun GalleryCatalog(
             )
         }
     }
+    if (showFilterDialog) {
+        GalleryFilterDialog(
+            state = filterUiState,
+            onDismiss = { showFilterDialog = false },
+            onApply = {
+                onApplyGalleryFilter(it)
+                showFilterDialog = false
+            },
+            onSave = onSaveGalleryFilter,
+            onDelete = onDeleteGalleryFilter,
+        )
+    }
 }
+
+@Composable
+private fun GalleryFilterControls(
+    state: GalleryFilterUiState,
+    onOpen: () -> Unit,
+    onApply: (GalleryFilterCriteria) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onOpen) { Text(stringResource(R.string.combined_filters_manage)) }
+            state.matchingCount?.let { Text(stringResource(R.string.combined_filters_count, it)) }
+        }
+        if (state.criteria.hasCombinedCriteria) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (state.criteria.dateFilter != GalleryDateFilter.ANY) {
+                    FilterChip(
+                        selected = true,
+                        onClick = { onApply(state.criteria.copy(dateFilter = GalleryDateFilter.ANY)) },
+                        label = { Text(state.criteria.dateFilter.label()) },
+                    )
+                }
+                state.criteria.sourceKeys.forEach { key ->
+                    val label = state.sources.firstOrNull { it.key == key }?.displayName
+                        ?: stringResource(R.string.filter_unavailable_source)
+                    FilterChip(
+                        selected = true,
+                        onClick = { onApply(state.criteria.copy(sourceKeys = state.criteria.sourceKeys - key)) },
+                        label = { Text(label, maxLines = 1) },
+                    )
+                }
+                state.criteria.categoryIds.forEach { id ->
+                    val label = state.categories.firstOrNull { it.first == id }?.second
+                        ?: stringResource(R.string.filter_unavailable_category)
+                    FilterChip(
+                        selected = true,
+                        onClick = { onApply(state.criteria.copy(categoryIds = state.criteria.categoryIds - id)) },
+                        label = { Text(label, maxLines = 1) },
+                    )
+                }
+                TextButton(onClick = { onApply(GalleryFilterCriteria()) }) {
+                    Text(stringResource(R.string.combined_filters_clear))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryFilterDialog(
+    state: GalleryFilterUiState,
+    onDismiss: () -> Unit,
+    onApply: (GalleryFilterCriteria) -> Unit,
+    onSave: (String?, String, GalleryFilterCriteria) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    var draft by remember(state.criteria) { mutableStateOf(state.criteria) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.combined_filters_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.combined_filters_semantics), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.filter_date_title), style = MaterialTheme.typography.titleSmall)
+                GalleryDateFilter.entries.forEach { option ->
+                    FilterChip(
+                        selected = draft.dateFilter == option,
+                        onClick = { draft = draft.copy(dateFilter = option) },
+                        label = { Text(option.label()) },
+                    )
+                }
+                Text(stringResource(R.string.filter_sources_title), style = MaterialTheme.typography.titleSmall)
+                state.sources.forEach { source ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            val selected = source.key !in draft.sourceKeys
+                            draft = draft.copy(
+                                sourceKeys = if (selected) draft.sourceKeys + source.key
+                                else draft.sourceKeys - source.key,
+                            )
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = source.key in draft.sourceKeys,
+                            onCheckedChange = { selected ->
+                                draft = draft.copy(
+                                    sourceKeys = if (selected) draft.sourceKeys + source.key
+                                    else draft.sourceKeys - source.key,
+                                )
+                            },
+                        )
+                        Text("${source.displayName} (${source.mediaCount})")
+                    }
+                }
+                Text(stringResource(R.string.filter_categories_title), style = MaterialTheme.typography.titleSmall)
+                if (state.categories.isEmpty()) Text(stringResource(R.string.filter_categories_empty))
+                state.categories.forEach { (id, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            val selected = id !in draft.categoryIds
+                            draft = draft.copy(
+                                categoryIds = if (selected) draft.categoryIds + id else draft.categoryIds - id,
+                            )
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = id in draft.categoryIds,
+                            onCheckedChange = { selected ->
+                                draft = draft.copy(
+                                    categoryIds = if (selected) draft.categoryIds + id else draft.categoryIds - id,
+                                )
+                            },
+                        )
+                        Text(label)
+                    }
+                }
+                Text(stringResource(R.string.saved_filters_title), style = MaterialTheme.typography.titleSmall)
+                state.savedFilters.forEach { saved ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            draft = saved.criteria
+                            name = saved.name
+                            editingId = saved.id
+                        }) { Text(saved.name) }
+                        TextButton(onClick = { onDelete(saved.id) }) {
+                            Text(stringResource(R.string.saved_filter_delete))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(60) },
+                    label = { Text(stringResource(R.string.saved_filter_name)) },
+                    singleLine = true,
+                )
+                Button(
+                    enabled = name.trim().isNotEmpty(),
+                    onClick = { onSave(editingId, name, draft) },
+                ) { Text(stringResource(if (editingId == null) R.string.saved_filter_save else R.string.saved_filter_update)) }
+            }
+        },
+        confirmButton = { Button(onClick = { onApply(draft) }) { Text(stringResource(R.string.filter_apply)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun ScanScopeDialog(
+    state: AiScanScopeUiState,
+    onDismiss: () -> Unit,
+    onSave: (AiScanScope) -> Unit,
+) {
+    var excluded by remember(state.scope) { mutableStateOf(state.scope.excludedSourceKeys) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.scan_scope_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.scan_scope_explanation), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.scan_scope_engine), style = MaterialTheme.typography.bodySmall)
+                state.sources.forEach { source ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            excluded = if (source.key in excluded) excluded - source.key else excluded + source.key
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = source.key !in excluded,
+                            onCheckedChange = { included ->
+                                excluded = if (included) excluded - source.key else excluded + source.key
+                            },
+                        )
+                        Text("${source.displayName} (${source.imageCount})")
+                    }
+                }
+                if (state.unavailableExcludedSourceCount > 0) {
+                    Text(
+                        stringResource(R.string.scan_scope_unavailable, state.unavailableExcludedSourceCount),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(AiScanScope(excluded)) }) { Text(stringResource(R.string.scan_scope_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun GalleryDateFilter.label(): String = stringResource(
+    when (this) {
+        GalleryDateFilter.ANY -> R.string.filter_date_any
+        GalleryDateFilter.LAST_7_DAYS -> R.string.filter_date_7
+        GalleryDateFilter.LAST_30_DAYS -> R.string.filter_date_30
+        GalleryDateFilter.LAST_365_DAYS -> R.string.filter_date_365
+    },
+)
 
 @Composable
 private fun LocalAiSearchControls(
     state: LocalAiSearchUiState,
+    scanScopeState: AiScanScopeUiState,
+    onUpdateScanScope: (AiScanScope) -> Unit,
     query: String,
     canReadImages: Boolean,
     onQueryChange: (String) -> Unit,
@@ -463,6 +727,7 @@ private fun LocalAiSearchControls(
 ) {
     val focusManager = LocalFocusManager.current
     var showIndexControls by rememberSaveable { mutableStateOf(false) }
+    var showScopeDialog by rememberSaveable { mutableStateOf(false) }
     val canSearch = query.isNotBlank() && canReadImages && state.indexedCount > 0 &&
         state.modelCanRun && !state.busy
     val submit = {
@@ -518,6 +783,19 @@ private fun LocalAiSearchControls(
             Text(
                 stringResource(R.string.local_ai_explanation),
                 style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = { showScopeDialog = true }) {
+                Text(stringResource(R.string.scan_scope_manage))
+            }
+            Text(
+                stringResource(
+                    R.string.scan_scope_summary,
+                    scanScopeState.sources.size - scanScopeState.scope.excludedSourceKeys.count {
+                        key -> scanScopeState.sources.any { it.key == key }
+                    },
+                    scanScopeState.candidateCount ?: 0,
+                ),
+                style = MaterialTheme.typography.labelSmall,
             )
             if (state.total > 0) {
                 LinearProgressIndicator(
@@ -623,6 +901,16 @@ private fun LocalAiSearchControls(
                 Text(stringResource(R.string.local_ai_clear_results))
             }
         }
+    }
+    if (showScopeDialog) {
+        ScanScopeDialog(
+            state = scanScopeState,
+            onDismiss = { showScopeDialog = false },
+            onSave = {
+                onUpdateScanScope(it)
+                showScopeDialog = false
+            },
+        )
     }
 }
 
