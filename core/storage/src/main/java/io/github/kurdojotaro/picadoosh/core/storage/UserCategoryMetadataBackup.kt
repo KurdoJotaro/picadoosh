@@ -9,6 +9,7 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MetadataEntityType
 import io.github.kurdojotaro.picadoosh.core.contracts.MetadataSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategory
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryReadResult
+import io.github.kurdojotaro.picadoosh.core.contracts.UserCategorySnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryStore
 import java.io.ByteArrayOutputStream
 import java.io.ByteArrayInputStream
@@ -25,9 +26,8 @@ sealed interface UserCategorySnapshotResult {
 }
 
 /**
- * Exports user-owned categories into the existing encrypted metadata snapshot contract. Restore is
- * intentionally not automatic: category decisions lack a content hash and are marked incomplete,
- * so the shared restore coordinator requires human review instead of rebinding by MediaStore ID.
+ * Exports user-owned categories for encrypted backup. Decisions without a content hash are marked
+ * incomplete and require review during restore.
  */
 class UserCategorySnapshotService(private val store: UserCategoryStore) {
     fun createSnapshot(
@@ -40,6 +40,17 @@ class UserCategorySnapshotService(private val store: UserCategoryStore) {
             UserCategoryReadResult.Corrupt -> return UserCategorySnapshotResult.Corrupt
             UserCategoryReadResult.Failure -> return UserCategorySnapshotResult.StorageFailure
         }
+        return createSnapshot(
+            snapshot, createdAtEpochMillis, sourceInstallationId, contentHashesByStableKey,
+        )
+    }
+
+    fun createSnapshot(
+        snapshot: UserCategorySnapshot,
+        createdAtEpochMillis: Long,
+        sourceInstallationId: String,
+        contentHashesByStableKey: Map<String, String> = emptyMap(),
+    ): UserCategorySnapshotResult {
         return try {
             UserCategorySnapshotResult.Success(
                 MetadataSnapshot(

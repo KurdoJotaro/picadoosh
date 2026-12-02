@@ -68,6 +68,38 @@ class BackupControllerTest {
     }
 
     @Test
+    fun `export keeps one snapshot when categories change during proof collection`() {
+        val original = snapshot()
+        val source = MutableBackupStore(original)
+        val documents = MemoryDocumentStore()
+        val resolver = object : BackupMediaIdentityResolver by VerifiedMediaResolver {
+            override fun createProofs(decisions: List<CategoryDecision>): BackupMediaProofResult {
+                source.snapshot = emptySnapshot()
+                return VerifiedMediaResolver.createProofs(decisions)
+            }
+        }
+        var state = BackupUiState()
+        controller(source, documents, resolver) { state = it }.run {
+            assertTrue(prepareExport(password(), password()))
+            exportTo("backup")
+        }
+
+        assertEquals(BackupPhase.EXPORT_SUCCEEDED, state.phase)
+        assertEquals(BackupExportSummary(1, 1, 1, 0), state.exportSummary)
+        assertEquals(emptySnapshot(), source.snapshot)
+
+        val target = MutableBackupStore(emptySnapshot())
+        controller(target, documents) { state = it }.run {
+            assertTrue(prepareRestore(password()))
+            previewRestore("backup")
+            assertEquals(BackupPhase.PREVIEW_READY, state.phase)
+            confirmRestore()
+        }
+        assertEquals(BackupPhase.RESTORE_SUCCEEDED, state.phase)
+        assertEquals(original, target.snapshot)
+    }
+
+    @Test
     fun `restore previews before mutation and applies exact verified decision once`() {
         val source = MutableBackupStore(snapshot())
         val documents = MemoryDocumentStore()

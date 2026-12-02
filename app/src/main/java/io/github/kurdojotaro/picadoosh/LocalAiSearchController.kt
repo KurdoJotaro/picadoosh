@@ -38,12 +38,7 @@ internal class LocalAiSearchController(
     private val runtimeFactory: () -> OfflineEmbeddingRuntime = {
         LiteRtOfflineEmbeddingRuntime(EmbeddingGemma2ProductConfig.manifest)
     },
-    private val modelFile: File = File(
-        checkNotNull(context.getExternalFilesDir("models")) {
-            "App-private external model directory is unavailable"
-        },
-        EmbeddingGemma2ProductConfig.MODEL_FILE_NAME,
-    ),
+    private val modelFile: File? = null,
     private val indexStore: VectorIndexStore = AtomicVectorIndexFile(
         file = File(context.noBackupFilesDir, "ai/embeddinggemma2-256.index"),
         vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
@@ -82,7 +77,7 @@ internal class LocalAiSearchController(
         publish { copy(modelStatus = LocalAiModelStatus.VERIFYING, failure = null) }
         executor.execute {
             try {
-                when (artifactVerifier(modelFile)) {
+                when (verifyModelArtifact()) {
                     is ModelArtifactVerification.Verified -> {
                         val indexedCount = safeIndexCount()
                         publishIfCurrent(taskGeneration) {
@@ -521,17 +516,51 @@ internal class LocalAiSearchController(
         runtime?.let { return it }
         requireTaskActive(taskGeneration)
         publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.VERIFYING) }
-        val verified = artifactVerifier(modelFile) as? ModelArtifactVerification.Verified
-            ?: throw ModelUnavailableException()
+        val verification = try {
+            verifyModelArtifact()
+        } catch (failure: Throwable) {
+            publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.INVALID) }
+            throw failure
+        }
+        if (verification !is ModelArtifactVerification.Verified) {
+            publishIfCurrent(taskGeneration) {
+                copy(
+                    modelStatus = if (verification == ModelArtifactVerification.Missing) {
+                        LocalAiModelStatus.MISSING
+                    } else {
+                        LocalAiModelStatus.INVALID
+                    },
+                )
+            }
+            throw ModelUnavailableException()
+        }
         publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.VERIFIED) }
         requireTaskActive(taskGeneration)
         publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.INITIALIZING) }
-        val created = runtimeFactory()
-        created.initialize(verified, File(context.codeCacheDir, "embeddinggemma2-runtime"))
+        val created = try {
+            val cacheDirectory = File(context.codeCacheDir, "embeddinggemma2-runtime")
+            initializeLocalAiRuntime(
+                runtime = runtimeFactory(),
+                verifiedModel = verification,
+                cacheDirectory = cacheDirectory,
+            ) {
+                if (closed || generation.get() != taskGeneration) throw TaskCancelledException()
+            }
+        } catch (failure: Throwable) {
+            publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.VERIFIED) }
+            throw failure
+        }
         runtime = created
         publishIfCurrent(taskGeneration) { copy(modelStatus = LocalAiModelStatus.READY) }
         requireTaskActive(taskGeneration)
         return created
+    }
+
+    private fun verifyModelArtifact(): ModelArtifactVerification {
+        val file = modelFile ?: context.getExternalFilesDir("models")?.let { directory ->
+            File(directory, EmbeddingGemma2ProductConfig.MODEL_FILE_NAME)
+        } ?: return ModelArtifactVerification.Missing
+        return artifactVerifier(file)
     }
 
     private fun readExactImage(item: MediaCatalogItem): ByteArray {
@@ -723,8 +752,9 @@ internal class LocalAiSearchController(
             controlLock.notifyAll()
         }
         executor.execute {
-            runtime?.close()
+            val activeRuntime = runtime
             runtime = null
+            activeRuntime?.close()
         }
         executor.shutdown()
     }
@@ -741,5 +771,25 @@ internal class LocalAiSearchController(
         const val MAX_IMAGE_BYTES = 24 * 1024 * 1024
         const val MAX_INDEX_ENTRIES = 10_000
         const val SEARCH_LIMIT = 500
+    }
+}
+
+internal fun initializeLocalAiRuntime(
+    runtime: OfflineEmbeddingRuntime,
+    verifiedModel: ModelArtifactVerification.Verified,
+    cacheDirectory: File,
+    requireCurrentOwner: () -> Unit,
+): OfflineEmbeddingRuntime {
+    try {
+        runtime.initialize(verifiedModel, cacheDirectory)
+        requireCurrentOwner()
+        return runtime
+    } catch (failure: Throwable) {
+        try {
+            runtime.close()
+        } catch (cleanupFailure: Throwable) {
+            if (failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
+        }
+        throw failure
     }
 }

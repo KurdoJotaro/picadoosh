@@ -198,6 +198,7 @@ class BackupController(
                 }
                 val snapshot = when (
                     val result = UserCategorySnapshotService(store).createSnapshot(
+                        snapshot = current,
                         createdAtEpochMillis = now(),
                         sourceInstallationId = installationIdProvider(),
                         contentHashesByStableKey = proofs,
