@@ -10,6 +10,10 @@ Pinned text+vision model, 33 açık lisanslı gerçek görselde disposable API35
 
 `PRODUCT-COMPLETION-01` sonrasında F-14 ve F-15 aynı ürün diliminde tamamlandı. Global birleşik/kayıtlı filtreler ile kullanıcı kontrollü AI kaynak kapsamı mevcut Galeri/Akıllı/Kategoriler akışlarına bağlandı; yeni model, dependency, izin, ağ veya medya mutasyonu eklenmedi. Otomatik kanıt JVM `301/301`, disposable API35 `2/2`, debug/release/Android-test build ve lint `PASS`; gerçek model/Xiaomi `NOT RUN`. F-03, F-05/M0-05 ve AI-LANG-01 bağımsız açık düğümler olarak kalır.
 
+## PRODUCTION-COMPLETION aday katmanı — 2026-12-03
+
+Mevcut ürün kapsamına yeni özellik eklemeden AI runtime yaşam döngüsü ve şifreli yedek snapshot tutarlılığı sertleştirildi; LiteRT lisans/notices release paketine eklendi. `0.1.0-rc1` resmî release değildir. Otomatik kanıt JVM `305/305`, exact disposable API35 `1/1`, debug/release APK, release AAB, Android-test APK ve lint `PASS`; Actions kapalı olduğundan CI `NOT RUN`. Resmî dağıtım, signing, migration, legal/model ve açık P0/cihaz kapıları ayrı görev/insan kararları olarak kalır.
+
 | Sıra | ID | Görev | Bağımlılık | Çıktı/gate |
 |---|---|---|---|---|
 | PL | PL-UX-01 | UX-NAV-01=A, S01–S12, global arama, öneri state, izin ve recovery | Karar A | UX spec + 40 kabul vakası, BELGELENDİ |

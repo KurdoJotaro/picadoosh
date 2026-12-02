@@ -1419,6 +1419,8 @@ Bu bölüm, tarihsel planı veya 39 onaylı kararı değiştirmeden güncel `mai
 
 **QA-01:** Disposable Android 15 ve Xiaomi 14T/HyperOS kullanıcı kabulü [QA-01 kabul raporunda](QA-01_ACCEPTANCE_REPORT.md) ayrı kanıt düzeylerinde izlenir. Kullanıcı Galeri ve widget akışlarını doğruladı. T-14 kapsamındaki tam arşiv/uzun kullanım kanıtı, OEM D2D ve resmî sürüm onayı ayrı kapılardır.
 
+**PRODUCTION-COMPLETION aday katmanı — 2026-12-03:** QA tabanı üzerinde düşük riskli iki doğruluk düzeltmesi tamamlandı: yerel AI model dizini controller oluşumunda değil kullanıcı işlemi sırasında çözülür ve runtime sahiplik/cleanup yolu fail-closed'dur; şifreli metadata export proof/payload/summary verisini tek snapshot'tan üretir. `0.1.0-rc1` yalnız kurulabilir mühendislik adayıdır. JVM `305/305`, exact disposable API35 `1/1`, APK/AAB/Android-test build ve lint `PASS`; Actions kapalıysa CI `NOT RUN`. Release APK/AAB unsigned ve model ağırlığı içermez. REL-01/legal/signing/migration, T-02/T-03/T-12, SEC-12/13, ST-01 release gerçek-medya, F-02/F-03/F-05/M0-05, AI-LANG-01 ve eksik cihaz/OEM kapıları resmî sürümü bloke etmeye devam eder.
+
 ### 31.3 İlk sürüm kapsamı ve en yakın görev
 
 - F-05 onaylı ilk sürüm kapsamıdır. `DEV-03B` engelliyken çalışan dahili önizleme hazırlanabilir fakat resmî `v0.1` kabulü ilan edilemez. F-05'i ertelemek/çıkarmak gerekirse durum `USER_DECISION_REQUIRED` olur.

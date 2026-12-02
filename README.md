@@ -10,7 +10,7 @@
 - Araç zinciri: AGP `9.5.0`, Gradle `9.6.0`, AGP built-in Kotlin/Compose compiler `2.2.10`, Compose BOM `2026.06.01`.
 - Android: `minSdk=35`, `compileSdk=35`, `targetSdk=35`; Java/Kotlin bytecode hedefi 17.
 - `:app` üç modülü birleştirir; `:core:storage` ve `:feature:ai` yalnız `:core:contracts` yönüne bağımlıdır.
-- Uygulama manifestinde `INTERNET` veya medya izni yoktur. Sistem yedeği ve D2D için başlangıçta tüm uygulama verisi dışlanır; OEM/cihaz davranışı yalnız gerçek cihaz testiyle kesinleşebilir.
+- Galeri, Android’in fotoğraf, video ve seçili medya okuma izinlerini kullanır. Manifest internet izni istemez. Sistem yedeği ve D2D kuralları uygulama verisini dışlar. OEM aktarım davranışı için cihaz doğrulaması gerekir.
 
 Yerel SDK yolu `local.properties` dosyasında tutulur ve Git'e eklenmez. Temel doğrulama komutları:
 

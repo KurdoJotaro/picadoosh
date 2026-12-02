@@ -1,6 +1,7 @@
 package io.github.kurdojotaro.picadoosh
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,7 @@ import io.github.kurdojotaro.picadoosh.feature.ai.AtomicVectorIndexFile
 import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingGemma2ProductConfig
 import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingInput
 import io.github.kurdojotaro.picadoosh.feature.ai.EmbeddingVector
+import io.github.kurdojotaro.picadoosh.feature.ai.InMemoryVectorIndexStore
 import io.github.kurdojotaro.picadoosh.feature.ai.ModelArtifactVerification
 import io.github.kurdojotaro.picadoosh.feature.ai.ModelSpaceManifest
 import io.github.kurdojotaro.picadoosh.feature.ai.OfflineEmbeddingRuntime
@@ -33,6 +35,48 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LocalAiIndexingControlInstrumentedTest {
+    @Test
+    fun unavailableExternalModelDirectoryReportsMissingWithoutCreatingRuntime() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val directoryLookups = AtomicInteger()
+        val context = object : ContextWrapper(targetContext) {
+            override fun getExternalFilesDir(type: String?): File? {
+                directoryLookups.incrementAndGet()
+                return null
+            }
+        }
+        val runtimeCreations = AtomicInteger()
+        val modelCheckFinished = CountDownLatch(1)
+        val states = CopyOnWriteArrayList<LocalAiSearchUiState>()
+        LocalAiSearchController(
+            context = context,
+            contentResolver = context.contentResolver,
+            permissionProvider = { MediaPermissionSnapshot(fullImageAccess = true) },
+            readabilityProvider = { MediaUriReadability.READABLE },
+            postToMain = { it() },
+            publishState = { state ->
+                states.add(state)
+                if (state.failure != null) modelCheckFinished.countDown()
+            },
+            runtimeFactory = {
+                runtimeCreations.incrementAndGet()
+                error("A missing model cannot create a runtime")
+            },
+            indexStore = InMemoryVectorIndexStore(
+                vectorSpaceId = EmbeddingGemma2ProductConfig.manifest.vectorSpaceId,
+                dimension = EmbeddingGemma2ProductConfig.EMBEDDING_DIMENSION,
+            ),
+        ).use { controller ->
+            assertEquals(0, directoryLookups.get())
+            controller.verifyModelByUser()
+            assertTrue(modelCheckFinished.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertEquals(LocalAiModelStatus.MISSING, states.last().modelStatus)
+            assertEquals(LocalAiFailure.MODEL_UNAVAILABLE, states.last().failure)
+            assertEquals(1, directoryLookups.get())
+            assertEquals(0, runtimeCreations.get())
+        }
+    }
+
     @Test
     fun editingDuringNativeSearchDiscardsOldResultWithoutStartingOverlappingInference() {
         val runtime = BlockingRuntime(blockFirstEmbedding = true)
