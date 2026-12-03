@@ -215,7 +215,7 @@ internal class InstallationIdentityStore(context: Context) {
 
 private fun MediaCatalogItem.backupStableKey(): String = "$volumeName:$mediaStoreId"
 
-private val APPROVED_LOCAL_BACKUP_AUTHORITIES = setOf(
+internal val APPROVED_LOCAL_BACKUP_AUTHORITIES = setOf(
     "com.android.externalstorage.documents",
     "com.android.providers.downloads.documents",
     "com.android.providers.media.documents",

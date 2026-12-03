@@ -32,6 +32,7 @@ internal class CategoryController(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val isCurrentPhoto: (MediaCatalogItem) -> Boolean = { false },
     private val publishPhotoEditor: (PhotoCategoryEditor?) -> Unit = {},
+    private val onDurableDataChanged: () -> Unit = {},
 ) : AutoCloseable {
     private val generation = AtomicLong(0)
     private val writeInFlight = AtomicBoolean(false)
@@ -186,10 +187,14 @@ internal class CategoryController(
                     return@execute
                 }
                 if (!isPhotoEditorCurrent(request)) return@execute
-                when (store.recordDecisions(decisions)) {
+                val writeResult = store.recordDecisions(decisions)
+                when (writeResult) {
                     UserCategoryWriteResult.Applied,
                     UserCategoryWriteResult.NoChanges,
                     -> {
+                        if (writeResult == UserCategoryWriteResult.Applied) {
+                            onDurableDataChanged()
+                        }
                         val choices = editor.choices.map { choice ->
                             if (choice.category.id in categoryIds) {
                                 choice.copy(membership = PhotoCategoryMembership.MEMBER)
@@ -322,9 +327,11 @@ internal class CategoryController(
         executor.execute {
             try {
                 when (action()) {
-                    UserCategoryWriteResult.Applied,
-                    UserCategoryWriteResult.NoChanges,
-                    -> refreshOnWorker()
+                    UserCategoryWriteResult.Applied -> {
+                        onDurableDataChanged()
+                        refreshOnWorker()
+                    }
+                    UserCategoryWriteResult.NoChanges -> refreshOnWorker()
 
                     UserCategoryWriteResult.Conflict -> publishCurrentFailure(conflictFailure)
 

@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.ui.unit.dp
 import io.github.kurdojotaro.picadoosh.AppNavigation
 import io.github.kurdojotaro.picadoosh.AppNavigationState
@@ -42,6 +44,8 @@ import io.github.kurdojotaro.picadoosh.CategoryUiState
 import io.github.kurdojotaro.picadoosh.BackupFailure
 import io.github.kurdojotaro.picadoosh.BackupPhase
 import io.github.kurdojotaro.picadoosh.BackupUiState
+import io.github.kurdojotaro.picadoosh.AutomaticBackupSetupPhase
+import io.github.kurdojotaro.picadoosh.AutomaticBackupUiState
 import io.github.kurdojotaro.picadoosh.CategoryPresentation
 import io.github.kurdojotaro.picadoosh.DiagnosticEvent
 import io.github.kurdojotaro.picadoosh.CatalogJump
@@ -55,6 +59,7 @@ import io.github.kurdojotaro.picadoosh.MediaThumbnailLoader
 import io.github.kurdojotaro.picadoosh.PicadooshWidgetKind
 import io.github.kurdojotaro.picadoosh.R
 import io.github.kurdojotaro.picadoosh.core.contracts.AppDestination
+import io.github.kurdojotaro.picadoosh.core.contracts.AutomaticBackupRunState
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogFilter
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogResult
@@ -121,6 +126,9 @@ internal fun PicadooshApp(
     onConfirmBackupRestore: () -> Unit,
     onCancelBackupAction: () -> Unit,
     onDismissBackupStatus: () -> Unit,
+    automaticBackupState: AutomaticBackupUiState,
+    onSetupAutomaticBackup: (CharArray, CharArray) -> Unit,
+    onDisableAutomaticBackup: () -> Unit,
     diagnosticStatus: AppStatusSnapshot,
     diagnosticEvents: List<DiagnosticEvent>,
     widgetPinSupported: Boolean,
@@ -306,6 +314,9 @@ internal fun PicadooshApp(
                     onConfirmBackupRestore = onConfirmBackupRestore,
                     onCancelBackupAction = onCancelBackupAction,
                     onDismissBackupStatus = onDismissBackupStatus,
+                    automaticBackupState = automaticBackupState,
+                    onSetupAutomaticBackup = onSetupAutomaticBackup,
+                    onDisableAutomaticBackup = onDisableAutomaticBackup,
                     onRequestPermission = onRequestPermission,
                     onRefreshCatalog = onRefreshCatalog,
                     onPinWidget = onPinWidget,
@@ -381,6 +392,7 @@ private fun DeferredFeatureScreen(
 @Composable
 private fun SettingsRouteScreen(
     backupState: BackupUiState,
+    automaticBackupState: AutomaticBackupUiState,
     diagnosticStatus: AppStatusSnapshot,
     diagnosticEvents: List<DiagnosticEvent>,
     widgetPinSupported: Boolean,
@@ -391,6 +403,8 @@ private fun SettingsRouteScreen(
     onConfirmBackupRestore: () -> Unit,
     onCancelBackupAction: () -> Unit,
     onDismissBackupStatus: () -> Unit,
+    onSetupAutomaticBackup: (CharArray, CharArray) -> Unit,
+    onDisableAutomaticBackup: () -> Unit,
     onRequestPermission: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onPinWidget: (PicadooshWidgetKind) -> Boolean,
@@ -401,6 +415,8 @@ private fun SettingsRouteScreen(
     var exportPassword by remember { mutableStateOf("") }
     var exportConfirmation by remember { mutableStateOf("") }
     var restorePassword by remember { mutableStateOf("") }
+    var automaticPassword by remember { mutableStateOf("") }
+    var automaticConfirmation by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
     LaunchedEffect(widgetScrollRequest) {
         if (widgetScrollRequest != null) {
@@ -439,6 +455,102 @@ private fun SettingsRouteScreen(
             onRefreshCatalog = onRefreshCatalog,
             onPinWidget = onPinWidget,
         )
+        Text(
+            stringResource(R.string.automatic_backup_title),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Text(
+            stringResource(R.string.automatic_backup_description),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(
+                R.string.automatic_backup_status,
+                automaticBackupState.status.runState.displayLabel(),
+                automaticBackupState.verifiedBackupCount,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        automaticBackupState.status.lastCompletedAtEpochMillis?.let { completedAt ->
+            Text(
+                stringResource(
+                    R.string.automatic_backup_last_success,
+                    completedAt.displayDateTime(),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        automaticBackupState.status.lastFailedAtEpochMillis?.let { failedAt ->
+            Text(
+                stringResource(
+                    R.string.automatic_backup_last_failure,
+                    failedAt.displayDateTime(),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (automaticBackupState.status.isLate(System.currentTimeMillis())) {
+            Text(
+                stringResource(R.string.automatic_backup_late),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (automaticBackupState.busy) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.automatic_backup_setting_up))
+            }
+        }
+        OutlinedTextField(
+            value = automaticPassword,
+            onValueChange = { automaticPassword = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !automaticBackupState.busy,
+            label = { Text(stringResource(R.string.backup_password)) },
+            supportingText = { Text(stringResource(R.string.automatic_backup_password_warning)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        OutlinedTextField(
+            value = automaticConfirmation,
+            onValueChange = { automaticConfirmation = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !automaticBackupState.busy,
+            label = { Text(stringResource(R.string.backup_password_confirmation)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                enabled = !automaticBackupState.busy,
+                onClick = {
+                    onSetupAutomaticBackup(
+                        automaticPassword.toCharArray(),
+                        automaticConfirmation.toCharArray(),
+                    )
+                    automaticPassword = ""
+                    automaticConfirmation = ""
+                },
+            ) { Text(stringResource(R.string.automatic_backup_setup)) }
+            if (automaticBackupState.status.enabled) {
+                TextButton(
+                    enabled = !automaticBackupState.busy,
+                    onClick = onDisableAutomaticBackup,
+                ) { Text(stringResource(R.string.automatic_backup_disable)) }
+            }
+        }
+        if (automaticBackupState.phase == AutomaticBackupSetupPhase.ERROR ||
+            automaticBackupState.lastFailureCode != null
+        ) {
+            Text(
+                stringResource(R.string.automatic_backup_error),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Text(
             stringResource(R.string.backup_scope_included),
             style = MaterialTheme.typography.bodyMedium,
@@ -605,6 +717,20 @@ private fun BackupFailure.messageResource(): Int = when (this) {
     BackupFailure.RESTORE_CONFLICT -> R.string.backup_error_conflict
     BackupFailure.RESTORE_STORAGE_FAILURE -> R.string.backup_error_restore_storage
 }
+
+private fun AutomaticBackupRunState.displayLabel(): String = when (this) {
+    AutomaticBackupRunState.DISABLED -> "Kapalı"
+    AutomaticBackupRunState.READY -> "Hazır"
+    AutomaticBackupRunState.PENDING -> "Bekliyor"
+    AutomaticBackupRunState.RUNNING -> "Yedekleniyor"
+    AutomaticBackupRunState.SUCCEEDED -> "Doğrulandı"
+    AutomaticBackupRunState.FAILED -> "Başarısız"
+    AutomaticBackupRunState.TARGET_PERMISSION_LOST -> "Klasör izni kayıp"
+    AutomaticBackupRunState.KEY_UNAVAILABLE -> "Yerel anahtar kullanılamıyor"
+}
+
+private fun Long.displayDateTime(): String =
+    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(this))
 
 @Composable
 private fun AppDestination.label(): String = stringResource(

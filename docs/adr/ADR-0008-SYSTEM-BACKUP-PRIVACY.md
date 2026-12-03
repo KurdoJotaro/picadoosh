@@ -12,3 +12,8 @@
 ## v2.9.3 ek sistem yedekleme asgari kapısı
 - `android:allowBackup` ve `android:dataExtractionRules` (bulut yedeği ve cihazlar arası aktarımı kapsayacak şekilde) yapılandırılmalı ve emulator + Xiaomi üzerinde doğrulanmalıdır. Room DB, yüz embeddingleri, tanılama ve gizli metadata için `getNoBackupFilesDir()` seçeneği ve açık exclude kuralları değerlendirilmeli; **tümünü otomatik olarak taşımak** yerine migrasyon, yedek/kurtarma ve erişilebilirlik etkileri test edilmelidir.
 - İşletim sistemi/içerik sağlayıcı/OEM cihaz aktarımının kesin sıfır etkisi yalnız manifest metniyle garanti edilmez; `SEC-13` çalıştırılmadan `PASS` yazılmaz.
+
+## BACKUP-PRODUCTION-01 statik kanıt — 2026-12-03
+
+- Release manifestinde `allowBackup=false`, `fullBackupContent=false` ve mevcut `dataExtractionRules` korunur. Otomatik yedek state'i `noBackupFilesDir` altında AtomicFile ile tutulur; yedek dosyası yalnız kullanıcının seçtiği SAF klasörüne yazılır. INTERNET, geniş depolama veya `RECEIVE_BOOT_COMPLETED` izni eklenmemiştir.
+- Bu statik/otomatik kanıt OEM D2D davranışını doğrulamaz. Xiaomi/OEM aktarım testi ve `SEC-13` hâlâ `NOT RUN`; ADR statüsü `DRAFT` ve “tamamen yerel/gizli” kesin ürün iddiası kapalı kalır.

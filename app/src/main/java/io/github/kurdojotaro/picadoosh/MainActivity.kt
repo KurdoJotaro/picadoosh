@@ -91,6 +91,12 @@ class MainActivity : ComponentActivity() {
                     permissionReader.readCurrent() == permission
             },
             publishPhotoEditor = { photoCategoryEditor = it },
+            onDurableDataChanged = {
+                applicationContext.requestImportantAutomaticBackup()
+                if (automaticBackupControllerDelegate.isInitialized()) {
+                    automaticBackupController.refresh()
+                }
+            },
         )
     }
     private val categoryController by categoryControllerDelegate
@@ -115,6 +121,7 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onRestoreApplied = {
+                applicationContext.requestImportantAutomaticBackup()
                 runOnUiThread {
                     if (!isDestroyed && categoryControllerDelegate.isInitialized()) {
                         categoryController.refreshCurrentCatalog()
@@ -124,6 +131,32 @@ class MainActivity : ComponentActivity() {
         )
     }
     private val backupController by backupControllerDelegate
+    private val automaticBackupStoreDelegate = lazy { SQLiteUserCategoryStore(this) }
+    private val automaticBackupStore by automaticBackupStoreDelegate
+    private val automaticBackupControllerDelegate = lazy {
+        val identityResolver = AndroidBackupMediaIdentityResolver(
+            contentResolver = contentResolver,
+            permissionProvider = permissionReader::readCurrent,
+            inventoryProvider = categoryCatalogSource::enumerate,
+        )
+        AutomaticBackupController(
+            stateStore = AndroidAutomaticBackupStateStore(this),
+            keyVault = AndroidLocalBackupKeyVault(),
+            treeStore = AndroidAutomaticBackupTreeStore(contentResolver),
+            snapshotProvider = BackupSnapshotAssembler(
+                automaticBackupStore,
+                identityResolver,
+                InstallationIdentityStore(this)::getOrCreate,
+            )::assemble,
+            scheduler = AutomaticBackupScheduler(this),
+            publishState = { next ->
+                runOnUiThread {
+                    if (!isDestroyed) automaticBackupState = next
+                }
+            },
+        )
+    }
+    private val automaticBackupController by automaticBackupControllerDelegate
     private var permissionInitialized = false
     private var permission by mutableStateOf(MediaPermissionSnapshot())
     private var permissionChange by mutableStateOf(MediaPermissionChange.INITIAL)
@@ -144,6 +177,7 @@ class MainActivity : ComponentActivity() {
     private var scanScopeState by mutableStateOf(AiScanScopeUiState())
     private var photoCategoryEditor by mutableStateOf<PhotoCategoryEditor?>(null)
     private var backupState by mutableStateOf(BackupUiState())
+    private var automaticBackupState by mutableStateOf(AutomaticBackupUiState())
     private var diagnosticStatus by mutableStateOf(AppStatusSnapshot())
     private var diagnosticEvents by mutableStateOf(emptyList<DiagnosticEvent>())
     private var widgetPinSupported by mutableStateOf(false)
@@ -173,6 +207,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val automaticBackupTreeLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri == null) {
+            automaticBackupController.cancelSetup()
+        } else if (contentResolver.persistAutomaticBackupTree(uri)) {
+            automaticBackupController.completeSetup(uri.toString())
+        } else {
+            automaticBackupController.cancelSetup()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         diagnosticStatus = appStatusStore.read()
@@ -197,6 +243,10 @@ class MainActivity : ComponentActivity() {
         )
         refreshPermissionState()
         categoryController.invalidateCatalog()
+        automaticBackupController.refresh()
+        if (automaticBackupState.status.enabled) {
+            AutomaticBackupScheduler(this).scheduleDaily()
+        }
         setContent {
             PicadooshTheme {
                 PicadooshApp(
@@ -272,6 +322,13 @@ class MainActivity : ComponentActivity() {
                     onConfirmBackupRestore = backupController::confirmRestore,
                     onCancelBackupAction = backupController::cancelPendingAction,
                     onDismissBackupStatus = backupController::dismissStatus,
+                    automaticBackupState = automaticBackupState,
+                    onSetupAutomaticBackup = { password, confirmation ->
+                        if (automaticBackupController.prepareSetup(password, confirmation)) {
+                            automaticBackupTreeLauncher.launch(null)
+                        }
+                    },
+                    onDisableAutomaticBackup = automaticBackupController::disable,
                     diagnosticStatus = diagnosticStatus,
                     diagnosticEvents = diagnosticEvents,
                     widgetPinSupported = widgetPinSupported,
@@ -296,6 +353,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         invalidateCatalogRequests()
         refreshPermissionState()
+        if (automaticBackupControllerDelegate.isInitialized()) {
+            automaticBackupController.refresh()
+        }
     }
 
     override fun onDestroy() {
@@ -308,6 +368,8 @@ class MainActivity : ComponentActivity() {
         if (localAiControllerDelegate.isInitialized()) localAiController.close()
         if (categoryControllerDelegate.isInitialized()) categoryController.close()
         if (backupControllerDelegate.isInitialized()) backupController.close()
+        if (automaticBackupControllerDelegate.isInitialized()) automaticBackupController.close()
+        if (automaticBackupStoreDelegate.isInitialized()) automaticBackupStore.close()
         productFilterCategoryStore.close()
         super.onDestroy()
     }

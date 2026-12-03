@@ -112,6 +112,73 @@ class EncryptedMetadataSnapshotCodecTest {
         assertEquals(600_000, EncryptedMetadataSnapshotCodec.PRODUCTION_PBKDF2_ITERATIONS)
     }
 
+    @Test
+    fun `hybrid snapshot opens with local master key and password-only recovery`() {
+        val codec = testCodec(seed = 41)
+        val password = "independent recovery phrase".toCharArray()
+        val setup = codec.createHybridSetup(password)
+        val source = snapshot(records = listOf(record("two"), record("one")))
+
+        val encrypted = codec.encryptHybrid(source, setup.masterKey, setup.recoveryMaterial)
+        val local = codec.decryptHybridWithMasterKey(encrypted, setup.masterKey)
+        val recovered = codec.decrypt(encrypted, password)
+
+        val expected = source.copy(records = source.canonicalRecords())
+        assertEquals(expected, (local as MetadataSnapshotReadResult.Success).snapshot)
+        assertEquals(expected, (recovered as MetadataSnapshotReadResult.Success).snapshot)
+        setup.masterKey.fill(0)
+        password.fill('\u0000')
+    }
+
+    @Test
+    fun `hybrid wrong password and wrong local key fail closed`() {
+        val codec = testCodec(seed = 53)
+        val setup = codec.createHybridSetup("correct recovery phrase".toCharArray())
+        val encrypted = codec.encryptHybrid(snapshot(), setup.masterKey, setup.recoveryMaterial)
+
+        assertEquals(
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED),
+            codec.decrypt(encrypted, "wrong recovery phrase".toCharArray()),
+        )
+        val wrongKey = setup.masterKey.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        assertEquals(
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED),
+            codec.decryptHybridWithMasterKey(encrypted, wrongKey),
+        )
+    }
+
+    @Test
+    fun `hybrid payload and wrapped keys are authenticated`() {
+        val codec = testCodec(seed = 67)
+        val setup = codec.createHybridSetup("correct recovery phrase".toCharArray())
+        val encrypted = codec.encryptHybrid(snapshot(), setup.masterKey, setup.recoveryMaterial)
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+
+        assertEquals(
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED),
+            codec.decryptHybridWithMasterKey(encrypted, setup.masterKey),
+        )
+    }
+
+    @Test
+    fun `password rotation creates a new recovery series without invalidating old files`() {
+        val codec = testCodec(seed = 79)
+        val oldPassword = "old recovery password".toCharArray()
+        val newPassword = "new recovery password".toCharArray()
+        val oldSetup = codec.createHybridSetup(oldPassword)
+        val newSetup = codec.createHybridSetup(newPassword)
+        val oldBackup = codec.encryptHybrid(snapshot(), oldSetup.masterKey, oldSetup.recoveryMaterial)
+        val newBackup = codec.encryptHybrid(snapshot(), newSetup.masterKey, newSetup.recoveryMaterial)
+
+        assertTrue(codec.decrypt(oldBackup, oldPassword) is MetadataSnapshotReadResult.Success)
+        assertTrue(codec.decrypt(newBackup, newPassword) is MetadataSnapshotReadResult.Success)
+        assertEquals(
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED),
+            codec.decrypt(oldBackup, newPassword),
+        )
+        assertFalse(oldSetup.recoveryMaterial.profileId == newSetup.recoveryMaterial.profileId)
+    }
+
     private fun testCodec(seed: Int = 1): EncryptedMetadataSnapshotCodec {
         var next = seed
         return EncryptedMetadataSnapshotCodec(

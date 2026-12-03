@@ -125,6 +125,66 @@ interface BackupMediaIdentityResolver {
     ): BackupMediaVerificationResult
 }
 
+sealed interface BackupSnapshotAssemblyResult {
+    data class Success(
+        val snapshot: io.github.kurdojotaro.picadoosh.core.contracts.MetadataSnapshot,
+        val summary: BackupExportSummary,
+    ) : BackupSnapshotAssemblyResult
+
+    data object MediaScopeChanged : BackupSnapshotAssemblyResult
+
+    data object Failure : BackupSnapshotAssemblyResult
+}
+
+/** Reads category metadata once so proof generation, encrypted payload and summary stay aligned. */
+class BackupSnapshotAssembler(
+    private val store: UserCategoryStore,
+    private val mediaIdentityResolver: BackupMediaIdentityResolver,
+    private val installationIdProvider: () -> String,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    fun assemble(): BackupSnapshotAssemblyResult {
+        val current = when (val read = store.readAll()) {
+            is UserCategoryReadResult.Success -> read.snapshot
+            UserCategoryReadResult.Corrupt,
+            UserCategoryReadResult.Failure,
+            -> return BackupSnapshotAssemblyResult.Failure
+        }
+        val proofs = when (val result = mediaIdentityResolver.createProofs(current.decisions)) {
+            is BackupMediaProofResult.Success -> result.sha256ByStableKey
+            BackupMediaProofResult.PermissionOrCatalogChanged ->
+                return BackupSnapshotAssemblyResult.MediaScopeChanged
+            BackupMediaProofResult.Failure -> return BackupSnapshotAssemblyResult.Failure
+        }
+        val snapshot = when (
+            val result = UserCategorySnapshotService(store).createSnapshot(
+                snapshot = current,
+                createdAtEpochMillis = now(),
+                sourceInstallationId = installationIdProvider(),
+                contentHashesByStableKey = proofs,
+            )
+        ) {
+            is UserCategorySnapshotResult.Success -> result.snapshot
+            UserCategorySnapshotResult.Corrupt,
+            UserCategorySnapshotResult.StorageFailure,
+            -> return BackupSnapshotAssemblyResult.Failure
+        }
+        return BackupSnapshotAssemblyResult.Success(
+            snapshot = snapshot,
+            summary = BackupExportSummary(
+                categoryCount = current.categories.size,
+                decisionCount = current.decisions.size,
+                verifiedDecisionCount = current.decisions.count {
+                    it.media.stableKey in proofs
+                },
+                reviewNeededCount = current.decisions.count {
+                    it.media.stableKey !in proofs
+                },
+            ),
+        )
+    }
+}
+
 class BackupController(
     private val store: UserCategoryStore,
     private val restoreTarget: UserCategoryRestoreTarget,
@@ -136,6 +196,12 @@ class BackupController(
     private val codec: EncryptedMetadataSnapshotCodec = EncryptedMetadataSnapshotCodec(),
     private val now: () -> Long = System::currentTimeMillis,
     private val executor: Executor = Executors.newSingleThreadExecutor(),
+    private val snapshotAssembler: BackupSnapshotAssembler = BackupSnapshotAssembler(
+        store,
+        mediaIdentityResolver,
+        installationIdProvider,
+        now,
+    ),
 ) : AutoCloseable {
     private val closed = AtomicBoolean(false)
     private val operationSequence = AtomicLong(0)
@@ -183,32 +249,14 @@ class BackupController(
         publish(BackupUiState(phase = BackupPhase.EXPORTING))
         execute {
             try {
-                val current = when (val read = store.readAll()) {
-                    is UserCategoryReadResult.Success -> read.snapshot
-                    UserCategoryReadResult.Corrupt,
-                    UserCategoryReadResult.Failure,
-                    -> return@execute publishFailure(BackupFailure.BACKUP_DATA_UNAVAILABLE)
-                }
-                val proofs = when (val result = mediaIdentityResolver.createProofs(current.decisions)) {
-                    is BackupMediaProofResult.Success -> result.sha256ByStableKey
-                    BackupMediaProofResult.PermissionOrCatalogChanged ->
+                val assembled = when (val result = snapshotAssembler.assemble()) {
+                    is BackupSnapshotAssemblyResult.Success -> result
+                    BackupSnapshotAssemblyResult.MediaScopeChanged ->
                         return@execute publishFailure(BackupFailure.MEDIA_SCOPE_CHANGED)
-                    BackupMediaProofResult.Failure ->
+                    BackupSnapshotAssemblyResult.Failure ->
                         return@execute publishFailure(BackupFailure.BACKUP_DATA_UNAVAILABLE)
                 }
-                val snapshot = when (
-                    val result = UserCategorySnapshotService(store).createSnapshot(
-                        snapshot = current,
-                        createdAtEpochMillis = now(),
-                        sourceInstallationId = installationIdProvider(),
-                        contentHashesByStableKey = proofs,
-                    )
-                ) {
-                    is UserCategorySnapshotResult.Success -> result.snapshot
-                    UserCategorySnapshotResult.Corrupt,
-                    UserCategorySnapshotResult.StorageFailure,
-                    -> return@execute publishFailure(BackupFailure.BACKUP_DATA_UNAVAILABLE)
-                }
+                val snapshot = assembled.snapshot
                 val encrypted = codec.encrypt(snapshot, password)
                 if (!documentStore.write(documentId, encrypted)) {
                     return@execute publishFailure(BackupFailure.DOCUMENT_IO)
@@ -228,14 +276,10 @@ class BackupController(
                     BackupUiState(
                         phase = BackupPhase.EXPORT_SUCCEEDED,
                         exportSummary = BackupExportSummary(
-                            categoryCount = current.categories.size,
-                            decisionCount = current.decisions.size,
-                            verifiedDecisionCount = current.decisions.count {
-                                it.media.stableKey in proofs
-                            },
-                            reviewNeededCount = current.decisions.count {
-                                it.media.stableKey !in proofs
-                            },
+                            categoryCount = assembled.summary.categoryCount,
+                            decisionCount = assembled.summary.decisionCount,
+                            verifiedDecisionCount = assembled.summary.verifiedDecisionCount,
+                            reviewNeededCount = assembled.summary.reviewNeededCount,
                         ),
                     ),
                 )

@@ -14,6 +14,10 @@ Pinned text+vision model, 33 açık lisanslı gerçek görselde disposable API35
 
 Mevcut ürün kapsamına yeni özellik eklemeden AI runtime yaşam döngüsü ve şifreli yedek snapshot tutarlılığı sertleştirildi; LiteRT lisans/notices release paketine eklendi. `0.1.0-rc1` resmî release değildir. Otomatik kanıt JVM `305/305`, exact disposable API35 `1/1`, debug/release APK, release AAB, Android-test APK ve lint `PASS`; Actions kapalı olduğundan CI `NOT RUN`. Resmî dağıtım, signing, migration, legal/model ve açık P0/cihaz kapıları ayrı görev/insan kararları olarak kalır.
 
+## BACKUP-PRODUCTION-01 durum katmanı — 2026-12-03
+
+T-12 hibrit Keystore + bağımsız parola kurtarma zarfı, T-02 açık opt-in günlük/önemli işlem yedeği ve T-03 doğrulanmış 3 işlem + 7 günlük + 4 haftalık retention aynı mevcut metadata snapshot sözleşmesine bağlandı. Otomatik motor `.partial` yazımı, geri okuma, SHA-256 ve iki kurtarma yolunu doğrulamadan kayıt/final başarı yayımlamaz; retention yalnız exact app-owned URI+profil+digest+decrypt kanıtlı adayı siler. JVM `319/319`, debug/release/AAB/Android-test build ve lint `PASS`. Exact disposable API35 Keystore/password-only instrumentation ile gerçek SAF GUI kabulü `PENDING/NOT RUN`; OEM D2D/SEC-13 ve gerçek güç kesintisi açık. PR kullanıcı kabulünden önce merge edilmez.
+
 | Sıra | ID | Görev | Bağımlılık | Çıktı/gate |
 |---|---|---|---|---|
 | PL | PL-UX-01 | UX-NAV-01=A, S01–S12, global arama, öneri state, izin ve recovery | Karar A | UX spec + 40 kabul vakası, BELGELENDİ |

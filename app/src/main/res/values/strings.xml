@@ -52,6 +52,17 @@
     <string name="backup_password_confirmation">Kurtarma parolasını doğrula</string>
     <string name="backup_password_hint">En az 12 karakter. Parola kaybolursa yedek açılamaz.</string>
     <string name="backup_create">Şifreli yedek oluştur</string>
+    <string name="automatic_backup_title">Otomatik şifreli yedekleme</string>
+    <string name="automatic_backup_description">Açık kurulumdan sonra önemli kategori kararlarında ve yaklaşık günlük aralıklarla, yalnız seçtiğiniz cihaz içi klasöre doğrulanmış yedek yazar. Android tam çalışma saatini garanti etmez.</string>
+    <string name="automatic_backup_status">Durum: %1$s • doğrulanmış yedek: %2$d</string>
+    <string name="automatic_backup_last_success">Son başarılı yedek: %1$s</string>
+    <string name="automatic_backup_last_failure">Son başarısız deneme: %1$s</string>
+    <string name="automatic_backup_late">Son doğrulanmış yedek gecikmiş görünüyor. Hedef klasör iznini ve cihaz depolamasını kontrol edin.</string>
+    <string name="automatic_backup_setting_up">İlk yedek iki ayrı anahtar yoluyla doğrulanıyor…</string>
+    <string name="automatic_backup_password_warning">En az 12 karakter. Yeniden kurulum yeni bir seri başlatır; eski dosyalar eski parolalarıyla kalır.</string>
+    <string name="automatic_backup_setup">Klasör seç ve kur</string>
+    <string name="automatic_backup_disable">Otomatiği kapat</string>
+    <string name="automatic_backup_error">Otomatik yedekleme güvenle tamamlanamadı. Mevcut doğrulanmış dosyalar silinmedi.</string>
     <string name="restore_password">Yedek kurtarma parolası</string>
     <string name="restore_preview_first">Dosya önce doğrulanır ve farklar gösterilir; onaydan önce veri değişmez.</string>
     <string name="restore_choose_file">Yedek dosyasını seç ve doğrula</string>
