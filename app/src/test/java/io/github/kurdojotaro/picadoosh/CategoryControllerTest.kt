@@ -121,6 +121,33 @@ class CategoryControllerTest {
     }
 
     @Test
+    fun `applied durable decisions request backup while rejected replay does not`() {
+        val store = FakeCategoryStore()
+        val index = InMemoryVectorIndexStore(VECTOR_SPACE, 8).apply {
+            replace(entry(item(1), vector(1f, 0f)))
+            replace(entry(item(2), vector(0.9f, 0.1f)))
+        }
+        val states = mutableListOf<CategoryUiState>()
+        var backupRequests = 0
+        val controller = controller(
+            store,
+            index,
+            states,
+            onDurableDataChanged = { backupRequests++ },
+        )
+        val catalog = listOf(item(1), item(2))
+        controller.refresh(catalog, isComplete = true)
+
+        controller.createCategory("Kediler", catalog[0])
+        val category = states.last().userCategories.single().category.id
+        controller.accept(category, catalog[1])
+        controller.accept(category, catalog[1])
+
+        assertEquals(2, backupRequests)
+        controller.close()
+    }
+
+    @Test
     fun bulkAcceptAndRejectAffectOnlySelectedCurrentSuggestionsAndAreIdempotent() {
         val store = FakeCategoryStore()
         val index = InMemoryVectorIndexStore(VECTOR_SPACE, 8).apply {
@@ -286,6 +313,7 @@ class CategoryControllerTest {
         states: MutableList<CategoryUiState>,
         isCurrentPhoto: (MediaCatalogItem) -> Boolean = { false },
         photoStates: MutableList<PhotoCategoryEditor?> = mutableListOf(),
+        onDurableDataChanged: () -> Unit = {},
     ) = CategoryController(
         store = store,
         suggestionEngine = CategorySuggestionEngine(index),
@@ -297,6 +325,7 @@ class CategoryControllerTest {
         newId = { "category-new" },
         isCurrentPhoto = isCurrentPhoto,
         publishPhotoEditor = photoStates::add,
+        onDurableDataChanged = onDurableDataChanged,
     )
 
     @Test

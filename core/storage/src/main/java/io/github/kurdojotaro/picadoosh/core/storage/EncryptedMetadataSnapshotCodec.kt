@@ -15,6 +15,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -31,6 +32,83 @@ class EncryptedMetadataSnapshotCodec internal constructor(
 
     fun encrypt(snapshot: MetadataSnapshot, recoveryPassword: CharArray): ByteArray =
         encryptInternal(snapshot, recoveryPassword, requireCurrentSchema = true)
+
+    /**
+     * Creates the password-recoverable master key used by automatic backups. The password is not
+     * retained. Callers must immediately protect [HybridBackupSetup.masterKey] with Android
+     * Keystore and clear the returned byte array after use.
+     */
+    fun createHybridSetup(recoveryPassword: CharArray): HybridBackupSetup {
+        validatePassword(recoveryPassword)
+        val salt = entropy.nextBytes(SALT_BYTES)
+        val nonce = entropy.nextBytes(GCM_NONCE_BYTES)
+        val masterKey = entropy.nextBytes(AES_256_BYTES)
+        val passwordKey = derivePasswordKey(
+            recoveryPassword,
+            salt,
+            policy.pbkdf2Iterations,
+        )
+        return try {
+            val material = HybridRecoveryMaterial(
+                kdfId = KDF_ID,
+                iterations = policy.pbkdf2Iterations,
+                salt = salt,
+                nonce = nonce,
+                wrappedMasterKey = aesGcm(
+                    mode = Cipher.ENCRYPT_MODE,
+                    key = passwordKey,
+                    nonce = nonce,
+                    aad = encodeRecoveryAad(KDF_ID, policy.pbkdf2Iterations, salt, nonce),
+                    input = masterKey,
+                ),
+            )
+            HybridBackupSetup(masterKey.copyOf(), material)
+        } finally {
+            passwordKey.fill(0)
+            masterKey.fill(0)
+        }
+    }
+
+    fun encryptHybrid(
+        snapshot: MetadataSnapshot,
+        masterKey: ByteArray,
+        recoveryMaterial: HybridRecoveryMaterial,
+    ): ByteArray {
+        require(snapshot.schemaVersion == CURRENT_METADATA_SCHEMA_VERSION) {
+            "Only the current metadata schema can be encrypted"
+        }
+        validateMasterKey(masterKey)
+        validateRecoveryMaterial(recoveryMaterial)
+        val dataKeyWrapNonce = entropy.nextBytes(GCM_NONCE_BYTES)
+        val payloadNonce = entropy.nextBytes(GCM_NONCE_BYTES)
+        require(!dataKeyWrapNonce.contentEquals(payloadNonce)) { "GCM nonces must be distinct" }
+        val dataEncryptionKey = entropy.nextBytes(AES_256_BYTES)
+        val header = encodeHybridHeader(recoveryMaterial, dataKeyWrapNonce, payloadNonce)
+        return try {
+            val wrappedDataKey = aesGcm(
+                mode = Cipher.ENCRYPT_MODE,
+                key = masterKey,
+                nonce = dataKeyWrapNonce,
+                aad = header + recoveryMaterial.wrappedMasterKey + DATA_KEY_WRAP_AAD,
+                input = dataEncryptionKey,
+            )
+            val wrappedKeys = encodeHybridWrappedKeys(
+                recoveryMaterial.wrappedMasterKey,
+                wrappedDataKey,
+            )
+            val ciphertext = aesGcm(
+                mode = Cipher.ENCRYPT_MODE,
+                key = dataEncryptionKey,
+                nonce = payloadNonce,
+                aad = header + wrappedKeys + PAYLOAD_AAD,
+                input = MetadataPayloadCodec.encode(snapshot),
+            )
+            require(ciphertext.size <= MAX_CIPHERTEXT_BYTES) { "Encrypted snapshot is too large" }
+            encodeEnvelope(header, wrappedKeys, ciphertext)
+        } finally {
+            dataEncryptionKey.fill(0)
+        }
+    }
 
     internal fun encryptUnsupportedSchemaForTest(
         snapshot: MetadataSnapshot,
@@ -110,19 +188,21 @@ class EncryptedMetadataSnapshotCodec internal constructor(
         } catch (_: IOException) {
             return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
         }
-        if (
-            envelope.header.formatVersion != BACKUP_FORMAT_VERSION ||
-            envelope.header.encryptionVersion != ENCRYPTION_FORMAT_VERSION ||
-            envelope.header.kdfId != KDF_ID ||
-            envelope.header.iterations < policy.minimumAcceptedIterations
-        ) {
-            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.UNSUPPORTED_FORMAT)
+        if (envelope.header is HybridSnapshotHeader) {
+            return decryptHybridWithPassword(envelope, recoveryPassword)
         }
+        val header = envelope.header as? LegacySnapshotHeader
+            ?: return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.UNSUPPORTED_FORMAT)
+        if (header.formatVersion != BACKUP_FORMAT_VERSION ||
+            header.encryptionVersion != ENCRYPTION_FORMAT_VERSION ||
+            header.kdfId != KDF_ID ||
+            header.iterations < policy.minimumAcceptedIterations
+        ) return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.UNSUPPORTED_FORMAT)
         val passwordKey = try {
             derivePasswordKey(
                 recoveryPassword,
-                envelope.header.salt,
-                envelope.header.iterations,
+                header.salt,
+                header.iterations,
             )
         } catch (_: GeneralSecurityException) {
             return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
@@ -132,7 +212,7 @@ class EncryptedMetadataSnapshotCodec internal constructor(
             dataEncryptionKey = aesGcm(
                 mode = Cipher.DECRYPT_MODE,
                 key = passwordKey,
-                nonce = envelope.header.wrapNonce,
+                nonce = header.wrapNonce,
                 aad = envelope.headerBytes + KEY_WRAP_AAD,
                 input = envelope.wrappedKey,
             )
@@ -142,7 +222,7 @@ class EncryptedMetadataSnapshotCodec internal constructor(
             val plaintext = aesGcm(
                 mode = Cipher.DECRYPT_MODE,
                 key = dataEncryptionKey,
-                nonce = envelope.header.payloadNonce,
+                nonce = header.payloadNonce,
                 aad = envelope.headerBytes + envelope.wrappedKey + PAYLOAD_AAD,
                 input = envelope.ciphertext,
             )
@@ -164,6 +244,119 @@ class EncryptedMetadataSnapshotCodec internal constructor(
         }
     }
 
+    fun decryptHybridWithMasterKey(
+        encryptedSnapshot: ByteArray,
+        masterKey: ByteArray,
+    ): MetadataSnapshotReadResult {
+        if (encryptedSnapshot.isEmpty() || encryptedSnapshot.size > MAX_ENVELOPE_BYTES) {
+            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        }
+        if (masterKey.size != AES_256_BYTES) {
+            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED)
+        }
+        val envelope = try {
+            decodeEnvelope(encryptedSnapshot)
+        } catch (_: IllegalArgumentException) {
+            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        } catch (_: IOException) {
+            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        }
+        if (envelope.header !is HybridSnapshotHeader) {
+            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.UNSUPPORTED_FORMAT)
+        }
+        return decryptHybridPayload(envelope, masterKey)
+    }
+
+    private fun decryptHybridWithPassword(
+        envelope: EncryptedEnvelope,
+        recoveryPassword: CharArray,
+    ): MetadataSnapshotReadResult {
+        val header = envelope.header as HybridSnapshotHeader
+        if (header.formatVersion != HYBRID_BACKUP_FORMAT_VERSION ||
+            header.encryptionVersion != HYBRID_ENCRYPTION_FORMAT_VERSION ||
+            header.kdfId != KDF_ID ||
+            header.iterations < policy.minimumAcceptedIterations
+        ) return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.UNSUPPORTED_FORMAT)
+        val passwordKey = try {
+            derivePasswordKey(recoveryPassword, header.salt, header.iterations)
+        } catch (_: GeneralSecurityException) {
+            return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        }
+        var masterKey: ByteArray? = null
+        return try {
+            val wrappedKeys = decodeHybridWrappedKeys(envelope.wrappedKey)
+            masterKey = aesGcm(
+                mode = Cipher.DECRYPT_MODE,
+                key = passwordKey,
+                nonce = header.recoveryWrapNonce,
+                aad = encodeRecoveryAad(
+                    header.kdfId,
+                    header.iterations,
+                    header.salt,
+                    header.recoveryWrapNonce,
+                ),
+                input = wrappedKeys.recoveryWrappedMasterKey,
+            )
+            if (masterKey.size != AES_256_BYTES) {
+                MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+            } else {
+                decryptHybridPayload(envelope, masterKey)
+            }
+        } catch (_: AEADBadTagException) {
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED)
+        } catch (_: GeneralSecurityException) {
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        } catch (_: IllegalArgumentException) {
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        } finally {
+            passwordKey.fill(0)
+            masterKey?.fill(0)
+        }
+    }
+
+    private fun decryptHybridPayload(
+        envelope: EncryptedEnvelope,
+        masterKey: ByteArray,
+    ): MetadataSnapshotReadResult {
+        val header = envelope.header as HybridSnapshotHeader
+        var dataEncryptionKey: ByteArray? = null
+        return try {
+            val wrappedKeys = decodeHybridWrappedKeys(envelope.wrappedKey)
+            dataEncryptionKey = aesGcm(
+                mode = Cipher.DECRYPT_MODE,
+                key = masterKey,
+                nonce = header.dataKeyWrapNonce,
+                aad = envelope.headerBytes +
+                    wrappedKeys.recoveryWrappedMasterKey + DATA_KEY_WRAP_AAD,
+                input = wrappedKeys.wrappedDataKey,
+            )
+            if (dataEncryptionKey.size != AES_256_BYTES) {
+                return MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+            }
+            val plaintext = aesGcm(
+                mode = Cipher.DECRYPT_MODE,
+                key = dataEncryptionKey,
+                nonce = header.payloadNonce,
+                aad = envelope.headerBytes + envelope.wrappedKey + PAYLOAD_AAD,
+                input = envelope.ciphertext,
+            )
+            val snapshot = MetadataPayloadCodec.decode(plaintext)
+            if (snapshot.schemaVersion != CURRENT_METADATA_SCHEMA_VERSION) {
+                MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.UNSUPPORTED_SCHEMA)
+            } else {
+                MetadataSnapshotReadResult.Success(snapshot)
+            }
+        } catch (_: AEADBadTagException) {
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.AUTHENTICATION_FAILED)
+        } catch (_: GeneralSecurityException) {
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        } catch (_: IllegalArgumentException) {
+            MetadataSnapshotReadResult.Rejected(MetadataSnapshotIssue.MALFORMED)
+        } finally {
+            dataEncryptionKey?.fill(0)
+        }
+    }
+
     private fun encodeHeader(
         formatVersion: Int,
         encryptionVersion: Int,
@@ -181,6 +374,75 @@ class EncryptedMetadataSnapshotCodec internal constructor(
             output.writeBoundedBytes(salt)
             output.writeBoundedBytes(wrapNonce)
             output.writeBoundedBytes(payloadNonce)
+        }
+        buffer.toByteArray()
+    }
+
+    private fun encodeHybridHeader(
+        material: HybridRecoveryMaterial,
+        dataKeyWrapNonce: ByteArray,
+        payloadNonce: ByteArray,
+    ): ByteArray = ByteArrayOutputStream().use { buffer ->
+        DataOutputStream(buffer).use { output ->
+            output.write(MAGIC)
+            output.writeInt(HYBRID_BACKUP_FORMAT_VERSION)
+            output.writeInt(HYBRID_ENCRYPTION_FORMAT_VERSION)
+            output.writeBoundedString(material.kdfId)
+            output.writeInt(material.iterations)
+            output.writeBoundedBytes(material.salt)
+            output.writeBoundedBytes(material.nonce)
+            output.writeBoundedBytes(dataKeyWrapNonce)
+            output.writeBoundedBytes(payloadNonce)
+        }
+        buffer.toByteArray()
+    }
+
+    private fun encodeRecoveryAad(
+        kdfId: String,
+        iterations: Int,
+        salt: ByteArray,
+        nonce: ByteArray,
+    ): ByteArray = ByteArrayOutputStream().use { buffer ->
+        DataOutputStream(buffer).use { output ->
+            output.write(RECOVERY_AAD_PREFIX)
+            output.writeBoundedString(kdfId)
+            output.writeInt(iterations)
+            output.writeBoundedBytes(salt)
+            output.writeBoundedBytes(nonce)
+        }
+        buffer.toByteArray()
+    }
+
+    private fun encodeHybridWrappedKeys(
+        recoveryWrappedMasterKey: ByteArray,
+        wrappedDataKey: ByteArray,
+    ): ByteArray = ByteArrayOutputStream().use { buffer ->
+        DataOutputStream(buffer).use { output ->
+            output.writeBoundedBytes(recoveryWrappedMasterKey)
+            output.writeBoundedBytes(wrappedDataKey)
+        }
+        buffer.toByteArray()
+    }
+
+    private fun decodeHybridWrappedKeys(bytes: ByteArray): HybridWrappedKeys =
+        DataInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val recoveryWrappedMasterKey = input.readBoundedBytes(MAX_WRAPPED_KEY_BYTES)
+            val wrappedDataKey = input.readBoundedBytes(MAX_WRAPPED_KEY_BYTES)
+            require(input.available() == 0) { "Trailing hybrid wrapped-key bytes" }
+            require(recoveryWrappedMasterKey.size in 1..MAX_WRAPPED_KEY_BYTES)
+            require(wrappedDataKey.size in 1..MAX_WRAPPED_KEY_BYTES)
+            HybridWrappedKeys(recoveryWrappedMasterKey, wrappedDataKey)
+        }
+
+    private fun encodeEnvelope(
+        header: ByteArray,
+        wrappedKeys: ByteArray,
+        ciphertext: ByteArray,
+    ): ByteArray = ByteArrayOutputStream().use { buffer ->
+        DataOutputStream(buffer).use { output ->
+            output.writeBoundedBytes(header)
+            output.writeBoundedBytes(wrappedKeys)
+            output.writeBoundedBytes(ciphertext)
         }
         buffer.toByteArray()
     }
@@ -207,23 +469,55 @@ class EncryptedMetadataSnapshotCodec internal constructor(
         val kdfId = input.readBoundedString()
         val iterations = input.readInt()
         require(iterations in 1..MAX_PBKDF2_ITERATIONS)
-        val salt = input.readBoundedBytes(SALT_BYTES)
-        val wrapNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
-        val payloadNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
-        require(salt.size == SALT_BYTES)
-        require(wrapNonce.size == GCM_NONCE_BYTES)
-        require(payloadNonce.size == GCM_NONCE_BYTES)
-        require(!wrapNonce.contentEquals(payloadNonce)) { "GCM nonces must be distinct" }
-        require(input.available() == 0) { "Trailing snapshot header bytes" }
-        SnapshotHeader(
-            formatVersion = formatVersion,
-            encryptionVersion = encryptionVersion,
-            kdfId = kdfId,
-            iterations = iterations,
-            salt = salt,
-            wrapNonce = wrapNonce,
-            payloadNonce = payloadNonce,
-        )
+        val salt = input.readBoundedBytes(SALT_BYTES).also { require(it.size == SALT_BYTES) }
+        if (formatVersion == HYBRID_BACKUP_FORMAT_VERSION) {
+            val recoveryWrapNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
+            val dataKeyWrapNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
+            val payloadNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
+            require(recoveryWrapNonce.size == GCM_NONCE_BYTES)
+            require(dataKeyWrapNonce.size == GCM_NONCE_BYTES)
+            require(payloadNonce.size == GCM_NONCE_BYTES)
+            require(!dataKeyWrapNonce.contentEquals(payloadNonce)) { "GCM nonces must be distinct" }
+            require(input.available() == 0) { "Trailing snapshot header bytes" }
+            HybridSnapshotHeader(
+                formatVersion,
+                encryptionVersion,
+                kdfId,
+                iterations,
+                salt,
+                recoveryWrapNonce,
+                dataKeyWrapNonce,
+                payloadNonce,
+            )
+        } else {
+            val wrapNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
+            val payloadNonce = input.readBoundedBytes(GCM_NONCE_BYTES)
+            require(wrapNonce.size == GCM_NONCE_BYTES)
+            require(payloadNonce.size == GCM_NONCE_BYTES)
+            require(!wrapNonce.contentEquals(payloadNonce)) { "GCM nonces must be distinct" }
+            require(input.available() == 0) { "Trailing snapshot header bytes" }
+            LegacySnapshotHeader(
+                formatVersion,
+                encryptionVersion,
+                kdfId,
+                iterations,
+                salt,
+                wrapNonce,
+                payloadNonce,
+            )
+        }
+    }
+
+    private fun validateMasterKey(masterKey: ByteArray) {
+        require(masterKey.size == AES_256_BYTES) { "Master key must be 256 bits" }
+    }
+
+    private fun validateRecoveryMaterial(material: HybridRecoveryMaterial) {
+        require(material.kdfId == KDF_ID)
+        require(material.iterations in policy.minimumAcceptedIterations..MAX_PBKDF2_ITERATIONS)
+        require(material.salt.size == SALT_BYTES)
+        require(material.nonce.size == GCM_NONCE_BYTES)
+        require(material.wrappedMasterKey.size in 1..MAX_WRAPPED_KEY_BYTES)
     }
 
     private fun derivePasswordKey(
@@ -265,12 +559,16 @@ class EncryptedMetadataSnapshotCodec internal constructor(
     companion object {
         const val BACKUP_FORMAT_VERSION = 1
         const val ENCRYPTION_FORMAT_VERSION = 1
+        const val HYBRID_BACKUP_FORMAT_VERSION = 2
+        const val HYBRID_ENCRYPTION_FORMAT_VERSION = 2
         const val KDF_ID = "PBKDF2WithHmacSHA256"
         const val AES_GCM = "AES/GCM/NoPadding"
         const val PRODUCTION_PBKDF2_ITERATIONS = 600_000
 
         private val MAGIC = byteArrayOf(0x50, 0x49, 0x43, 0x41, 0x44, 0x30, 0x33, 0x00)
         private val KEY_WRAP_AAD = "PICADOOSH-DEK-WRAP".toByteArray(StandardCharsets.UTF_8)
+        private val RECOVERY_AAD_PREFIX = "PICADOOSH-RECOVERY-MASTER".toByteArray(StandardCharsets.UTF_8)
+        private val DATA_KEY_WRAP_AAD = "PICADOOSH-HYBRID-DEK-WRAP".toByteArray(StandardCharsets.UTF_8)
         private val PAYLOAD_AAD = "PICADOOSH-METADATA".toByteArray(StandardCharsets.UTF_8)
         private const val SALT_BYTES = 16
         private const val GCM_NONCE_BYTES = 12
@@ -286,6 +584,36 @@ class EncryptedMetadataSnapshotCodec internal constructor(
         private const val MAX_PBKDF2_ITERATIONS = 10_000_000
     }
 }
+
+data class HybridRecoveryMaterial(
+    val kdfId: String,
+    val iterations: Int,
+    val salt: ByteArray,
+    val nonce: ByteArray,
+    val wrappedMasterKey: ByteArray,
+) {
+    val profileId: String
+        get() = MessageDigest.getInstance("SHA-256").digest(
+            kdfId.toByteArray(StandardCharsets.UTF_8) +
+                iterations.toString().toByteArray(StandardCharsets.UTF_8) +
+                salt + nonce + wrappedMasterKey,
+        ).joinToString("") { "%02X".format(it) }
+
+    override fun equals(other: Any?): Boolean = other is HybridRecoveryMaterial &&
+        kdfId == other.kdfId && iterations == other.iterations &&
+        salt.contentEquals(other.salt) && nonce.contentEquals(other.nonce) &&
+        wrappedMasterKey.contentEquals(other.wrappedMasterKey)
+
+    override fun hashCode(): Int = listOf(
+        kdfId.hashCode(), iterations, salt.contentHashCode(), nonce.contentHashCode(),
+        wrappedMasterKey.contentHashCode(),
+    ).fold(1) { result, value -> 31 * result + value }
+}
+
+data class HybridBackupSetup(
+    val masterKey: ByteArray,
+    val recoveryMaterial: HybridRecoveryMaterial,
+)
 
 internal data class MetadataCryptoPolicy(
     val pbkdf2Iterations: Int,
@@ -314,14 +642,37 @@ private class SecureSnapshotEntropy : SnapshotEntropySource {
     override fun nextBytes(size: Int): ByteArray = ByteArray(size).also(random::nextBytes)
 }
 
-private data class SnapshotHeader(
-    val formatVersion: Int,
-    val encryptionVersion: Int,
-    val kdfId: String,
-    val iterations: Int,
+private sealed interface SnapshotHeader {
+    val formatVersion: Int
+    val encryptionVersion: Int
+    val kdfId: String
+    val iterations: Int
+}
+
+private data class LegacySnapshotHeader(
+    override val formatVersion: Int,
+    override val encryptionVersion: Int,
+    override val kdfId: String,
+    override val iterations: Int,
     val salt: ByteArray,
     val wrapNonce: ByteArray,
     val payloadNonce: ByteArray,
+) : SnapshotHeader
+
+private data class HybridSnapshotHeader(
+    override val formatVersion: Int,
+    override val encryptionVersion: Int,
+    override val kdfId: String,
+    override val iterations: Int,
+    val salt: ByteArray,
+    val recoveryWrapNonce: ByteArray,
+    val dataKeyWrapNonce: ByteArray,
+    val payloadNonce: ByteArray,
+) : SnapshotHeader
+
+private data class HybridWrappedKeys(
+    val recoveryWrappedMasterKey: ByteArray,
+    val wrappedDataKey: ByteArray,
 )
 
 private data class EncryptedEnvelope(

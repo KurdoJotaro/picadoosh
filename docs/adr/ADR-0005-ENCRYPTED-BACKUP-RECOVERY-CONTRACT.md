@@ -18,3 +18,9 @@
 - Aynı içeriğe sahip birden fazla medya (gerçek duplikalar) veya fotoğrafın sonradan düzenlenmiş olması halinde **hash tek başına benzersiz kimlik değildir**: `AMBIGUOUS` / `CHANGED` öğeler kullanıcının açık incelemesine bırakılır; başka dosyaya otomatik etiket atanmaz. Yanlış fotoğrafa etiket bağlamamaktansa öğe çözümlenmemiş kalır.
 - SAF üzerinden kullanıcı seçtiği uygulama-dışı kalıcı hedefe yedek yazılması, uninstall/reinstall sonrasında dosyanın kalması, salt kurtarma parolasıyla açılması ve yüz/kategori etiketlerinin doğru medyaya bağlanması **M0 testiyle** kanıtlanmadan `VERIFIED` kullanılamaz.
 - KDF/AEAD algoritması, sürüm, salt/nonce, bütünlük ve parametre maliyetleri `PL-CRYPTO-01` ile seçilir; bu belgede belirlenmiş varsayılmaz.
+
+## BACKUP-PRODUCTION-01 uygulama kanıtı — 2026-12-03
+
+- Onaylı T-12 davranışının aday uygulaması, yeni dış kripto bağımlılığı eklemeden platform JCA ile v2 hibrit zarf üretir: rastgele 256-bit master anahtar, yedek-başına rastgele veri anahtarı, birbirinden ayrı AES-256-GCM nonce'ları ve kurtarma parolası için PBKDF2-HMAC-SHA256 / 600.000 iterasyon. Master anahtarın cihazdaki kopyası Android Keystore AES-GCM anahtarıyla mühürlenir; parola veya açık anahtar kalıcı yazılmaz. Mevcut v1 parola-only zarf okunmaya devam eder.
+- Otomatik yedek; tek snapshot'tan proof/payload/summary üretir, `.partial` dosyayı kapatır, geri okur, SHA-256 ve decrypt eşitliğini doğrular, ardından final adını verir ve registry'ye kaydeder. Kurulumda hem yerel master hem parola kurtarma yolu aynı plaintext'i doğrulamadan etkinleşmez.
+- JVM'de yerel anahtar, password-only recovery, wrong password/key, ciphertext/header bozulması, v1 uyumluluk, parola rotasyonu ve kesinti yolları `PASS`. Android Keystore anahtar silme + yalnız parola ile kurtarma instrumentation ve gerçek SAF uninstall/reinstall kullanıcı kabulü henüz `NOT RUN`; bu nedenle ADR statüsü `PROPOSED` ve P0 T-12 kabul kapısı açık kalır.

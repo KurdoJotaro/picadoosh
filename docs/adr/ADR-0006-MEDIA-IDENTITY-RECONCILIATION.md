@@ -21,3 +21,7 @@ Kaynak: https://developer.android.com/reference/kotlin/android/provider/MediaSto
 - Hedef ad çakışması güvenilir doğrulanamıyorsa taşıma yapılmaz. OS `update` sonrası `DISPLAY_NAME`, `RELATIVE_PATH`, `SIZE`, volume ve öğe kimliği tekrar okunur; istenmeyen otomatik ad değişimi `MOVE_NAME_CONFLICT_OR_UNEXPECTED_RENAME` / `UNKNOWN` diye raporlanır; **sessiz başarı yazılmaz**. Sistem rename davranışı üreticiye göre farklılaşabilir, sentetik cihaz testi şart.
 - Çoklu taşıma atomik değildir: `move_item` düzeyinde `PRE_UPDATE_JOURNALED → UPDATE_DISPATCHED → POST_UPDATE_VERIFIED` veya `UNKNOWN` kalıcı durumu. Çökme sonrası `UNKNOWN` otomatik yeniden taşınmaz.
 - İnsan kararı bulunan medya için SHA-256 yedek kimlik kanıtı kuralı ADR-0005 ile aynıdır; farklı içeriğe otomatik etiket taşıma yasaktır.
+
+## BACKUP-PRODUCTION-01 uzlaştırma notu — 2026-12-03
+
+Otomatik yedekleme mevcut snapshot/restore kimlik sözleşmesini değiştirmez. Eksik veya kısmi katalog silinme kanıtı değildir; kategori/karar kayıtları otomatik temizlenmez. Restore tarafındaki exact volume + MediaStore ID + URI + revision/content-proof kapıları korunur; belirsiz kimlik `REVIEW_NEEDED`/atlama olarak kalır ve başka medyaya otomatik bağlanmaz. Bu görev medya içeriği, MediaStore veya move journal üzerinde mutasyon eklemez.

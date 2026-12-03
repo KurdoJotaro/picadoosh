@@ -15,9 +15,24 @@ class WidgetSafetyContractTest {
         assertTrue(manifest.contains("ProgressPicadooshWidgetProvider"))
         assertTrue(manifest.contains("DiagnosticsPicadooshWidgetProvider"))
         assertEqualsCount(3, manifest, "android.appwidget.action.APPWIDGET_UPDATE")
-        assertEqualsCount(3, manifest, "android:exported=\"false\"")
+        listOf(
+            "MinimalPicadooshWidgetProvider",
+            "ProgressPicadooshWidgetProvider",
+            "DiagnosticsPicadooshWidgetProvider",
+        ).forEach { provider ->
+            assertTrue(
+                manifest.contains(
+                    "android:name=\".$provider\"\r\n            android:exported=\"false\"",
+                ) || manifest.contains(
+                    "android:name=\".$provider\"\n            android:exported=\"false\"",
+                ),
+            )
+        }
+        assertTrue(manifest.contains("AutomaticBackupJobService"))
+        assertTrue(manifest.contains("android:permission=\"android.permission.BIND_JOB_SERVICE\""))
         assertFalse(manifest.contains("android.permission.INTERNET"))
         assertFalse(manifest.contains("MANAGE_EXTERNAL_STORAGE"))
+        assertFalse(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
     }
 
     @Test
