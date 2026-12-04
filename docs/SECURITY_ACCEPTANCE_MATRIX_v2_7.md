@@ -1,6 +1,8 @@
 # P0 Veri ve Gizlilik Test Sözleşmesi — v2.7
 
-**Statü:** Yalnız planlama. Kullanıcı medyasına hiçbir yazma/taşıma yapılmadı.
+**Statü:** Normatif güvenlik sözleşmesi. Tamamlanan kanıtlar aşağıda ve güncel
+`AGENT_WORKLOG`/`AGENT_HANDOFF` kayıtlarında belirtilir; kanıtı olmayan kapılar
+`NOT RUN` kalır. Kullanıcı medyasına hiçbir yazma/taşıma yapılmadı.
 
 | Test ID | Girdi | Beklenen güvenli davranış | Gate |
 |---|---|---|---|
@@ -23,6 +25,19 @@
 
 Başarı statüsü ancak test komutu/cihaz/Android sürümü/tarih/ölçüm çıktısıyla `VERIFIED` olur. Taşıma ST-01 A/B testi tamamlanmadan gerçek medya geçiş kapısı kapalıdır.
 
+## BACKUP-PRODUCTION-01 güncel kanıtı — 2026-12-04
+
+| Gate | Durum | Kanıt ve kalan sınır |
+|---|---|---|
+| SEC-10 | `PASS` (otomatik/JVM + Android AtomicFile) | Kısmi/truncate yazım fail-closed; önceki doğrulanmış yedek korunur. Gerçek fiziksel güç kesintisi `NOT RUN`. |
+| SEC-11 | `USER-VERIFIED PASS` | Disposable API 35 ortamında yanlış parola ve ayrı bozulmuş test yedeği veri değiştirmeden reddedildi. |
+| SEC-12 | `USER-VERIFIED PASS` | Uninstall/temiz kurulumdan sonra yalnız dış yedek + kurtarma parolasıyla `1 kategori + 1 karar` geri yüklendi; ikinci geri yükleme `zaten aynı: 2`, yeniden açılışta kalıcılık doğrulandı. |
+| SEC-13 | `PARTIAL / NOT RUN` | Manifest/backup exclusion ve hassas artefakt taramaları `PASS`; gerçek OEM D2D/Auto Backup aktarım deneyi `NOT RUN`. |
+
+Bu kanıt T-02/T-03/T-12 ile SEC-12'nin onaylı Android kabul kapsamını kapatır;
+resmî dağıtım, release signing/legal, OEM D2D ve fiziksel güç kesintisi kapılarını
+kapatmaz.
+
 ## v2.9.3 red-team ek test kapıları (`NEG-01..10`)
 | ID | Sentetik karşı örnek | Beklenen | Gate |
 |---|---|---|---|
@@ -37,4 +52,9 @@ Başarı statüsü ancak test komutu/cihaz/Android sürümü/tarih/ölçüm çı
 | NEG-09 | Farklı projection/dimension/normalizasyon | `INCOMPATIBLE_MODEL` reddi; indeksler karışmaz | AI integration |
 | NEG-10 | Harici editörle kırpma; eski yüz vektörü geçersiz | Vektör/face `STALE`, manuel kişi kararı otomatik başka medyaya bağlanmaz | AI reconcile |
 
-Tüm testler `NOT RUN`; raporlardaki 2MB sabit CursorWindow veya zorunlu auto-rename davranışı OS-geneli gerçek sayılmayacak. Cihaz/ROM üzerinde gözlenir. `NEG-05` aynı içerikli gerçek kopyalarda kesin benzersizlik talep etmez, belirsiz kaydı incelemeye taşır.
+`NEG-01..10` satırları test sözleşmesidir. Yukarıda veya güncel WORKLOG'da somut
+kanıtı bulunmayan vaka `NOT RUN` kalır; tamamlanan bir test başka bir NEG satırını
+örtük olarak `PASS` yapmaz. Raporlardaki 2 MB sabit CursorWindow veya zorunlu
+auto-rename davranışı OS-geneli gerçek sayılmayacak; cihaz/ROM üzerinde gözlenir.
+`NEG-05` aynı içerikli gerçek kopyalarda kesin benzersizlik talep etmez, belirsiz
+kaydı incelemeye taşır.
