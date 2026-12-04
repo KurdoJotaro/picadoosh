@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-04 — BACKUP-PRODUCTION-01-DOCS-SYNC — kanonik kapanış kayıtları
+
+- **worker_id / rol / ortam:** `codex-root-backup-production-docs-sync-20261204` / dokümantasyon ve Git teslim worker'ı / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Amaç:** Kullanıcının erken squash merge ettiği PR #21 sonrasında yalnız task dalında kalan kapanış kanıtlarını güncel `origin/main` tabanında kanonik belgelere taşımak.
+- **Değişiklik:** `README.md`, `AGENTS.md`, `PROJECT_PLAN.md`, ADR-0005 ve güvenlik kabul matrisi güncel aktif repo/ürün durumuna getirildi; T-02/T-03/T-12/SEC-12 `CLOSED (USER-VERIFIED)`, CI `NOT RUN` ve açık release kapıları tutarlı gösterildi. `CODEX_TASK_DAG`, HANDOFF ve bu WORKLOG'daki kapanış kayıtları aynı belge paketine dahil edildi. Üretim kodu, Gradle, manifest, izin, SDK ve cihaz verisi değişmedi.
+- **Gerekçe / karar bağları:** T-02, T-03, T-12, SEC-10..13, ADR-0005, DIST-01 ve 39 onaylı karar korunur. Tarihsel plan bölümleri silinmedi; güncel operasyonel durum için HANDOFF/WORKLOG önceliği açıklaştırıldı.
+- **Doğrulama:** Belge içi stale durum taraması, bağıl bağlantı/hedef kontrolü, `git diff --check`, hassas ifade/yerel yol taraması ve değişen-dosya kapsam kontrolü uygulanır. Bu paket yalnız dokümantasyon olduğu için Gradle/JVM/Android testleri tekrar çalıştırılmadı (`NOT RUN`); kapanışın önceki gerçek kanıtı `319/319 JVM`, Android `2/2 + 3/3`, build/lint `PASS`, Actions disabled/CI `NOT RUN` olarak aynen korunur.
+- **Git/GitHub:** Dal `codex/backup-production-docs-sync`; başlangıç `origin/main=b56a6d508c7721d05cc101b86d7b9812d8109476`. Commit/PR/merge SHA değerleri gerçek işlem tamamlandıktan sonra raporlanır; uydurma hash yazılmaz.
+
 ## 2026-12-04 — BACKUP-PRODUCTION-01 — Android kullanıcı kabulü ve kapanış
 
 - **worker_id / rol / ortam:** `codex-root-backup-production-01-20261203` / Android yedekleme, kripto ve veri güvenliği worker'ı / Windows terminal + yalnız `Picadoosh-DEV04-Disposable-API35-20261121` (API 35, `emulator-5554`). GUI işlemleri kullanıcı tarafından yürütüldü; sonuçlar `USER-VERIFIED` olarak kaydedildi. Korunan `Picadoosh-Synthetic-API35`, Xiaomi 14T, gerçek medya/model/indeks/kararlar kullanılmadı.

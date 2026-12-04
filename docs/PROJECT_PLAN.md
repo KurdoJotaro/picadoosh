@@ -1,8 +1,9 @@
 # Yerel Akıllı Galeri — Konsolide Proje Planı
 
 **Belge sürümü:** 2.9 — 36 F/T/D + ST-01=C + DIST-01=A + UX-NAV-01=A; AI-LANG-01=YÖNTEM ONAYLI / TEKNİK SEÇİM AÇIK; galeri merkezli ana ekran, 12 ana görünüm, 40 UX kabul testi, API güvenlik sınırı ve Codex iş sırası eklenmiştir.  
-**Tarih:** 31 Ekim 2026  
-**Durum:** F-01–F-15 ve T-01–T-14 kararları tamamlandı. D-01 Native Kotlin/Compose; D-02 Android Studio + Emulator + Xiaomi 14T; D-03 minimum Android 15 (API 35); D-04 USB birincil + isteğe bağlı Wi-Fi ADB; D-05 tek Git deposu + az sayıda net Gradle modülü; D-06 C çoklu AI runtime mimarisi ve D-07 C kapsamlı test/CI otomasyonu onaylandı. D-01–D-07 kararları tamamlandı. targetSdk, compileSdk ve derleme bileşenlerinin kesin sürümleri hâlâ açık. Gerçek cihaz fizibilite testleri henüz yapılmadı. Sağlayıcıdan bağımsız Worker Protocol ve devir teslim dosyaları ilk koddan önce kurulacak; kesin araç zinciri sürümleri ve gerçek cihaz testleri hâlâ açık.  
+**Tarih:** 31 Ekim 2026; mühendislik durumu 4 Aralık 2026'da güncellendi.
+
+**Durum:** 39 onaylı karar ve P0 sınırları korunur. Aktif private Git deposu, Android 15 uygulaması ve üretim/test modülleri kuruludur; AGP `9.5.0`, Gradle `9.6.0`, Kotlin/Compose compiler `2.2.10`, `minSdk/compileSdk/targetSdk=35` kullanılır. Galeri, yerel AI yardımcısı, kişisel kategoriler, filtreler, widget/tanı ve şifreli metadata yedek/kurtarma kapsamları uygulanmış ve görev kayıtlarındaki düzeylerde Android/Xiaomi üzerinde doğrulanmıştır. T-02/T-03/T-12 + SEC-12 `CLOSED (USER-VERIFIED)`; Actions kapalı olduğundan CI `NOT RUN`. Resmî signing/dağıtım/legal, SEC-13/OEM D2D, gerçek güç kesintisi, F-03, F-05/M0-05, AI-LANG-01 ve belgelenen diğer release kapıları açıktır. Bu uzun belge tarihsel plan bölümlerini de korur; güncel operasyonel gerçek için önce `AGENT_HANDOFF.md` ve en yeni WORKLOG kaydı okunur.
 **Önceki kayıtlar:** `yerel_akilli_galeri_proje_sartnamesi_v0_1.md`, `v0_2.md`, `v0_3.md`  
 **Geçerlilik:** Bu belge F-01–F-15 ve T-01–T-14 için nihai karar listesidir. v0.3 dosyasının 13. bölümündeki *taslak T-ID eşleştirmesi* artık geçersizdir.
 

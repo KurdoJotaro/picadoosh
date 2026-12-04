@@ -2,6 +2,12 @@
 
 > Bu dosya **son doğrulanmış durumun kısa özetidir**. Geçmişe dönük tüm değişiklikler `AGENT_WORKLOG.md` ve Git geçmişindedir. Eski kayıtları silerek geçmişi gizlemeyin; handoff özeti güncellenebilir.
 
+## 2026-12-04 — Kanonik belge senkronizasyonu
+
+- Kullanıcının erken squash merge ettiği PR #21 sonrasında task dalında kalan Android kabul/kapanış kanıtları güncel `origin/main` tabanına taşındı. T-02/T-03/T-12 ve SEC-12 `CLOSED (USER-VERIFIED)`; Actions disabled, CI `NOT RUN`.
+- `README`, `AGENTS`, `PROJECT_PLAN`, ADR-0005 ve güvenlik kabul matrisi aktif repo/ürün durumuyla eşitlendi. Üretim kodu, Gradle, manifest, izinler ve cihaz verisi değişmedi.
+- Açık kapılar gerçek 7 günlük/4 haftalık takvim yaşlanması prune deneyi, fiziksel power-loss, OEM D2D/SEC-13, release signing/legal ve resmî dağıtımdır. Bu belge senkronizasyonu ilk sürüm/dağıtım onayı değildir.
+
 ## Güncel durum
 
 - **BACKUP-PRODUCTION-01 / 2026-12-04 — CLOSED (USER-VERIFIED):** T-12 v1 uyumlu hibrit parola+Keystore zarfı, T-02 açık SAF klasör kurulumu + önemli işlem/günlük JobScheduler ve T-03 exact URI/profil/SHA-256/decrypt kapılı 3/7/4 retention üretim sözleşmesine bağlandı. Bilinmeyen, farklı profil, aktif veya son sağlam dosya silinmez; medya/model/AI indeksi yedeklenmez.
