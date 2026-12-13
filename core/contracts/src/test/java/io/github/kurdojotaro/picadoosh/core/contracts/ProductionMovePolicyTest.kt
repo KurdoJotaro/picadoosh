@@ -23,6 +23,9 @@ class ProductionMovePolicyTest {
     fun ownerRevisionAndExactIdentityAreMandatory() {
         val approval = imageApproval()
         assertNull(policy.policyFor(approval.copy(expectedOwnerPackageName = null)))
+        assertNull(policy.policyFor(approval.copy(
+            expectedOwnerPackageName = M0SyntheticMovePolicy.FIXTURE_OWNER_APPLICATION_ID,
+        )))
         assertNull(policy.policyFor(approval.copy(request = approval.request.copy(
             approvedRevision = approval.request.approvedRevision.copy(generationModified = null),
         ))))

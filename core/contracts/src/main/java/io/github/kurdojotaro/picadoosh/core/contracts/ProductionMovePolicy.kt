@@ -14,6 +14,7 @@ class ProductionMovePolicy(
         val owner = approval.expectedOwnerPackageName
         if (
             owner.isNullOrBlank() ||
+            owner == M0SyntheticMovePolicy.FIXTURE_OWNER_APPLICATION_ID ||
             approval.syntheticContentSha256 != null ||
             approval.syntheticFingerprintVerified != null ||
             revision.generationModified == null ||

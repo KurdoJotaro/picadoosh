@@ -77,6 +77,14 @@ class ProductionMoveApprovalFactoryTest {
             selected, observed.copy(ownerPackageName = null), volume, permission, MoveOperationId("op"),
         ))
         assertNull(ProductionMoveApprovalFactory.prepare(
+            selected, observed.copy(ownerPackageName = M0SyntheticMovePolicy.FIXTURE_OWNER_APPLICATION_ID),
+            volume, permission, MoveOperationId("fixture-owner"),
+        ))
+        assertNull(ProductionMoveApprovalFactory.prepare(
+            selected, observed.copy(syntheticContentSha256 = "A".repeat(64)),
+            volume, permission, MoveOperationId("fixture-hash"),
+        ))
+        assertNull(ProductionMoveApprovalFactory.prepare(
             selected.copy(relativePath = "Pictures/Other/"), observed, volume, permission, MoveOperationId("op"),
         ))
         assertNull(ProductionMoveApprovalFactory.prepare(

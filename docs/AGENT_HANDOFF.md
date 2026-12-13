@@ -1,5 +1,12 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 Android bağlayıcı checkpoint'i
+
+- Üretim Android `createWriteRequest` ve tek `RELATIVE_PATH` adaptörü sentetik adaptörden ayrı eklendi. Her ikisi üretim politikasını yeniden doğrular; bilinen fixture sahibi ve sentetik SHA kanıtı reddedilir. Uygulama `src/main`/release içinde bu adaptörün çağrısı veya gerçek medya Move/Undo UI'si **yoktur**; aktivasyon kapalıdır.
+- Exact disposable `Picadoosh-DEV04-Disposable-API35-20261121`, API 35, tek `emulator-5554` doğrulandı. Android bağlayıcı testi sahte isteği/güncellemeyi yakalayarak `2/2 PASS` verdi; gerçek MediaStore provider mutasyonu ve GUI kabulü `NOT RUN`. Korunan AVD/Xiaomi/gerçek medya kullanılmadı.
+- Son kodla `334/334 JVM PASS`; debug/release/st01 APK, release AAB, Android-test APK ve debug/release lint `PASS` (`0 error / 29 warning / 3 hint`). Release manifestinde yeni izin, INTERNET, geniş depolama veya geliştirici ekranı yok; release APK unsigned. Bu testler henüz ürün Move/Undo akışını kanıtlamaz.
+- **Açık engel:** mevcut ayrı UID'li fixture üretim politikası tarafından bilinçli reddedilir. Sentetik kanıtı üretim yetkisi sayan gevşetme uygulanmadı. Ürün UI/controller, gerçek sağlayıcı üzerinde yalnız güvenli sentetik kabul yöntemi, otomatik metadata/backup bağlantısı, FOL/SEC/NEG kapanışı, T-14 ve kullanıcı kabulü eksik. PR/merge/release aktivasyonu yapılmaz.
+
 ## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 ikinci güvenli checkpoint
 
 - Saf Kotlin üretim hazırlığı exact seçili öğeyi ve volume/revision/owner bilgisini salt okunur yeniden sorgular; tam medya görünürlüğü ve boş hedef çakışma sorgusu ister. Undo yalnız güçlü preflight/postflight kanıtlı başarılı **üretim** geçmişine bağlanır; eski sentetik kayıt üretim Undo yetkisi değildir.

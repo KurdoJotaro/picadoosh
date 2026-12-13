@@ -31,7 +31,9 @@ object ProductionMoveApprovalFactory {
             selected.modifiedEpochSeconds != observed.modifiedEpochSeconds ||
             path != observed.relativePath ||
             volume.volumeName != observed.volumeName ||
-            owner.isBlank()
+            owner.isBlank() ||
+            owner == M0SyntheticMovePolicy.FIXTURE_OWNER_APPLICATION_ID ||
+            observed.syntheticContentSha256 != null
         ) return null
         val source = MoveSourceIdentity(
             itemId = MoveItemId("${observed.volumeName}:${observed.mediaStoreId}"),
