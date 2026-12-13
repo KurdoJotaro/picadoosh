@@ -110,6 +110,27 @@ class SingleItemMoveCoordinatorTest {
     }
 
     @Test
+    fun authorizationAndDispatchFromOldProcessCannotBeReused() {
+        val awaiting = Harness("awaiting-restart")
+        awaiting.coordinator.recordUserDecision(awaiting.approval, true)
+        val newProcessBeforeGrant = awaiting.coordinatorFor("new-process")
+        assertTrue(
+            newProcessBeforeGrant.recordSystemAuthorization(awaiting.approval.request.scope, true) is
+                MoveCoordinatorResult.Blocked,
+        )
+        assertEquals(0, awaiting.updater.calls)
+
+        val authorized = Harness("authorized-restart")
+        authorized.authorize()
+        val newProcessBeforeDispatch = authorized.coordinatorFor("new-process")
+        assertTrue(
+            newProcessBeforeDispatch.executeAuthorized(authorized.approval.request.scope, fullPermission) is
+                MoveCoordinatorResult.Blocked,
+        )
+        assertEquals(0, authorized.updater.calls)
+    }
+
+    @Test
     fun restartAfterDispatchRequiresReadOnlyReconciliationNotAnotherUpdate() {
         val harness = Harness()
         harness.authorize()

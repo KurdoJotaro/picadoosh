@@ -1,5 +1,9 @@
 # P0 Veri ve Gizlilik Test Sözleşmesi — v2.7
 
+## PRODUCTION-MOVE-UNDO-01 kanıt katmanı — 2026-12-13
+
+ST-01=A fiziksel hedef kararı kayıtlıdır. Yeni üretim yetki politikasının hedefli JVM vakaları ve koordinatörün eski-süreç onay reddi otomatik doğrulanmıştır; bunlar yeni Android ürün akışının kabulü değildir. `SEC-01..08` için **production integration/device NOT RUN**, `SEC-09` için bu görevde yeni statik tarama tamamlanana kadar **NOT RUN**. `NEG-01..10` ve `FOL-01..16` yeni production akışı açısından **NOT RUN**; tarihsel ST-01 sentetik Xiaomi A/B kanıtı ayrı `benchmarks/M0_FOLDER_TEST_RESULTS.md` içinde korunur. Gerçek kişisel medya mutasyonu ve release aktivasyonu kapalıdır.
+
 **Statü:** Normatif güvenlik sözleşmesi. Tamamlanan kanıtlar aşağıda ve güncel
 `AGENT_WORKLOG`/`AGENT_HANDOFF` kayıtlarında belirtilir; kanıtı olmayan kapılar
 `NOT RUN` kalır. Kullanıcı medyasına hiçbir yazma/taşıma yapılmadı.

@@ -1,7 +1,7 @@
 # ADR-0011 — ST-01 physical target evidence
 
 - Date: 2026-12-04
-- Status: **EVIDENCE COMPLETE / USER DECISION REQUIRED**
+- Status: **ST-01=A SELECTED / RELEASE MUTATION NOT AUTHORIZED** (2026-12-13)
 - Scope: ST-01 / M0-FOLDER-01, T-01, T-13, T-14
 
 ## Evidence
@@ -10,7 +10,7 @@ On Xiaomi 14T / Android 15 / HyperOS, the isolated ST-01 package moved and undid
 
 ## Decision boundary
 
-This ADR records feasibility only. It does not choose A or B as the production default. The user must select the default before any real-media release behavior is enabled. Copy-delete, delete, trash, overwrite, fallback, and automatic retry remain prohibited.
+The original A/B feasibility evidence remains historical. On 2026-12-13 the user selected **A: `DCIM/Silinecekler/` for both photos and videos** as the sole product target. B remains a historical comparison, never a production fallback. This selection does not authorize real-personal-media testing or release mutation. Separate product-flow acceptance and T-14 gates remain required. Copy-delete, delete, trash, overwrite, fallback, and automatic retry remain prohibited.
 
 ## Limits
 

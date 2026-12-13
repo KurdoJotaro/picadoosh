@@ -1,5 +1,9 @@
 # CODEX / AGENT-WORKER BACKLOG v2.6
 
+## PRODUCTION-MOVE-UNDO-01 karar katmanı — 2026-12-13
+
+ST-01 nihai hedefi kullanıcı tarafından **A: `DCIM/Silinecekler/`** olarak seçildi; fotoğraf/video için ortak fiziksel klasör. B yalnız tarihsel sentetik karşılaştırmadır. Üretim Move/Undo ve release activation, ayrı uygulama/kabul ve T-14 kapıları tamamlanana kadar `OPEN/BLOCKED`; gerçek kişisel medya testi `NOT RUN`.
+
 ## ST-01 / M0-FOLDER-01 evidence — 2026-12-04
 
 Xiaomi 14T / Android 15 üzerinde izole ST01 paketiyle A ve B hedeflerinde kontrollü sentetik JPEG/MP4 Move/Undo, uygulama iptali ve sistem reddi kullanıcı tarafından doğrulandı. Sonuçlar `docs/benchmarks/M0_FOLDER_TEST_RESULTS.md` ve ADR-0011'de kayıtlıdır. A/B üretim varsayılanı seçilmedi; kullanıcı kararı beklenir. Disposable AVD, gerçek medya/release mutation, process-death/reboot ve diğer açık negatif kapılar `NOT RUN` kalır.

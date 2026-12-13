@@ -1,5 +1,7 @@
 # Genel Agent/Worker Protokolü — Picadoosh (Yerel Akıllı Galeri)
 
+> **Güncel ST-01 katmanı (2026-12-13):** Kullanıcı, sentetik A/B karşılaştırması sonrasında fotoğraf ve video için ortak fiziksel hedef olarak **A — `DCIM/Silinecekler/`** seçti. Aşağıdaki ST-01=C ifadeleri tarihsel karşılaştırma kararını anlatır. B üretim fallback'i değildir. Gerçek kişisel medyada test ve release mutasyonu ayrı kabul kapılarına bağlı kalır; 39 kararın sayısı ve P0 değişmez. Ayrıntı ADR-0011.
+
 > Bu dosya **kök proje yönetişim yönergesidir**. Her oturumda okuyun. Okumadan kaynak kodunu değiştirmeyin.
 > Bu dosya aktif Picadoosh Git deposunun kanonik çalışma protokolüdür. Güncel uygulama/test durumu `docs/AGENT_HANDOFF.md` ve `docs/AGENT_WORKLOG.md` içindedir; tarihsel başlangıç belgeleri güncel yetki veya durum sayılmaz.
 

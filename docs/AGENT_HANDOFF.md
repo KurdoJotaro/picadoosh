@@ -1,5 +1,13 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 başlangıç / güvenli checkpoint
+
+- `origin/main=721bc5178512e6ab49a9a69caeb9a769a29813bd` PR #23 squash içeriğiyle doğrulandı; ayrı `task/PRODUCTION-MOVE-UNDO-01` worktree oluşturuldu. Diğer worktree'ler korunuyor.
+- Kullanıcı **ST-01=A** nihai hedefini seçti: fotoğraf/video için `DCIM/Silinecekler/`. B tarihsel karşılaştırmadır; release gerçek-medya mutasyonu kapalıdır. ADR-0011, plan ve DAG güncel karar katmanını içerir.
+- Tek öğe koordinatöründe politika enjeksiyonu ve eski süreç onayı/dispatch reddi eklendi; varsayılan sentetik allowlist korunuyor. Ayrı üretim seçim/onay sözleşmesi A hedefi, exact URI/ID/volume, owner ve revision gerektiriyor. Android write adapter **yalnız sentetik allowlist** ile kaldı. **Bu çekirdek hazırlık henüz ürün UI'sine veya üretim Android mutasyon adaptörüne bağlanmadı; gerçek Move/Undo akışı tamamlanmış değildir.**
+- Hedefli JVM `17/17 PASS` (policy 4, selection 2, coordinator 11); debug/release Kotlin derlemesi `PASS`. Yeni Android instrumentation, APK/AAB, lint ve kullanıcı GUI kabulü `NOT RUN`. Sonraki adım ürün seçimi→iki onay→journal→tek update→postflight/Undo bağlantısını release kapalı tutarak tamamlamak; ancak sonrasında exact disposable sentetik Android testlerini yürütmek. PR/merge için henüz hazır değil.
+- T-14 gerçek medya, release aktivasyonu, kontrollü process-death/reboot/power-loss ve açık FOL/SEC/NEG kapıları `NOT RUN/OPEN`; kullanıcı kabulünden önce merge yapılmaz. Taslak üretim fingerprint kararı ADR-0012'dedir; sentetik SHA kanıtı üretim byte bütünlüğü yerine geçmez.
+
 ## 2026-12-04 — ST-01 / M0-FOLDER-01 checkpoint
 
 - Xiaomi 14T / Android 15 synthetic acceptance: JPEG/MP4 A and B Move/Undo, app cancel, system denial and physical visibility are `USER-VERIFIED PASS`.
