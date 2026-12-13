@@ -5,6 +5,7 @@
 - Xiaomi 14T / API 35 user verified JPEG+MP4 Move/Undo for A and B, app cancel, Android denial, and physical visibility. Isolated journal: 19 attempts, 14 successful dispatches, 5 safe declines/denials, `UNKNOWN=0`, journal-before-dispatch 14/14, postflight/hash/owner matched.
 - Records: `docs/benchmarks/M0_FOLDER_TEST_RESULTS.md`, `docs/adr/ADR-0011-ST-01-FOLDER-RESULT.md`, and this task's isolated ST01/fixture harness changes.
 - A/B production default remains unselected; user decision required. Disposable AVD and unreached negative/reboot/power-loss gates remain `NOT RUN`.
+- Delivery: fresh Gradle matrix `BUILD SUCCESSFUL`; `git diff --check` and sensitive scan passed. Commit `463f50000b5c3b4627d85c14664c8ff774056335` was pushed to `origin/task/ST-01-FOLDER-ACCEPTANCE`. PR creation was not run because the GitHub CLI is unavailable; no PR URL is claimed.
 
 ## 2026-12-04 — ST-01 / M0-FOLDER-01 — başlangıç ve ürün kapısı
 
