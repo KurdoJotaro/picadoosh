@@ -1,5 +1,12 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-04 — ST-01 / M0-FOLDER-01 checkpoint
+
+- Xiaomi 14T / Android 15 synthetic acceptance: JPEG/MP4 A and B Move/Undo, app cancel, system denial and physical visibility are `USER-VERIFIED PASS`.
+- Isolated ST01 journal: 19 attempts; 14 successful dispatched records, 5 safe declined/denied, `UNKNOWN=0`; journal-before-dispatch 14/14; successful hash/owner/postflight matched. Evidence: `docs/benchmarks/M0_FOLDER_TEST_RESULTS.md`, ADR-0011.
+- A/B production default not selected; `USER DECISION REQUIRED`. Release real-media mutation remains closed.
+- Open: final Gradle matrix, final commit/PR/merge, delta ZIP. Disposable AVD, reboot/process-death, collision/stale/permission-revoke and non-JPEG/MP4 cases remain `NOT RUN`.
+
 > Bu dosya **son doğrulanmış durumun kısa özetidir**. Geçmişe dönük tüm değişiklikler `AGENT_WORKLOG.md` ve Git geçmişindedir. Eski kayıtları silerek geçmişi gizlemeyin; handoff özeti güncellenebilir.
 
 ## 2026-12-04 — Kanonik belge senkronizasyonu

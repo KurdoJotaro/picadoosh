@@ -40,6 +40,24 @@ class DeveloperToolsIsolationTest {
         assertFalse(mainNavigation.contains("SyntheticMoveExperiment"))
     }
 
+    @Test
+    fun st01AcceptanceVariantUsesAnIsolatedPackageAndTheDebugOnlyHarness() {
+        val appRoot = findAppRoot()
+        val buildScript = appRoot.resolve("build.gradle.kts").readText()
+        val st01Manifest = appRoot.resolve("src/st01/AndroidManifest.xml").readText()
+        val st01Strings = appRoot.resolve("src/st01/res/values/strings.xml").readText()
+
+        assertTrue(buildScript.contains("create(\"st01\")"))
+        assertTrue(buildScript.contains("applicationIdSuffix = \".st01\""))
+        assertTrue(
+            buildScript.contains(
+                "variant.sources.kotlin?.addStaticSourceDirectory(\"src/debug/java\")",
+            ),
+        )
+        assertTrue(st01Manifest.contains("DeveloperToolsActivity"))
+        assertTrue(st01Strings.contains("Picadoosh ST-01 Test"))
+    }
+
     private fun findAppRoot(): File {
         val workingDirectory = File(checkNotNull(System.getProperty("user.dir"))).canonicalFile
         return generateSequence(workingDirectory) { it.parentFile }

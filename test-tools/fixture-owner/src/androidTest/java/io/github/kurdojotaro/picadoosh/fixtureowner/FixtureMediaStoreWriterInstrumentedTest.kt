@@ -20,8 +20,13 @@ class FixtureMediaStoreWriterInstrumentedTest {
                 "Explicit IMAGE or VIDEO fixture key is required"
             },
         )
+        val peerApplicationId = arguments.getString(PEER_APPLICATION_ID_ARGUMENT)
+            ?: FixtureAssetCatalog.PICADOOSH_APPLICATION_ID
 
-        val result = FixtureMediaStoreWriter(instrumentation.targetContext).create(key)
+        val result = FixtureMediaStoreWriter(
+            instrumentation.targetContext,
+            peerApplicationId,
+        ).create(key)
 
         assertTrue("Fixture creation failed closed: $result", result is FixtureCreateResult.Created)
     }
@@ -29,5 +34,6 @@ class FixtureMediaStoreWriterInstrumentedTest {
     private companion object {
         const val ALLOW_MUTATION_ARGUMENT = "picadoosh.allowFixtureMutation"
         const val FIXTURE_KEY_ARGUMENT = "picadoosh.fixtureKey"
+        const val PEER_APPLICATION_ID_ARGUMENT = "picadoosh.peerApplicationId"
     }
 }

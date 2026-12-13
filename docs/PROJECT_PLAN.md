@@ -1150,6 +1150,10 @@ Bu sürümde F/T/D ve ST-01 dışında **yeni bir ürün seçimi yapılmadı**. 
 **v2.4 worker kaydı:** 2026-10-31; `worker_id=planning-architecture`, `task_id=ST-01+PL-03`, `commit=none`, belge/packaging; kullanıcı C kararı kaydedildi, F/T/D 36 karar aynı. Android test `NOT RUN`, cihaz ve dosya işlemi `NOT RUN`.
 
 
+## ST-01 / M0-FOLDER-01 evidence overlay — 2026-12-04
+
+Xiaomi 14T / Android 15 üzerinde izole ST01 paketiyle A (`DCIM/Silinecekler/`) ve B (`Pictures/Silinecekler/` + `Movies/Silinecekler/`) hedefleri, sentetik JPEG/MP4 Move/Undo, uygulama iptali ve sistem reddiyle kullanıcı tarafından doğrulandı. Ayrıntılı sonuç `docs/benchmarks/M0_FOLDER_TEST_RESULTS.md` ve ADR-0011'dedir. A/B varsayılan hedefi seçilmedi; kullanıcı kararı gereklidir. Gerçek medya/release mutasyonu ve açık negatif/reboot/power-loss kapıları değişmeden kapalı/NOT RUN kalır.
+
 ## 25. DIST-01 — Dağıtım hedefi ve kaynak kodu lisans yönetimi (v2.5 — 31.10.2026)
 
 ### 25.1 Kullanıcı kararı — **ONAYLI**

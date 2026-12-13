@@ -43,10 +43,16 @@ class FixtureAssetCatalogTest {
 
     @Test
     fun fixtureOwnerIsNotThePicadooshApplication() {
-        assertNotEquals(
-            FixtureAssetCatalog.PICADOOSH_APPLICATION_ID,
-            FixtureAssetCatalog.OWNER_APPLICATION_ID,
+        assertEquals(
+            setOf(
+                "io.github.kurdojotaro.picadoosh",
+                "io.github.kurdojotaro.picadoosh.st01",
+            ),
+            FixtureAssetCatalog.allowedPeerApplicationIds,
         )
+        FixtureAssetCatalog.allowedPeerApplicationIds.forEach {
+            assertNotEquals(it, FixtureAssetCatalog.OWNER_APPLICATION_ID)
+        }
     }
 
     private fun ByteArray.sha256(): String = MessageDigest.getInstance("SHA-256")
