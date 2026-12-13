@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 — ikinci checkpoint
+
+- **worker_id / rol / ortam:** `codex-root-production-move-20261213` / Kotlin güvenlik sözleşmesi ve Android entegrasyon worker'ı / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Durum:** `IN_PROGRESS`, dal `task/PRODUCTION-MOVE-UNDO-01`, taban `origin/main=721bc5178512e6ab49a9a69caeb9a769a29813bd`.
+- **Amaç ve değişiklik:** T-01/T-09/T-13/T-14, ST-01=A için salt-okunur seçili medya hazırlığı ve tek öğe foreground oturumu; tam foto/video izni, exact kimlik, revision, owner, aynı volume ve boş hedef sorgusu. Undo'da güçlü terminal kanıt ve ayrı üretim geçmişi zorunlu. Sistem callback'i doğrudan update yapmaz. Değişen dosyalar: `ProductionMoveApprovalFactory`, `ProductionMovePolicy`, `ProductionMovePreparation`, `ProductionMoveSession`, dört ilgili test dosyası, ADR-0012 ve bu WORKLOG/HANDOFF.
+- **Test:** `:core:contracts:testDebugUnitTest --tests '*ProductionMove*Test' --tests '*SingleItemMoveCoordinatorTest'` => `24/24 PASS`, failures/errors/skipped `0` (üretim 13, mevcut coordinator 11). `git diff --check` geçişinde içerik hatası yok. Android instrumentation, GUI, yeni APK/AAB/lint, gerçek provider taşıma ve Undo `NOT RUN`; salt-okunur `adb devices -l` bağlı cihaz göstermedi. Önceki debug/release Kotlin compile kanıtı ayrı checkpoint'e aittir, bu değişikliklerden sonraki final build değildir.
+- **Güvenlik ve risk:** Sentetik hash kanıtının üretim onayına kabulü **yok**; üretim Undo, sentetik journal'ı devralamaz. Mevcut Android mutator yalnız sentetik allowlist. Main/release ürün UI ve production Android adapter henüz bağlı olmadığından gerçek medya mutasyonu kapalı. P0/39 karar ve açık AI-LANG-01 değişmedi. T-09 üretim byte hash maliyeti ve OEM sağlayıcı davranışı ADR-0012 taslak riski; gerçek medya kabulü, T-14 aşamalı cihaz kapıları ve kullanıcı onayı açık. Secret/medya/model/DB/AVD eklenmedi.
+- **Sonraki adım:** Ürün/Android bağlantısı, izole disposable kabul, final JVM/build/lint/güvenlik matrisi, delta ve private PR. Bu ara kayıt teslim veya release onayı değildir.
+
 ## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 — başlangıç ve karar
 
 - **worker_id / rol / ortam:** `codex-root-production-move-undo-20261213` / güvenli Move/Undo mühendisliği / Windows terminal; model sağlayıcı kimliği `UNVERIFIED`.

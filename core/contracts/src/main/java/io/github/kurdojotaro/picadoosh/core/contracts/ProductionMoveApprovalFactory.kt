@@ -6,6 +6,7 @@ object ProductionMoveApprovalFactory {
         selected: MediaCatalogItem,
         observed: ObservedMoveMedia,
         volume: MediaStoreVolumeSnapshot,
+        permission: MediaPermissionSnapshot,
         operationId: MoveOperationId,
         undoOf: MoveJournalRecord? = null,
     ): MoveApprovalEvidence? {
@@ -13,6 +14,12 @@ object ProductionMoveApprovalFactory {
         val path = selected.relativePath ?: return null
         val owner = observed.ownerPackageName ?: return null
         val generation = observed.generationModified ?: return null
+        if (
+            when (selected.kind) {
+                MediaKind.IMAGE -> !permission.fullImageAccess
+                MediaKind.VIDEO -> !permission.fullVideoAccess
+            }
+        ) return null
         if (
             selected.contentUri != observed.contentUri ||
             selected.mediaStoreId != observed.mediaStoreId ||

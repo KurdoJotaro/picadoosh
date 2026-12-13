@@ -33,9 +33,21 @@ class ProductionMovePolicy(
             TARGET_PATH
         } else {
             val prior = previousOperation(request.operation.undoOf) ?: return null
+            try {
+                MoveJournalRecordValidator.validate(prior)
+            } catch (_: CorruptMoveJournalRecord) {
+                return null
+            }
             val original = prior.approvalEvidence ?: return null
             if (
+                ProductionMovePolicy { null }.policyFor(original) == null ||
                 prior.itemOutcome != MoveItemOutcome.SUCCEEDED ||
+                prior.postUpdateResolution != PostUpdateResolution.TARGET_STATE_VERIFIED ||
+                prior.preflightEvidence?.isStrongPreflightFor(original) != true ||
+                prior.postflightEvidence?.isStrongTerminalFor(
+                    original,
+                    PostUpdateResolution.TARGET_STATE_VERIFIED,
+                ) != true ||
                 prior.request.operation.undoOf != null ||
                 prior.request.source != source ||
                 original.mediaKind != approval.mediaKind ||
@@ -43,6 +55,7 @@ class ProductionMovePolicy(
                 original.expectedOwnerPackageName != owner ||
                 prior.request.target.relativePath != TARGET_PATH ||
                 revision.relativePath != TARGET_PATH ||
+                revision.generationModified != prior.postflightEvidence.itemGenerationModified ||
                 revision.displayName != prior.request.target.displayName ||
                 revision.sizeBytes != prior.request.approvedRevision.sizeBytes
             ) return null

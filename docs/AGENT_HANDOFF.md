@@ -1,5 +1,12 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 ikinci güvenli checkpoint
+
+- Saf Kotlin üretim hazırlığı exact seçili öğeyi ve volume/revision/owner bilgisini salt okunur yeniden sorgular; tam medya görünürlüğü ve boş hedef çakışma sorgusu ister. Undo yalnız güçlü preflight/postflight kanıtlı başarılı **üretim** geçmişine bağlanır; eski sentetik kayıt üretim Undo yetkisi değildir.
+- Foreground oturum sözleşmesi onay/ret ve exact scope sistem sonucunu ayırır. Sistem callback'i yazma çağırmaz; dispatch ayrı arka plan adımıdır. Eski süreç onayı, ikinci callback ve yanlış scope kapalıdır.
+- Hedefli güncel sözleşme regresyonu `24/24 PASS` (üretim 13, mevcut coordinator 11); yeni Android testi/GUI/gerçek provider mutasyonu `NOT RUN`. `adb devices -l` üzerinde bağlı cihaz yoktu. Release mutasyonu hâlâ kapalı, ürün UI/Android adaptörü bağlı değil, PR/merge hazır değil. Korunan cihaz, medya ve diğer worktree'lere dokunulmadı.
+- Sonraki iş: üretim Android bağlantısını sentetik allowlist'ten ayrı kurmak, ürün önizleme/geçmiş/Undo arayüzünü bağlamak, disposable AVD'de gerçek sentetik kabulü ve final matrisi tamamlamak. Android test için exact disposable AVD kullanıcı tarafından açılmalıdır; release aktivasyonu ayrı kabul gerektirir.
+
 ## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 başlangıç / güvenli checkpoint
 
 - `origin/main=721bc5178512e6ab49a9a69caeb9a769a29813bd` PR #23 squash içeriğiyle doğrulandı; ayrı `task/PRODUCTION-MOVE-UNDO-01` worktree oluşturuldu. Diğer worktree'ler korunuyor.

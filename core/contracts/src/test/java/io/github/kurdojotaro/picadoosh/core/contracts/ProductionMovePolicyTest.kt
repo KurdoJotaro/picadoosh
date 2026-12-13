@@ -36,6 +36,23 @@ class ProductionMovePolicyTest {
     }
 
     @Test
+    fun syntheticEvidenceWrongCollectionAndVolumeCannotEnterProductionPolicy() {
+        val approval = imageApproval()
+        assertNull(policy.policyFor(approval.copy(
+            syntheticContentSha256 = "A".repeat(64),
+            syntheticFingerprintVerified = true,
+        )))
+        assertNull(policy.policyFor(approval.copy(request = approval.request.copy(
+            source = approval.request.source.copy(contentUri =
+                "content://media/external_primary/video/media/7"),
+        ))))
+        assertNull(policy.policyFor(approval.copy(request = approval.request.copy(
+            source = approval.request.source.copy(volumeName = "external_other"),
+            target = approval.request.target.copy(volumeName = "external_other"),
+        ), approvedVolume = MediaStoreVolumeSnapshot("external_other", "v1", 10))))
+    }
+
+    @Test
     fun undoWithoutSuccessfulLinkedMoveIsDenied() {
         val approval = imageApproval()
         val undo = approval.copy(
@@ -54,8 +71,7 @@ class ProductionMovePolicyTest {
     @Test
     fun undoRequiresTheSameItemAndTheExactOriginalPath() {
         val forward = imageApproval()
-        val succeeded = MoveJournalRecord.initial(forward.request, 1, "process", forward)
-            .copy(itemOutcome = MoveItemOutcome.SUCCEEDED)
+        val succeeded = succeededForward(forward)
         val linkedPolicy = ProductionMovePolicy { id ->
             succeeded.takeIf { id == forward.request.operation.operationId }
         }
@@ -77,6 +93,27 @@ class ProductionMovePolicyTest {
         assertNull(linkedPolicy.policyFor(undo.copy(request = undo.request.copy(
             source = undo.request.source.copy(itemId = MoveItemId("external_primary:8")),
         ))))
+        assertNull(linkedPolicy.policyFor(undo.copy(request = undo.request.copy(
+            approvedRevision = undo.request.approvedRevision.copy(generationModified = 6),
+        ))))
+        assertNull(ProductionMovePolicy { succeeded.copy(postflightEvidence = null) }.policyFor(undo))
+        assertNull(ProductionMovePolicy { succeeded.copy(itemOutcome = MoveItemOutcome.PENDING) }.policyFor(undo))
+        val syntheticPrior = succeeded.copy(
+            approvalEvidence = forward.copy(
+                syntheticContentSha256 = "A".repeat(64),
+                syntheticFingerprintVerified = true,
+            ),
+            preflightEvidence = succeeded.preflightEvidence?.copy(
+                fingerprintVerification = MoveFingerprintVerification.MATCHED,
+                syntheticContentSha256 = "A".repeat(64),
+            ),
+            postflightEvidence = succeeded.postflightEvidence?.copy(
+                fingerprintVerification = MoveFingerprintVerification.MATCHED,
+                syntheticContentSha256 = "A".repeat(64),
+            ),
+        )
+        MoveJournalRecordValidator.validate(syntheticPrior)
+        assertNull(ProductionMovePolicy { syntheticPrior }.policyFor(undo))
     }
 
     private fun imageApproval(): MoveApprovalEvidence {
@@ -100,6 +137,50 @@ class ProductionMovePolicyTest {
             "image/jpeg",
             MediaStoreVolumeSnapshot("external_primary", "v1", 10),
             expectedOwnerPackageName = "other.owner",
+        )
+    }
+
+    private fun succeededForward(approval: MoveApprovalEvidence): MoveJournalRecord {
+        val scope = approval.request.scope
+        val preflight = MoveCheckEvidence(
+            scope = scope,
+            outcome = MoveEvidenceOutcome.MATCHED_PRE_UPDATE,
+            volume = approval.approvedVolume,
+            itemGenerationModified = approval.request.approvedRevision.generationModified,
+            targetVisibility = MoveQueryVisibility.COMPLETE,
+            targetCandidateCount = 0,
+            fingerprintVerification = MoveFingerprintVerification.NOT_REQUESTED,
+            syntheticContentSha256 = null,
+            observedRelativePath = approval.request.approvedRevision.relativePath,
+            observedDisplayName = approval.request.approvedRevision.displayName,
+            checkedAtEpochMillis = 4,
+            observedOwnerPackageName = approval.expectedOwnerPackageName,
+        )
+        val postflight = preflight.copy(
+            outcome = MoveEvidenceOutcome.TARGET_VERIFIED,
+            itemGenerationModified = 5,
+            targetCandidateCount = 1,
+            observedRelativePath = approval.request.target.relativePath,
+            checkedAtEpochMillis = 7,
+        )
+        return MoveJournalRecord.initial(approval.request, 1, "process", approval).copy(
+            preflightEvidence = preflight,
+            postflightEvidence = postflight,
+            phase = MoveItemPhase.POST_UPDATE_VERIFIED,
+            itemOutcome = MoveItemOutcome.SUCCEEDED,
+            operationOutcome = MoveOperationOutcome.SUCCEEDED,
+            userApproved = true,
+            userApprovalAtEpochMillis = 2,
+            writeAuthorized = true,
+            writeAuthorizationAtEpochMillis = 3,
+            checkedPreconditions = MovePreconditions(true, true, true, true, true, true, true),
+            preconditionsCheckedAtEpochMillis = 4,
+            journalPersistedAtEpochMillis = 5,
+            updateDispatchedAtEpochMillis = 6,
+            postUpdateResolution = PostUpdateResolution.TARGET_STATE_VERIFIED,
+            postUpdateResolvedAtEpochMillis = 7,
+            updatedAtEpochMillis = 7,
+            recordVersion = 6,
         )
     }
 }

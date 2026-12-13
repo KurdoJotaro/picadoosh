@@ -31,29 +31,56 @@ class ProductionMoveApprovalFactoryTest {
         ownerPackageName = "owner.app",
     )
     private val volume = MediaStoreVolumeSnapshot("external_primary", "version", 12)
+    private val permission = MediaPermissionSnapshot(fullImageAccess = true)
 
     @Test
     fun selectedAndObservedExactSnapshotBuildsOnlyA() {
         val approval = ProductionMoveApprovalFactory.prepare(
-            selected, observed, volume, MoveOperationId("op"),
+            selected, observed, volume, permission, MoveOperationId("op"),
         )
         assertNotNull(approval)
         assertEquals(ProductionMovePolicy.TARGET_PATH, approval?.request?.target?.relativePath)
     }
 
     @Test
+    fun videoUsesSameAPathAndRequiresVideoVisibility() {
+        val video = selected.copy(
+            contentUri = "content://media/external_primary/video/media/7",
+            kind = MediaKind.VIDEO,
+            displayName = "clip.mp4",
+            mimeType = "video/mp4",
+        )
+        val actual = observed.copy(
+            contentUri = video.contentUri,
+            mediaKind = video.kind,
+            displayName = video.displayName,
+            mimeType = video.mimeType,
+        )
+        assertNull(ProductionMoveApprovalFactory.prepare(
+            video, actual, volume, permission, MoveOperationId("no-video-permission"),
+        ))
+        val approval = ProductionMoveApprovalFactory.prepare(
+            video, actual, volume, MediaPermissionSnapshot(fullVideoAccess = true), MoveOperationId("video"),
+        )
+        assertEquals(ProductionMovePolicy.TARGET_PATH, approval?.request?.target?.relativePath)
+    }
+
+    @Test
     fun staleSelectionAndUnknownOwnerFailClosed() {
         assertNull(ProductionMoveApprovalFactory.prepare(
-            selected, observed.copy(mediaStoreId = 8), volume, MoveOperationId("op"),
+            selected, observed.copy(mediaStoreId = 8), volume, permission, MoveOperationId("op"),
         ))
         assertNull(ProductionMoveApprovalFactory.prepare(
-            selected, observed.copy(generationModified = null), volume, MoveOperationId("op"),
+            selected, observed.copy(generationModified = null), volume, permission, MoveOperationId("op"),
         ))
         assertNull(ProductionMoveApprovalFactory.prepare(
-            selected, observed.copy(ownerPackageName = null), volume, MoveOperationId("op"),
+            selected, observed.copy(ownerPackageName = null), volume, permission, MoveOperationId("op"),
         ))
         assertNull(ProductionMoveApprovalFactory.prepare(
-            selected.copy(relativePath = "Pictures/Other/"), observed, volume, MoveOperationId("op"),
+            selected.copy(relativePath = "Pictures/Other/"), observed, volume, permission, MoveOperationId("op"),
+        ))
+        assertNull(ProductionMoveApprovalFactory.prepare(
+            selected, observed, volume, MediaPermissionSnapshot(selectedVisualAccess = true), MoveOperationId("op"),
         ))
     }
 }
