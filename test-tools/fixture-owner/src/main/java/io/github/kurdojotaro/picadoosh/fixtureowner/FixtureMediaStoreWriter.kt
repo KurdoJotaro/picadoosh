@@ -34,7 +34,12 @@ sealed interface FixtureCreateResult {
  */
 class FixtureMediaStoreWriter(
     private val context: Context,
+    private val peerApplicationId: String = FixtureAssetCatalog.PICADOOSH_APPLICATION_ID,
 ) {
+    init {
+        require(peerApplicationId in FixtureAssetCatalog.allowedPeerApplicationIds)
+    }
+
     private val resolver = context.contentResolver
 
     fun create(key: SyntheticFixtureKey): FixtureCreateResult {
@@ -86,7 +91,7 @@ class FixtureMediaStoreWriter(
     private fun differentUidIsProven(): Boolean = try {
         context.packageName == FixtureAssetCatalog.OWNER_APPLICATION_ID &&
             context.applicationInfo.uid == Process.myUid() &&
-            context.packageManager.getPackageUid(FixtureAssetCatalog.PICADOOSH_APPLICATION_ID, 0) !=
+            context.packageManager.getPackageUid(peerApplicationId, 0) !=
             Process.myUid()
     } catch (_: RuntimeException) {
         false

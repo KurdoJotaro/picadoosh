@@ -1,5 +1,19 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-04 — ST-01 / M0-FOLDER-01 — Xiaomi evidence and result records
+
+- Xiaomi 14T / API 35 user verified JPEG+MP4 Move/Undo for A and B, app cancel, Android denial, and physical visibility. Isolated journal: 19 attempts, 14 successful dispatches, 5 safe declines/denials, `UNKNOWN=0`, journal-before-dispatch 14/14, postflight/hash/owner matched.
+- Records: `docs/benchmarks/M0_FOLDER_TEST_RESULTS.md`, `docs/adr/ADR-0011-ST-01-FOLDER-RESULT.md`, and this task's isolated ST01/fixture harness changes.
+- A/B production default remains unselected; user decision required. Disposable AVD and unreached negative/reboot/power-loss gates remain `NOT RUN`.
+- Delivery: fresh Gradle matrix `BUILD SUCCESSFUL`; `git diff --check` and sensitive scan passed. Commit `463f50000b5c3b4627d85c14664c8ff774056335` was pushed to `origin/task/ST-01-FOLDER-ACCEPTANCE`. PR creation was not run because the GitHub CLI is unavailable; no PR URL is claimed.
+
+## 2026-12-04 — ST-01 / M0-FOLDER-01 — başlangıç ve ürün kapısı
+
+- **worker_id / rol / ortam:** `codex-root-st01-folder-acceptance-20261204` / sentetik MediaStore taşıma güvenliği ve Android kabul worker'ı / Windows terminal; model/sağlayıcı kimliği `UNVERIFIED`. **Durum:** `IN_PROGRESS`; ayrı `task/ST-01-FOLDER-ACCEPTANCE` worktree, taban `origin/main=b1a29d7fc9dab7a94d85c12525dc28a56a95d663`.
+- **Ürün-öncelikli sekiz kapı:** (1) ST-01=C'nin varsayılan fiziksel hedef kararı gerçek Xiaomi A/B sentetik kanıtını beklediği için görev şimdi gereklidir. (2) Kullanıcı, fotoğraf/video için A `DCIM/Silinecekler/` ile B `Pictures|Movies/Silinecekler/` uyumluluğunu güvenli kanıtla karşılaştırabilir. (3) Mevcut DEV-04A tek-öğe journal, preflight, sistem onayı, postflight, UNKNOWN/no-retry ve Undo altyapısı kullanılabilir. (4) Yeni framework, genel taşıma API'si, model veya mimari gerekmez; yalnız kişisel Picadoosh paketinden ayrı test kimliği ve hedefli kabul kanıtı değerlendirilir. (5) Yalnız fixture-owner'a ait exact JPEG/MP4; copy-delete/trash/delete/overwrite/fallback yok, release gerçek-medya mutasyonu kapalı ve nihai A/B kararı kullanıcıdadır. (6) JVM hedef/politika ve olumsuz senaryoları, disposable API35 preflight/release izolasyonu, build/lint ve gerçek Xiaomi kullanıcı+sistem onaylı A/B Move/Undo gerekir. (7) Xiaomi 14T/Android 15'te ayrı paket/UID altında dört Move/Undo akışı, iptal/ret, çatışma/stale/geçersiz hedef ve fiziksel görünürlük kullanıcı tarafından kabul edilir. (8) Yeni model veya dependency zorunlu değildir; araç zinciri sabittir.
+- **Yetki/kapsam:** Yalnız bu worktree, debug/test kaynakları, kanonik ST-01 sonuç belgeleri ve kullanıcıca bağlanan Xiaomi'deki görev-sahipli sentetik fixture'lar. Korunan AVD, kişisel Picadoosh kurulumu/verisi, gerçek medya, model/indeks/kararlar, release davranışı ve diğer worktree'ler kapsam dışıdır. GUI adımları kullanıcıya aittir.
+- **Başlangıç kanıtı:** Dal ve base eşleşti, çalışma ağacı temiz. Mevcut harness A/B hedeflerini, ayrı fixture-owner paketini, exact owner/URI/ID/volume/revision/hash kapısını ve bağımsız Undo'yu zaten içerir. ADB sunucusu ilk salt-okunur envanter denemesinde başlatılamadı; cihaz/AVD kimliği henüz `UNVERIFIED`, Android testleri `NOT RUN`.
+
 ## 2026-12-04 — BACKUP-PRODUCTION-01-DOCS-SYNC — kanonik kapanış kayıtları
 
 - **worker_id / rol / ortam:** `codex-root-backup-production-docs-sync-20261204` / dokümantasyon ve Git teslim worker'ı / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Amaç:** Kullanıcının erken squash merge ettiği PR #21 sonrasında yalnız task dalında kalan kapanış kanıtlarını güncel `origin/main` tabanında kanonik belgelere taşımak.

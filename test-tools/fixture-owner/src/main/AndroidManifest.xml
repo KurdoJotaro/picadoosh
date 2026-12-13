@@ -3,6 +3,7 @@
 
     <queries>
         <package android:name="io.github.kurdojotaro.picadoosh" />
+        <package android:name="io.github.kurdojotaro.picadoosh.st01" />
     </queries>
 
     <application

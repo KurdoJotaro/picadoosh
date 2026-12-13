@@ -22,9 +22,30 @@ android {
         compose = true
     }
 
+    buildTypes {
+        create("st01") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".st01"
+            versionNameSuffix = "-st01"
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
+        }
+    }
+
+    sourceSets.getByName("st01") {
+        manifest.srcFile("src/st01/AndroidManifest.xml")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("st01")) { variant ->
+        variant.sources.kotlin?.addStaticSourceDirectory("src/debug/java")
     }
 }
 

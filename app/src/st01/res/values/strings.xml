@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Picadoosh ST-01 Test</string>
+    <string name="developer_tools_app_label">Picadoosh ST-01 • Taşıma Testi</string>
+    <string name="developer_tools_title">ST-01 sentetik taşıma kabulü</string>
+    <string name="developer_tools_warning">Bu izole test uygulaması yalnız hash\'i kilitli sentetik JPEG/MP4 fixture\'ları içindir. Kişisel Picadoosh verisine erişmez; release sürümünde bulunmaz.</string>
+</resources>

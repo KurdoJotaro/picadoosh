@@ -1,5 +1,9 @@
 # CODEX / AGENT-WORKER BACKLOG v2.6
 
+## ST-01 / M0-FOLDER-01 evidence — 2026-12-04
+
+Xiaomi 14T / Android 15 üzerinde izole ST01 paketiyle A ve B hedeflerinde kontrollü sentetik JPEG/MP4 Move/Undo, uygulama iptali ve sistem reddi kullanıcı tarafından doğrulandı. Sonuçlar `docs/benchmarks/M0_FOLDER_TEST_RESULTS.md` ve ADR-0011'de kayıtlıdır. A/B üretim varsayılanı seçilmedi; kullanıcı kararı beklenir. Disposable AVD, gerçek medya/release mutation, process-death/reboot ve diğer açık negatif kapılar `NOT RUN` kalır.
+
 **Başlangıç geliştirme planı (v2.6).** Görevlerin güncel yürütme durumu, tarihli status overlay ve kanonik `HANDOFF`/`WORKLOG` kayıtlarıyla tutulur. Tüm worker'ların görev kapsamı `AGENTS.md`, `WORKER_PROTOCOL.md`, son `HANDOFF` tarafından belirlenir; gerçek test çalıştırılmadığında `NOT RUN`.
 
 ## AI-EVALUATION-01 ölçüm katmanı — 2026-12-01

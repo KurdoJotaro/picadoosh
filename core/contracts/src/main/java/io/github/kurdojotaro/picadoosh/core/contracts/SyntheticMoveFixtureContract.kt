@@ -84,6 +84,7 @@ data class SyntheticFixtureCandidate(
  */
 object M0SyntheticMovePolicy {
     const val PICADOOSH_APPLICATION_ID = "io.github.kurdojotaro.picadoosh"
+    const val ST01_APPLICATION_ID = "io.github.kurdojotaro.picadoosh.st01"
     const val FIXTURE_OWNER_APPLICATION_ID = "io.github.kurdojotaro.picadoosh.fixtureowner"
     const val EXTERNAL_PRIMARY_VOLUME = "external_primary"
 
