@@ -6,7 +6,7 @@ package io.github.kurdojotaro.picadoosh.core.contracts
  * stored here and a recreated session cannot resume an old confirmation.
  */
 class ProductionMoveSession(
-    private val preparation: ProductionMovePreparation,
+    private val preparation: MovePreparation,
     private val coordinator: SingleItemMoveCoordinator,
 ) {
     private var prepared: MoveApprovalEvidence? = null

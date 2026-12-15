@@ -100,6 +100,7 @@ internal fun PicadooshApp(
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     onMoveSelectedItem: ((MediaCatalogItem) -> Unit)? = null,
+    canMoveSelectedItem: (MediaCatalogItem) -> Boolean = { false },
     localAiState: LocalAiSearchUiState,
     scanScopeState: AiScanScopeUiState,
     onUpdateScanScope: (AiScanScope) -> Unit,
@@ -227,7 +228,9 @@ internal fun PicadooshApp(
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     onEditPhotoCategories = onOpenPhotoCategoryEditor,
-                    onMoveSelectedItem = onMoveSelectedItem,
+                    onMoveSelectedItem = onMoveSelectedItem?.takeIf {
+                        routeSelectedItem?.let(canMoveSelectedItem) == true
+                    },
                     localAiState = localAiState,
                     scanScopeState = scanScopeState,
                     onUpdateScanScope = onUpdateScanScope,
@@ -270,6 +273,9 @@ internal fun PicadooshApp(
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     onEditPhotoCategories = onOpenPhotoCategoryEditor,
+                    onMoveSelectedItem = onMoveSelectedItem?.takeIf {
+                        routeSelectedItem?.let(canMoveSelectedItem) == true
+                    },
                     onCreateCategory = onCreateCategory,
                     onAcceptSuggestion = onAcceptCategorySuggestion,
                     onRejectSuggestion = onRejectCategorySuggestion,

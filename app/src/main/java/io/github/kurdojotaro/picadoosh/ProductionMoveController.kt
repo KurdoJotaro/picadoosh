@@ -2,10 +2,16 @@ package io.github.kurdojotaro.picadoosh
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreListResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaPermissionSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveApprovalEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.ApprovedMoveTargetPolicy
+import io.github.kurdojotaro.picadoosh.core.contracts.ExactRelativePathUpdater
+import io.github.kurdojotaro.picadoosh.core.contracts.MovePreparation
+import io.github.kurdojotaro.picadoosh.core.contracts.ReadOnlyMoveMetadataSource
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalStore
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveCoordinatorResult
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemOutcome
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalRecord
@@ -40,6 +46,7 @@ data class ProductionMoveHistoryItem(
     val targetPath: String,
     val outcome: MoveItemOutcome,
     val isUndo: Boolean,
+    val canReconcile: Boolean,
 )
 
 data class ProductionMoveUiState(
@@ -48,17 +55,29 @@ data class ProductionMoveUiState(
     val itemName: String? = null,
     val sourcePath: String? = null,
     val targetPath: String? = null,
+    val volumeName: String? = null,
+    val mediaStoreId: Long? = null,
+    val ownerPackageName: String? = null,
     val history: List<ProductionMoveHistoryItem> = emptyList(),
 ) {
     val canConfirm: Boolean get() = phase == ProductionMovePhase.PREVIEW
     val canDecline: Boolean get() = phase == ProductionMovePhase.PREVIEW
 }
 
+/** Implemented only by the isolated st01 source set; never accepted by the release package. */
+internal interface MoveAcceptanceRuntime {
+    val metadata: ReadOnlyMoveMetadataSource
+    val updater: ExactRelativePathUpdater
+    fun targetPolicyFor(store: MoveJournalStore): (MoveApprovalEvidence) -> ApprovedMoveTargetPolicy?
+    fun preparation(journal: MoveJournalService, store: MoveJournalStore): MovePreparation
+    fun createWriteRequest(approval: MoveApprovalEvidence): PendingIntent
+}
+
 /**
  * Foreground-only production orchestration. Not connected to a release screen while T-14 and
  * real-media acceptance remain open. All journal/MediaStore work runs on one background executor.
  */
-class ProductionMoveController(
+class ProductionMoveController internal constructor(
     context: Context,
     private val permissionProvider: () -> MediaPermissionSnapshot,
     private val executor: ExecutorService,
@@ -67,25 +86,37 @@ class ProductionMoveController(
     /** The UI launcher must bind its result to this exact scope, never infer it from current state. */
     private val launchWriteAuthorization: (MoveScope, PendingIntent) -> Unit,
     private val onVerifiedMove: () -> Unit,
+    private val acceptanceRuntime: MoveAcceptanceRuntime? = null,
 ) : AutoCloseable {
+    init {
+        require(acceptanceRuntime == null ||
+            (context.packageName == "io.github.kurdojotaro.picadoosh.st01" &&
+                context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)) {
+            "Acceptance runtime is restricted to the isolated st01 APK"
+        }
+    }
     private val closed = AtomicBoolean(false)
+    private val applicationContext = context.applicationContext
     private val store = SQLiteMoveJournalStore(context)
     private val journal = MoveJournalService(store)
-    private val metadata = AndroidProductionMoveMetadataSource(context)
+    private val metadata = acceptanceRuntime?.metadata ?: AndroidProductionMoveMetadataSource(context)
     private val policy = ProductionMovePolicy { operationId ->
         (store.readAll() as? JournalStoreListResult.Found)?.records
             ?.singleOrNull { it.request.operation.operationId == operationId }
     }
+    private val activePolicyFor = acceptanceRuntime?.targetPolicyFor(store) ?: policy::policyFor
     private val session = ProductionMoveSession(
-        ProductionMovePreparation(metadata, journal, store),
+        acceptanceRuntime?.preparation(journal, store)
+            ?: ProductionMovePreparation(metadata, journal, store),
         SingleItemMoveCoordinator(
             journal = journal,
             metadataSource = metadata,
             writeAccessChecker = AndroidMoveWriteAccessChecker(context),
-            updater = AndroidProductionExactRelativePathUpdater(context.contentResolver, policy),
+            updater = acceptanceRuntime?.updater
+                ?: AndroidProductionExactRelativePathUpdater(context.contentResolver, policy),
             nowEpochMillis = System::currentTimeMillis,
             processSessionId = UUID.randomUUID().toString(),
-            targetPolicyFor = policy::policyFor,
+            targetPolicyFor = activePolicyFor,
         ),
     )
     private val writeRequestFactory =
@@ -100,7 +131,7 @@ class ProductionMoveController(
         prepared = null
         update(ProductionMoveUiState(ProductionMovePhase.PREPARING, "Medya ve hedef doğrulanıyor…"))
         publishPrepared(session.prepareForward(
-            selected, permissionProvider(), MoveOperationId(UUID.randomUUID().toString()),
+            selected, permissionProvider(), newOperationId(),
         ))
     }
 
@@ -110,7 +141,7 @@ class ProductionMoveController(
         prepared = null
         update(ProductionMoveUiState(ProductionMovePhase.PREPARING, "Geri alma yeniden doğrulanıyor…"))
         publishPrepared(session.prepareUndo(
-            previousScope, permissionProvider(), MoveOperationId(UUID.randomUUID().toString()),
+            previousScope, permissionProvider(), newOperationId(),
         ))
     }
 
@@ -125,7 +156,7 @@ class ProductionMoveController(
             return@submit
         }
         val pending = try {
-            writeRequestFactory.create(approval)
+            acceptanceRuntime?.createWriteRequest(approval) ?: writeRequestFactory.create(approval)
         } catch (_: RuntimeException) {
             session.systemAuthorizationResult(approval.request.scope, granted = false)
             update(ProductionMoveUiState(ProductionMovePhase.BLOCKED,
@@ -139,6 +170,9 @@ class ProductionMoveController(
             approval.request.approvedRevision.displayName,
             approval.request.approvedRevision.relativePath,
             approval.request.target.relativePath,
+            approval.request.source.volumeName,
+            approval.request.source.mediaStoreId,
+            approval.expectedOwnerPackageName,
         ))
         postIfOpen { launchWriteAuthorization(approval.request.scope, pending) }
     }
@@ -155,6 +189,7 @@ class ProductionMoveController(
                 "İşlemden vazgeçildi; medya değiştirilmedi."
             else "Vazgeçme kararı kaydedilemedi; işlem durduruldu.",
         ))
+        refreshHistory()
     }
 
     /** The Activity result is only a signal; the exact post-consent preflight runs in background. */
@@ -169,7 +204,7 @@ class ProductionMoveController(
             }
             is MoveCoordinatorResult.SystemAuthorizationDenied -> update(ProductionMoveUiState(
                 ProductionMovePhase.FAILED, "Android sistem onayı reddedildi; medya değiştirilmedi.",
-            ))
+            )).also { refreshHistory() }
             else -> update(ProductionMoveUiState(
                 ProductionMovePhase.BLOCKED, "Sistem sonucu geçerli işlemle eşleşmedi.",
             ))
@@ -195,7 +230,7 @@ class ProductionMoveController(
             return@submit
         }
         val history = records.filter { record ->
-            record.approvalEvidence?.let { policy.policyFor(it) != null } == true
+            record.approvalEvidence?.let { activePolicyFor(it) != null } == true
         }.sortedByDescending(MoveJournalRecord::createdAtEpochMillis).take(50).map { record ->
             ProductionMoveHistoryItem(
                 record.scope,
@@ -204,6 +239,8 @@ class ProductionMoveController(
                 record.request.target.relativePath,
                 record.itemOutcome,
                 record.request.operation.undoOf != null,
+                record.updateDispatchedAtEpochMillis != null &&
+                    record.itemOutcome in setOf(MoveItemOutcome.PENDING, MoveItemOutcome.UNKNOWN),
             )
         }
         update(state.copy(history = history), preserveHistory = false)
@@ -234,6 +271,9 @@ class ProductionMoveController(
                     request.approvedRevision.displayName,
                     request.approvedRevision.relativePath,
                     request.target.relativePath,
+                    request.source.volumeName,
+                    request.source.mediaStoreId,
+                    result.approval.expectedOwnerPackageName,
                 ))
             }
             is ProductionMovePreparationResult.Blocked -> update(ProductionMoveUiState(
@@ -248,16 +288,19 @@ class ProductionMoveController(
             is MoveCoordinatorResult.Succeeded -> {
                 update(ProductionMoveUiState(ProductionMovePhase.SUCCEEDED,
                     "Son konum ve kimlik sorgulanarak taşıma doğrulandı."))
-                postIfOpen(onVerifiedMove)
+                postIfOpen {
+                    applicationContext.requestImportantAutomaticBackup()
+                    onVerifiedMove()
+                }
                 refreshHistory()
             }
             is MoveCoordinatorResult.FailedNoMutation -> update(ProductionMoveUiState(
                 ProductionMovePhase.FAILED, "Mutasyon olmadığı doğrulandı.",
-            ))
+            )).also { refreshHistory() }
             is MoveCoordinatorResult.Unknown -> update(ProductionMoveUiState(
                 ProductionMovePhase.UNKNOWN,
                 "Son durum belirsiz. Otomatik yeniden deneme yapılmadı; yalnız sorgulama mümkün.",
-            ))
+            )).also { refreshHistory() }
             else -> update(ProductionMoveUiState(ProductionMovePhase.BLOCKED,
                 "İşlem güvenlik kapısında durdu; yeniden yazma yapılmadı."))
         }
@@ -293,6 +336,10 @@ class ProductionMoveController(
     private fun postIfOpen(action: () -> Unit) {
         postToMain { if (!closed.get()) action() }
     }
+
+    private fun newOperationId(): MoveOperationId = MoveOperationId(
+        (if (acceptanceRuntime == null) "" else "product-st01-") + UUID.randomUUID(),
+    )
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return

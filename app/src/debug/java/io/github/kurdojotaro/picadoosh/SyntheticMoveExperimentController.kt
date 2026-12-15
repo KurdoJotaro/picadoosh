@@ -61,24 +61,16 @@ class SyntheticMoveExperimentController(
     private var lastSuccessfulApproval: MoveApprovalEvidence? = null
     private var recoveryScope: MoveScope? = null
 
-    fun refreshRecoveryStatus(requiredContentUri: String? = null) {
+    fun refreshRecoveryStatus() {
         if (closed.get()) return
         when (val scan = coordinator.recoveryStatus()) {
-            is MoveRecoveryScanResult.Available -> {
-                val relevant = if (requiredContentUri == null) scan else scan.copy(
-                    assessments = scan.assessments.filter { assessment ->
-                        (journal.read(assessment.scope) as? MoveJournalLookupResult.Found)
-                            ?.record?.request?.source?.contentUri == requiredContentUri
-                    },
-                )
-                publishRecovery(relevant)
-            }
+            is MoveRecoveryScanResult.Available -> publishRecovery(scan)
             is MoveRecoveryScanResult.Corrupt -> fail("Taşıma journal'ı bozuk; otomatik sıfırlama yapılmadı.")
             MoveRecoveryScanResult.StorageFailure -> fail("Taşıma journal'ı açılamadı; işlem kapalı.")
         }
     }
 
-    fun discover(key: SyntheticFixtureKey, requiredContentUri: String? = null) {
+    fun discover(key: SyntheticFixtureKey) {
         if (closed.get()) return
         update(MoveExperimentUiState(status = "Sentetik fixture doğrulanıyor…", busy = true))
         executeInBackground {
@@ -86,16 +78,7 @@ class SyntheticMoveExperimentController(
                 M0SyntheticMovePolicy.fixture(key),
                 permissionProvider(),
             )
-            postIfOpen {
-                if (requiredContentUri != null &&
-                    (result !is SyntheticFixtureDiscoveryResult.Found ||
-                        result.candidate.source.contentUri != requiredContentUri)
-                ) {
-                    fail("Seçili medya doğrulanmış fixture URI'siyle eşleşmiyor; işlem kapalı.")
-                } else {
-                    publishDiscovery(result)
-                }
-            }
+            postIfOpen { publishDiscovery(result) }
         }
     }
 

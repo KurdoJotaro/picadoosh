@@ -75,6 +75,7 @@ internal fun CategoriesScreen(
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
+    onMoveSelectedItem: ((MediaCatalogItem) -> Unit)? = null,
     onCreateCategory: (String, MediaCatalogItem) -> Unit,
     onAcceptSuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
     onRejectSuggestion: (UserCategoryId, MediaCatalogItem) -> Unit,
@@ -109,6 +110,7 @@ internal fun CategoriesScreen(
         when {
             selectedItem != null -> MediaViewer(
                 selectedItem, thumbnailLoader, onCloseViewer, onEditPhotoCategories,
+                onMoveSelectedItem,
             )
             source != null -> MediaCollectionScreen(
                 title = source.displayName,

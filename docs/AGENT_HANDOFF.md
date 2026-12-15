@@ -1,5 +1,11 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 güncel güvenli durum
+
+- Görev dalı `task/PRODUCTION-MOVE-UNDO-01`, çalışma tabanı `72c0b12aefc20dc4d79d07545e527e3276b1399a`. Önceki ST-01 Galeri→`SyntheticMoveExperimentController` yönlendirmesi geri alındı. Yeni `.st01` Viewer girişi exact JPEG/MP4 fixture'ı `ProductionMoveController`/ortak oturum+koordinatör+SQLite journal üzerinden hazırlıyor; release/normal debug'da Move girişi yok. Test-only policy/preparation/update bağlayıcısı üretim `ProductionMovePolicy` yerine geçmez; üretim policy ve adapter'ları katı kalır.
+- Exact disposable API35 üzerinde yeni ürün bağlantısının salt-okunur ekran, JPEG+MP4 fixture ve sistem reddi/journal no-dispatch testleri final yeniden koşuda `3/3 PASS`; Gradle final matrisi `338/338 JVM`, debug/release/st01 APK, release AAB, Android-test APK ve lint `PASS` (app lint `0 hata/24 uyarı/3 hint`). Gerçek provider update, yeni ürün Move/Undo kullanıcı onayları, process death, power-loss **NOT RUN**. Eski Xiaomi ST-01 kabulü yeni ürün entegrasyonunun PASS kanıtı değildir.
+- **Gerçek engeller:** Şifreli mevcut backup yalnız kategori/karar verisini içerir ve `MOVE_JOURNAL` restore'u reddeder; başka kurulumdan Undo yetkisi uydurulamaz. Process death sonrası dispatch öncesi journal `PENDING` kaydı güvenli otomatik tekrar olmadan kalır ve şu an sonlandırılamaz. Release gerçek-medya aktivasyonu kapalı; T-14/SEC/FOL/NEG kapıları tamamlanmadı. Push/PR/merge yok; korunan AVD/Xiaomi/kişisel medya kullanılmadı.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 disposable Android hedefli doğrulama
 
 - Tek hedef `emulator-5554` exact AVD `Picadoosh-DEV04-Disposable-API35-20261121` / API 35 olarak doğrulandı; aynı anda bağlı Xiaomi 14T'ye hiçbir komut yöneltilmedi. `core:storage` sahte-provider ve intercepted production adapter instrumentation testleri **10/10 PASS**; gerçek provider mutasyonu bu testlerde yoktur.

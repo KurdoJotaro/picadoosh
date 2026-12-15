@@ -1544,7 +1544,7 @@ internal fun MediaViewer(
             TextButton(
                 modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp),
                 onClick = { onMoveSelectedItem(item) },
-            ) { Text("Sentetik taşıma deneyini aç", color = Color.White) }
+            ) { Text("Silinecekler'e taşı", color = Color.White) }
         }
         Box(
             modifier = Modifier

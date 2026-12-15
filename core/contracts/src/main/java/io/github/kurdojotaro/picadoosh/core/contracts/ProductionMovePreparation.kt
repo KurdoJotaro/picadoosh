@@ -14,12 +14,26 @@ sealed interface ProductionMovePreparationResult {
 }
 
 /** Read-only preparation. It never creates an Android write grant or a journal operation. */
+interface MovePreparation {
+    fun forward(
+        selected: MediaCatalogItem,
+        permission: MediaPermissionSnapshot,
+        operationId: MoveOperationId,
+    ): ProductionMovePreparationResult
+
+    fun undo(
+        previousScope: MoveScope,
+        permission: MediaPermissionSnapshot,
+        operationId: MoveOperationId,
+    ): ProductionMovePreparationResult
+}
+
 class ProductionMovePreparation(
     private val metadata: ReadOnlyMoveMetadataSource,
     private val journal: MoveJournalService,
     private val journalStore: MoveJournalStore,
-) {
-    fun forward(
+) : MovePreparation {
+    override fun forward(
         selected: MediaCatalogItem,
         permission: MediaPermissionSnapshot,
         operationId: MoveOperationId,
@@ -55,7 +69,7 @@ class ProductionMovePreparation(
         return checkTarget(approval, permission)
     }
 
-    fun undo(
+    override fun undo(
         previousScope: MoveScope,
         permission: MediaPermissionSnapshot,
         operationId: MoveOperationId,
