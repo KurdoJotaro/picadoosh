@@ -1,5 +1,12 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — exact disposable API35
+
+- **worker_id / rol / ortam:** `codex-root-production-move-20261215` / Android hedefli güvenlik doğrulaması / Windows terminal. **Kapsam:** yalnız `emulator-5554` = `Picadoosh-DEV04-Disposable-API35-20261121`, API 35; bağlı Xiaomi'ye dokunulmadı.
+- **Test:** `:core:storage:assembleDebugAndroidTest PASS`; exact seriyle yalnız `AndroidProductionMoveMetadataSourceInstrumentedTest`, `AndroidReadOnlyMoveMetadataSourceProviderInstrumentedTest`, `AndroidProductionMoveAdaptersInstrumentedTest` çalıştı: **10/10 PASS**, 0 hata. Tümü fake/intercepted çağrı; gerçek MediaStore update veya fiziksel taşıma kanıtı değildir.
+- **ST-01 hazırlık:** Ayrı test APK'sı SHA-256 `180B4F8119CFB5FCB8A4064F954EF2E514A4DC5A3CD222413DC591D6CCE41054`, 84.775.035 B, yalnız disposable'a `install -r PASS`. Fixture-owner/Picadoosh/ST-01 UID `10210/10220/10223`. Exact JPEG ID `1000000019`, MP4 ID `1000000023` kaynak klasöründe, owner fixture-helper, boyut `230/948 B`, cihaz içinde hash'leri kilitli değerlerle eşleşti. İki fixture değiştirilmedi; dosya içeriği dışa aktarılmadı.
+- **Açık:** Kullanıcı ST-01 Gallery/Viewer seçimi ve ayrı uygulama+Android onaylarıyla A→Undo akışını yapacak. Gerçek sağlayıcı/GUI sonucu `NOT RUN`; bu kayıt kullanıcı sonucunu önceden PASS saymaz. Release aktivasyonu, backup ve T-14 açık; PR/merge yok.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — yalnız ST-01 seçili fixture ürün girişi
 
 - **worker_id / rol / ortam:** `codex-root-production-move-20261215` / Android ürün entegrasyonu ve güvenlik / Windows terminal. **Amaç:** Galeri görüntüleyicisinden exact sentetik öğe üzerinde ST-01 A kabul yolunu açmak; release gerçek-medya mutasyonunu kapalı tutmak.

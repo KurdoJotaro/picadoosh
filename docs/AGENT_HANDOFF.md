@@ -1,5 +1,11 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 disposable Android hedefli doğrulama
+
+- Tek hedef `emulator-5554` exact AVD `Picadoosh-DEV04-Disposable-API35-20261121` / API 35 olarak doğrulandı; aynı anda bağlı Xiaomi 14T'ye hiçbir komut yöneltilmedi. `core:storage` sahte-provider ve intercepted production adapter instrumentation testleri **10/10 PASS**; gerçek provider mutasyonu bu testlerde yoktur.
+- Ayrı `.st01` test APK'sı (84.775.035 B, SHA-256 `180B4F8119CFB5FCB8A4064F954EF2E514A4DC5A3CD222413DC591D6CCE41054`) yalnız disposable AVD'ye `install -r` ile kuruldu. UID: fixture-owner `10210`, ana Picadoosh `10220`, ST-01 `10223`. Exact JPEG `1000000019` ve MP4 `1000000023` kaynak klasörlerinde; owner/230 B/948 B ve cihaz içi SHA-256 sırasıyla `0893A95C6D8FF3ABCAB02C54E6334D556112C79EECCA27A38086E32CA8D3F837`, `7A6F4A6BE9151EB772ACFD21852FF39E582A2362FAB60D3A85D75FC30F532DF9` doğrulandı.
+- Galeri Viewer üzerinden uygulama ve Android onaylı gerçek sentetik A→Undo akışı için kullanıcı ekran kabulü bekleniyor; sonuç henüz `NOT RUN`. Release mutasyonu, production UI/backup/T-14 kapıları kapalı. Push/PR/merge yok.
+
 ## 2026-12-15 — ST-01 ürün-girişli sentetik kabul bağlantısı (Android yürütümü açık)
 
 - Yalnız `io.github.kurdojotaro.picadoosh.st01` **debuggable** varyantında Gallery Viewer seçili öğeden ayrı sentetik deney ekranına geçiş eklendi. Giriş exact seçili URI ve türü taşır; keşif bilinen fixture sahibini/kimliğini/SHA'yı doğrular, URI eşleşmezse kapalı kalır. Bu girişte tarihsel B hedefi gösterilmez; yalnız onaylı A yolu seçilebilir. Recovery listesi seçili URI ile sınırlandırılır. Release ve normal debug sürümünde Viewer taşıma düğmesi yoktur.
