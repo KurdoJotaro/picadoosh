@@ -142,6 +142,7 @@ fun GalleryScreen(
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
     onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
+    onMoveSelectedItem: ((MediaCatalogItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
     localAiState: LocalAiSearchUiState = LocalAiSearchUiState(),
     scanScopeState: AiScanScopeUiState = AiScanScopeUiState(),
@@ -191,6 +192,7 @@ fun GalleryScreen(
                     thumbnailLoader = thumbnailLoader,
                     onBack = onCloseViewer,
                     onEditPhotoCategories = onEditPhotoCategories,
+                    onMoveSelectedItem = onMoveSelectedItem,
                 )
             } else {
                 GalleryCatalog(
@@ -1506,6 +1508,7 @@ internal fun MediaViewer(
     thumbnailLoader: MediaThumbnailLoader,
     onBack: () -> Unit,
     onEditPhotoCategories: ((MediaCatalogItem) -> Unit)? = null,
+    onMoveSelectedItem: ((MediaCatalogItem) -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1536,6 +1539,12 @@ internal fun MediaViewer(
             ) {
                 Text(stringResource(R.string.photo_categories_action), color = Color.White)
             }
+        }
+        if (onMoveSelectedItem != null) {
+            TextButton(
+                modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp),
+                onClick = { onMoveSelectedItem(item) },
+            ) { Text("Sentetik taşıma deneyini aç", color = Color.White) }
         }
         Box(
             modifier = Modifier

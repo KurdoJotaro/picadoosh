@@ -49,7 +49,12 @@ class DeveloperToolsActivity : ComponentActivity() {
                 )
             },
         )
-        moveController.refreshRecoveryStatus()
+        val selectedUri = intent.getStringExtra(EXTRA_SELECTED_FIXTURE_URI)
+        val selectedKey = intent.getStringExtra(EXTRA_SELECTED_FIXTURE_KEY)
+            ?.let { value -> SyntheticFixtureKey.entries.firstOrNull { it.name == value } }
+        val selectedFixtureMode = packageName == ST01_APPLICATION_ID &&
+            !selectedUri.isNullOrBlank() && selectedKey != null
+        moveController.refreshRecoveryStatus(selectedUri.takeIf { selectedFixtureMode })
         setContent {
             PicadooshTheme {
                 DeveloperToolsScreen(
@@ -66,6 +71,12 @@ class DeveloperToolsActivity : ComponentActivity() {
                     onDeclineMove = moveController::declinePreparedMove,
                     onPrepareUndo = moveController::prepareUndo,
                     onReconcileMove = moveController::reconcile,
+                    selectedFixtureMode = selectedFixtureMode,
+                    onDiscoverSelectedFixture = {
+                        if (selectedFixtureMode) {
+                            moveController.discover(requireNotNull(selectedKey), requireNotNull(selectedUri))
+                        }
+                    },
                 )
             }
         }
@@ -75,5 +86,11 @@ class DeveloperToolsActivity : ComponentActivity() {
         if (::moveController.isInitialized) moveController.close()
         backgroundExecutor.shutdown()
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_SELECTED_FIXTURE_URI = "selected_fixture_uri"
+        const val EXTRA_SELECTED_FIXTURE_KEY = "selected_fixture_key"
+        private const val ST01_APPLICATION_ID = "io.github.kurdojotaro.picadoosh.st01"
     }
 }

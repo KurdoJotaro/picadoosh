@@ -1,5 +1,14 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — yalnız ST-01 seçili fixture ürün girişi
+
+- **worker_id / rol / ortam:** `codex-root-production-move-20261215` / Android ürün entegrasyonu ve güvenlik / Windows terminal. **Amaç:** Galeri görüntüleyicisinden exact sentetik öğe üzerinde ST-01 A kabul yolunu açmak; release gerçek-medya mutasyonunu kapalı tutmak.
+- **Değişiklik:** `MainActivity`, `PicadooshApp`, `GalleryScreen`, `DeveloperToolsActivity`, `DeveloperToolsScreen`, `SyntheticMoveExperimentController` seçili URI/tür ve exact fixture doğrulaması için bağlandı; yalnız debuggable `.st01` paketi bu girişi gösterir. Seçili akış B hedefini gizler ve recovery'yi exact URI'ye daraltır. `St01MoveEntryTest` eklendi. Yeni model, izin, ağ, copy-delete veya release mutation yok.
+- **Kanıt:** Güncel birleşik Gradle matrisi `335/335 JVM PASS` (58 XML suite, 0 failure), debug/release/st01 APK, release AAB, Android-test APK ve debug/release lint `PASS` (0 hata/24 uyarı, her rapor); `DeveloperToolsIsolationTest` ve `St01MoveEntryTest` dahil. Release merged manifest yalnız mevcut üç medya okuma izni içerir, DeveloperToolsActivity içermez ve sistem backup kapalıdır. Android cihaz bağlı olmadığından gerçek provider, uygulama/OS onayı, Undo ve kullanıcı GUI kabulü `NOT RUN`; CI kapalı `NOT RUN`.
+- **Artefaktlar:** debug APK 85.053.970 B / `2E9551F69CDF190792EF1FDDE65BC6EB707A299689C4B9F30988C539FEBFA958`; unsigned release APK 76.038.500 B / `2CDBFF9FF0BC12064F95C477E8341143068384A23A34CE225B769955D90A0F77`; st01 APK 84.775.035 B / `180B4F8119CFB5FCB8A4064F954EF2E514A4DC5A3CD222413DC591D6CCE41054`; release AAB 30.184.316 B / `6F036FB669DF2F663E738879F6C33460293457EDAE1F4F02D24A544DD1D315BA`.
+- **Backup/identity incelemesi:** `MoveJournalMetadataBackup` üretim kaydında sentetik içerik SHA'sı yoksa `INCOMPLETE_IDENTITY` yazar. Mevcut kategori/karar snapshot assembler'ı journal'ı dahil etmez. Başka kurulumda bu kaydı Undo yetkisine dönüştürmek güvenli değildir; journal backup bağlantısı ve T-02 önemli işlem tetikleyicisi ürün UI/controller bağlantısına kadar açık kapıdır.
+- **Risk:** Bu test-only ürün girişi production controller'ın tam ürün bağlantısı değildir. Fiziksel klasör görünümü, recovery UI, backup journal/T-02 ve T-14 release kapısı açık. Kişisel medya ve korunan cihaz kullanılmadı.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — unresolved same-item gate
 
 - **worker_id / rol / ortam:** `codex-root-production-move-20261215` / uygulama ve güvenlik / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Amaç:** ST-01=A, T-01/T-13/T-14 üretim hazırlığında çözülmemiş aynı medya işleminden sonra ikinci yazma riskini kapatmak.

@@ -61,16 +61,24 @@ class SyntheticMoveExperimentController(
     private var lastSuccessfulApproval: MoveApprovalEvidence? = null
     private var recoveryScope: MoveScope? = null
 
-    fun refreshRecoveryStatus() {
+    fun refreshRecoveryStatus(requiredContentUri: String? = null) {
         if (closed.get()) return
         when (val scan = coordinator.recoveryStatus()) {
-            is MoveRecoveryScanResult.Available -> publishRecovery(scan)
+            is MoveRecoveryScanResult.Available -> {
+                val relevant = if (requiredContentUri == null) scan else scan.copy(
+                    assessments = scan.assessments.filter { assessment ->
+                        (journal.read(assessment.scope) as? MoveJournalLookupResult.Found)
+                            ?.record?.request?.source?.contentUri == requiredContentUri
+                    },
+                )
+                publishRecovery(relevant)
+            }
             is MoveRecoveryScanResult.Corrupt -> fail("Taşıma journal'ı bozuk; otomatik sıfırlama yapılmadı.")
             MoveRecoveryScanResult.StorageFailure -> fail("Taşıma journal'ı açılamadı; işlem kapalı.")
         }
     }
 
-    fun discover(key: SyntheticFixtureKey) {
+    fun discover(key: SyntheticFixtureKey, requiredContentUri: String? = null) {
         if (closed.get()) return
         update(MoveExperimentUiState(status = "Sentetik fixture doğrulanıyor…", busy = true))
         executeInBackground {
@@ -78,7 +86,16 @@ class SyntheticMoveExperimentController(
                 M0SyntheticMovePolicy.fixture(key),
                 permissionProvider(),
             )
-            postIfOpen { publishDiscovery(result) }
+            postIfOpen {
+                if (requiredContentUri != null &&
+                    (result !is SyntheticFixtureDiscoveryResult.Found ||
+                        result.candidate.source.contentUri != requiredContentUri)
+                ) {
+                    fail("Seçili medya doğrulanmış fixture URI'siyle eşleşmiyor; işlem kapalı.")
+                } else {
+                    publishDiscovery(result)
+                }
+            }
         }
     }
 

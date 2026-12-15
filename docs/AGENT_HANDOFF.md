@@ -1,5 +1,12 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-15 — ST-01 ürün-girişli sentetik kabul bağlantısı (Android yürütümü açık)
+
+- Yalnız `io.github.kurdojotaro.picadoosh.st01` **debuggable** varyantında Gallery Viewer seçili öğeden ayrı sentetik deney ekranına geçiş eklendi. Giriş exact seçili URI ve türü taşır; keşif bilinen fixture sahibini/kimliğini/SHA'yı doğrular, URI eşleşmezse kapalı kalır. Bu girişte tarihsel B hedefi gösterilmez; yalnız onaylı A yolu seçilebilir. Recovery listesi seçili URI ile sınırlandırılır. Release ve normal debug sürümünde Viewer taşıma düğmesi yoktur.
+- Güncel birleşik matris `335/335 JVM PASS`; debug/release/st01 APK, release AAB, Android-test APK ve debug/release lint `PASS` (her lint raporunda 0 hata/24 uyarı). Release manifestinde yalnız mevcut üç medya okuma izni, `allowBackup=false`, DeveloperToolsActivity yok; st01 manifestinde ayrı test etkinliği ve `debuggable=true` var. ADB bağlı cihaz yok; gerçek Android Move/Undo, sistem onayı, Viewer/Back ve FOL/SEC/NEG kabulü `NOT RUN`. Üretim controller'ı hâlâ release UI'ye bağlı değildir; T-14 ve ADR-0012 release kapıları açık. Push/PR/merge yok.
+- Son artefakt SHA-256: debug `2E9551F69CDF190792EF1FDDE65BC6EB707A299689C4B9F30988C539FEBFA958` (85.053.970 B); release unsigned `2CDBFF9FF0BC12064F95C477E8341143068384A23A34CE225B769955D90A0F77` (76.038.500 B); st01 `180B4F8119CFB5FCB8A4064F954EF2E514A4DC5A3CD222413DC591D6CCE41054` (84.775.035 B); AAB `6F036FB669DF2F663E738879F6C33460293457EDAE1F4F02D24A544DD1D315BA` (30.184.316 B). Bunlar Android kullanıcı kabulü değildir.
+- `MoveJournalMetadataBackup` üretim kayıtlarında sentetik SHA kanıtı olmadığından medya kimliğini `INCOMPLETE_IDENTITY` olarak işaretler. Journal'ın mevcut kategori/karar şifreli yedeğine güvenle eklenmesi ve başka kurulumda Undo yetkisi sayılmaması henüz tasarlanıp doğrulanmadı. T-02 tetikleyicisi ürün controller callback'i bağlanana kadar aktif değildir; bu iki kapı açık kalır.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 aynı medya için belirsiz işlem kapısı
 
 - R1–R4 düzeltme commit'i `c0f30de4c5b7c195e3ade34a150ed98476c9ad87` üzerinde korundu. Üretim forward hazırlığı artık journal'ı doğrular; aynı volume+MediaStore ID için `PENDING` veya `UNKNOWN` kayıt varken yeni işlem hazırlamaz. Hedefli `ProductionMovePreparationTest` ve `:app:compileDebugKotlin` `PASS`.

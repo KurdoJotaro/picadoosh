@@ -3,6 +3,7 @@ package io.github.kurdojotaro.picadoosh
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -281,6 +282,9 @@ class MainActivity : ComponentActivity() {
                         categoryController.closePhotoEditor()
                         selectedMedia = null
                     },
+                    onMoveSelectedItem = if (isSt01MoveEntryEnabled()) {
+                        ::openSelectedSt01Fixture
+                    } else null,
                     localAiState = localAiState,
                     scanScopeState = scanScopeState,
                     onUpdateScanScope = ::updateScanScope,
@@ -348,6 +352,23 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleWidgetIntent(intent)
     }
+
+    /** Only the isolated ST-01 package can open the synthetic, exact-fixture test flow. */
+    private fun openSelectedSt01Fixture(item: MediaCatalogItem) {
+        if (!isSt01MoveEntryEnabled()) return
+        startActivity(
+            Intent().setClassName(
+                packageName,
+                "io.github.kurdojotaro.picadoosh.DeveloperToolsActivity",
+            ).putExtra("selected_fixture_uri", item.contentUri)
+                .putExtra("selected_fixture_key", item.kind.name),
+        )
+    }
+
+    private fun isSt01MoveEntryEnabled(): Boolean = st01MoveEntryEnabled(
+        packageName,
+        applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
+    )
 
     override fun onResume() {
         super.onResume()
@@ -912,6 +933,9 @@ class MainActivity : ComponentActivity() {
 
     private enum class CatalogLoadMode { START, END, APPEND, PREPEND }
 }
+
+internal fun st01MoveEntryEnabled(packageName: String, debuggable: Boolean): Boolean =
+    packageName == "io.github.kurdojotaro.picadoosh.st01" && debuggable
 
 private fun MediaCatalogCountResult.toCatalogResult(): MediaCatalogResult = when (this) {
     is MediaCatalogCountResult.Available -> error("Available count is not a catalog failure")

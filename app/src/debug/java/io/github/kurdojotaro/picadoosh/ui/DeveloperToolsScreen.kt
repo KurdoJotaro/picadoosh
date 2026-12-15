@@ -30,6 +30,8 @@ fun DeveloperToolsScreen(
     onDeclineMove: () -> Unit,
     onPrepareUndo: () -> Unit,
     onReconcileMove: () -> Unit,
+    selectedFixtureMode: Boolean = false,
+    onDiscoverSelectedFixture: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -48,12 +50,17 @@ fun DeveloperToolsScreen(
                 "Uygulama onayı ve Android sistem onayı ayrıdır.",
             style = MaterialTheme.typography.bodySmall,
         )
-        Button(
+        if (selectedFixtureMode) Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.busy,
+            onClick = onDiscoverSelectedFixture,
+        ) { Text("Seçili sentetik öğeyi doğrula") }
+        if (!selectedFixtureMode) Button(
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.busy,
             onClick = onDiscoverFixtureImage,
         ) { Text("Sentetik fotoğrafı doğrula") }
-        Button(
+        if (!selectedFixtureMode) Button(
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.busy,
             onClick = onDiscoverFixtureVideo,
@@ -65,7 +72,7 @@ fun DeveloperToolsScreen(
                 enabled = !state.busy,
                 onClick = { onSelectMoveTarget("ST-01-A") },
             ) { Text("A: DCIM/Silinecekler/") }
-            Button(
+            if (!selectedFixtureMode) Button(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.busy,
                 onClick = { onSelectMoveTarget("ST-01-B") },
