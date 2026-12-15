@@ -27,6 +27,21 @@ class ProductionMovePreparation(
         if (!permission.hasFullVisibilityFor(selected.kind)) {
             return blocked(ProductionMovePreparationResult.Reason.INSUFFICIENT_VISIBILITY)
         }
+        val history = (journalStore.readAll() as? JournalStoreListResult.Found)?.records
+            ?: return blocked(ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE)
+        try {
+            history.forEach(MoveJournalRecordValidator::validate)
+        } catch (_: CorruptMoveJournalRecord) {
+            return blocked(ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE)
+        }
+        if (history.any { record ->
+                record.request.source.volumeName == selected.volumeName &&
+                    record.request.source.mediaStoreId == selected.mediaStoreId &&
+                    (record.itemOutcome == MoveItemOutcome.PENDING ||
+                        record.itemOutcome == MoveItemOutcome.UNKNOWN)
+            }) {
+            return blocked(ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE)
+        }
         val observed = (metadata.readItem(selected.contentUri) as? MoveMediaReadResult.Found)?.item
             ?: return blocked(ProductionMovePreparationResult.Reason.SOURCE_UNAVAILABLE_OR_CHANGED)
         val volume = (metadata.readVolume(selected.volumeName) as? MoveVolumeReadResult.Available)?.snapshot

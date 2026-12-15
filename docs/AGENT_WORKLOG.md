@@ -1,5 +1,12 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — unresolved same-item gate
+
+- **worker_id / rol / ortam:** `codex-root-production-move-20261215` / uygulama ve güvenlik / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Amaç:** ST-01=A, T-01/T-13/T-14 üretim hazırlığında çözülmemiş aynı medya işleminden sonra ikinci yazma riskini kapatmak.
+- **Değişiklik:** `ProductionMovePreparation` geçerli journal geçmişini forward öncesi okur; aynı volume+MediaStore ID için `PENDING`/`UNKNOWN` varsa yeni hazırlığı reddeder. `ProductionMovePreparationTest` pending, unknown ve farklı ID ayrımını doğrular. `ProductionMoveController` taslağı onay/dispatch'i tek arka plan executor'ında tutar, yeni önizlemede eski gönderilmemiş hazırlığı atar, bekleyen Android onayı sırasında yeni seçim açmaz; Android sonucunu exact `MoveScope` ile eşleştirir. Şu an ekrana bağlanmamıştır.
+- **Test:** `:core:contracts:testDebugUnitTest --tests '*ProductionMovePreparationTest'` `PASS`; `:app:compileDebugKotlin` `PASS`. Android gerçek sağlayıcı ve GUI `NOT RUN` (ADB bağlı cihaz yok); tam JVM/build/lint final matrisi `NOT RUN`. GitHub Actions kapalı, CI `NOT RUN`.
+- **Risk/sonraki adım:** Journal kontrolü ile eşzamanlı farklı süreç yazımı arasında atomik item kilidi henüz kanıtlanmadı; release mutasyonu kapalı. Exact disposable AVD, ürün UI, recovery, backup metadata ve FOL/SEC/NEG kabulü açık. Korunan AVD/Xiaomi/gerçek medya kullanılmadı. Bu kayıt commit hash'i oluşturulmadan yazıldı; sonuç commit'i Git geçmişindedir.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — R1–R4 hedefli güvenlik düzeltmeleri
 
 - **worker_id / rol / ortam:** `codex-root-production-move-20261215` / üretim Move/Undo güvenlik incelemesi ve Kotlin/Android uygulaması / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Durum:** `IN_PROGRESS`; taban checkpoint `db84912070476ddf328515590419665f2a6818e0`.

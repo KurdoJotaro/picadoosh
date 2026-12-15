@@ -1,5 +1,11 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 aynı medya için belirsiz işlem kapısı
+
+- R1–R4 düzeltme commit'i `c0f30de4c5b7c195e3ade34a150ed98476c9ad87` üzerinde korundu. Üretim forward hazırlığı artık journal'ı doğrular; aynı volume+MediaStore ID için `PENDING` veya `UNKNOWN` kayıt varken yeni işlem hazırlamaz. Hedefli `ProductionMovePreparationTest` ve `:app:compileDebugKotlin` `PASS`.
+- Üretim controller taslağı yalnız derlendi; hiçbir `MainActivity`/release UI çağrısı yok ve gerçek medya mutasyonu kapalı. Android sonuç callback'i exact `MoveScope` gerektirir; mevcut state'den yeni işlemin scope'unu türeterek eski onayı kullanamaz. Controller ürün akışı, Android gerçek sağlayıcı Move/Undo ve backup bağlantısı `NOT RUN`/açık. Bu kontrol tek başına çift dispatch için tam Android kanıtı değildir.
+- Bu oturumda ADB ilk denemede başlatılamadı; güvenli terminal erişimiyle tekrar denendiğinde bağlı cihaz listesi boştu. Exact disposable AVD testleri `NOT RUN`. Korunan AVD/Xiaomi veya kişisel medya kullanılmadı. PR/merge yok; full final matris henüz çalıştırılmadı.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 R1–R4 güvenlik düzeltmesi, ürün akışı açık
 
 - `task/PRODUCTION-MOVE-UNDO-01` üzerinde önceki `db84912070476ddf328515590419665f2a6818e0` checkpoint'i korundu. Target sorgusunda okunamayan satır artık boş/COMPLETE sayılmıyor. Ayrı üretim metadata bağlayıcısı Images, Video ve Files için aynı fiziksel ad/path sorgusunu ve iki tam medya iznini gerektiriyor; Files/collection uyuşmazlığı kapalı. Undo, doğrulanmış önceki postflight volume version/generation ile eşleşiyor. Yalnız kesin mutasyonsuz kullanıcı/sistem reddinden sonra yeni işlem ID ve onaylarla Undo hazırlanabiliyor.

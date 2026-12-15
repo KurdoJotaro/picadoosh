@@ -67,6 +67,67 @@ class ProductionMovePreparationTest {
     }
 
     @Test
+    fun unresolvedOperationForExactMediaBlocksFreshForwardPreparation() {
+        val approval = ProductionMoveApprovalFactory.prepare(
+            selected, observed, MediaStoreVolumeSnapshot("external_primary", "v1", 10),
+            permission, MoveOperationId("first"),
+        )!!
+        val pending = MoveJournalRecord.initial(approval.request, 1, "prior", approval)
+        val store = FixedJournalStore(listOf(pending))
+        val blocked = ProductionMovePreparation(metadata, MoveJournalService(store), store)
+            .forward(selected, permission, MoveOperationId("second"))
+        assertEquals(
+            ProductionMovePreparationResult.Blocked(
+                ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE,
+            ), blocked,
+        )
+        assertEquals(0, metadata.targetReads)
+
+        val unknown = pending.copy(
+            phase = MoveItemPhase.UPDATE_DISPATCHED,
+            itemOutcome = MoveItemOutcome.UNKNOWN,
+            operationOutcome = MoveOperationOutcome.UNKNOWN,
+            userApproved = true,
+            userApprovalAtEpochMillis = 2,
+            writeAuthorized = true,
+            writeAuthorizationAtEpochMillis = 3,
+            checkedPreconditions = MovePreconditions(true, true, true, true, true, true, true),
+            preconditionsCheckedAtEpochMillis = 4,
+            journalPersistedAtEpochMillis = 5,
+            updateDispatchedAtEpochMillis = 6,
+            postUpdateResolution = PostUpdateResolution.AMBIGUOUS,
+            postUpdateResolvedAtEpochMillis = 7,
+            unknownReason = MoveUnknownReason.POST_UPDATE_STATE_AMBIGUOUS,
+            updatedAtEpochMillis = 7,
+            recordVersion = 6,
+        )
+        MoveJournalRecordValidator.validate(unknown)
+        val unknownStore = FixedJournalStore(listOf(unknown))
+        assertEquals(
+            ProductionMovePreparationResult.Blocked(
+                ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE,
+            ),
+            ProductionMovePreparation(metadata, MoveJournalService(unknownStore), unknownStore)
+                .forward(selected, permission, MoveOperationId("third")),
+        )
+
+        val other = pending.copy(request = pending.request.copy(
+            source = pending.request.source.copy(
+                itemId = MoveItemId("external_primary:8"),
+                contentUri = "content://media/external_primary/images/media/8",
+                mediaStoreId = 8,
+            ),
+        ), approvalEvidence = null)
+        MoveJournalRecordValidator.validate(other)
+        val unrelatedStore = FixedJournalStore(listOf(other))
+        assertTrue(
+            ProductionMovePreparation(metadata, MoveJournalService(unrelatedStore), unrelatedStore)
+                .forward(selected, permission, MoveOperationId("second"))
+                is ProductionMovePreparationResult.Ready,
+        )
+    }
+
+    @Test
     fun onlyExplicitNoWriteUndoDenialsPermitAnotherFreshAttempt() {
         val request = SafeMoveRequest(
             MoveOperationLink(MoveOperationId("undo-1"), MoveOperationId("move-1")),
