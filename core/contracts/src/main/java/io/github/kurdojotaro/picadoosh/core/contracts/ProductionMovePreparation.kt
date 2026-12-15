@@ -57,7 +57,10 @@ class ProductionMovePreparation(
         } catch (_: CorruptMoveJournalRecord) {
             return blocked(ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE)
         }
-        if (all.any { it.request.operation.undoOf == prior.request.operation.operationId }) {
+        if (all.any {
+                it.request.operation.undoOf == prior.request.operation.operationId &&
+                    !it.isConclusiveUndispatchedUndoDenial()
+            }) {
             return blocked(ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE)
         }
         val kind = prior.approvalEvidence?.mediaKind
@@ -108,6 +111,18 @@ class ProductionMovePreparation(
     private fun blocked(reason: ProductionMovePreparationResult.Reason) =
         ProductionMovePreparationResult.Blocked(reason)
 }
+
+/** Only explicit, durable no-write denials allow a fresh Undo attempt. */
+internal fun MoveJournalRecord.isConclusiveUndispatchedUndoDenial(): Boolean =
+    request.operation.undoOf != null &&
+        phase == MoveItemPhase.TERMINAL_NO_MUTATION &&
+        itemOutcome == MoveItemOutcome.FAILED &&
+        updateDispatchedAtEpochMillis == null &&
+        (
+            (failureReason == MoveFailureReason.USER_DECLINED && userApproved == false) ||
+                (failureReason == MoveFailureReason.WRITE_AUTHORIZATION_DENIED &&
+                    userApproved == true && writeAuthorized == false)
+            )
 
 private fun MediaPermissionSnapshot.hasFullVisibilityFor(kind: MediaKind): Boolean = when (kind) {
     MediaKind.IMAGE -> fullImageAccess

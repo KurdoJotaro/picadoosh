@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — R1–R4 hedefli güvenlik düzeltmeleri
+
+- **worker_id / rol / ortam:** `codex-root-production-move-20261215` / üretim Move/Undo güvenlik incelemesi ve Kotlin/Android uygulaması / Windows terminal; model/sağlayıcı `UNVERIFIED`. **Durum:** `IN_PROGRESS`; taban checkpoint `db84912070476ddf328515590419665f2a6818e0`.
+- **Amaç/kapsam/karar:** T-01/T-09/T-13/T-14 ve ST-01=A için R1 okunamayan hedef satırı fail-closed; R2 ortak fiziksel klasörde Images/Video/Files çapraz çakışma sorgusu ve iki tam izin; R3 Undo volume version/generation eşliği; R4 yalnız kesin mutasyonsuz ret sonrası taze Undo. Sentetik allowlist ve production fixture reddi korunur. Yeni geniş izin, delete/trash, copy-delete, release aktivasyonu veya model yok.
+- **Değişen dosyalar:** `AndroidReadOnlyMoveMetadataSource.kt`, yeni `AndroidProductionMoveMetadataSource.kt`, `ProductionMovePolicy.kt`, `ProductionMovePreparation.kt`, ilgili dört test dosyası, ADR-0012, bu WORKLOG ve HANDOFF. Silinen dosya yok.
+- **Test:** `:core:contracts:testDebugUnitTest --tests '*ProductionMovePolicyTest' --tests '*ProductionMovePreparationTest'` `PASS`; `:core:storage:compileDebugAndroidTestKotlin` `PASS`. Android instrumentation yürütümü, gerçek MediaStore provider Move/Undo, GUI ve final tam matris `NOT RUN`; ADB'de bu oturumda bağlı cihaz yok. Önceki `334/334 JVM` ve intercepted `2/2 Android` yalnız önceki HEAD kanıtıdır.
+- **Risk/sonraki adım:** Scoped storage `MediaStore.Files` görünürlüğü tüm OEM fiziksel ad alanı için garanti değildir; provider auto-rename/UNKNOWN release kapısı açık. Ürün UI/controller ve backup/metadata bağlantısı eksik; korunan cihaz/veriye dokunulmadı. Exact disposable AVD hedefli test ve ürün akışı devam edecek; push/PR/merge henüz yok.
+
 ## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 — ayrı Android bağlayıcısı ve doğrulama
 
 - **worker_id / rol / ortam:** `codex-root-production-move-20261213` / güvenli Android MediaStore bağlayıcısı / Windows terminal. **Durum:** `IN_PROGRESS`, yalnız `task/PRODUCTION-MOVE-UNDO-01`; önceki çekirdek commit `379368b385c0222d60ec3961089cbb4fde14024c`.

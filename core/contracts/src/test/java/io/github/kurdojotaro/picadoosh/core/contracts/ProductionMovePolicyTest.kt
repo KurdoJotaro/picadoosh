@@ -99,6 +99,12 @@ class ProductionMovePolicyTest {
         assertNull(linkedPolicy.policyFor(undo.copy(request = undo.request.copy(
             approvedRevision = undo.request.approvedRevision.copy(generationModified = 6),
         ))))
+        assertNull(linkedPolicy.policyFor(undo.copy(
+            approvedVolume = undo.approvedVolume.copy(version = "rebuilt-volume"),
+        )))
+        assertNull(linkedPolicy.policyFor(undo.copy(
+            approvedVolume = undo.approvedVolume.copy(generation = 9),
+        )))
         assertNull(ProductionMovePolicy { succeeded.copy(postflightEvidence = null) }.policyFor(undo))
         assertNull(ProductionMovePolicy { succeeded.copy(itemOutcome = MoveItemOutcome.PENDING) }.policyFor(undo))
         val syntheticPrior = succeeded.copy(

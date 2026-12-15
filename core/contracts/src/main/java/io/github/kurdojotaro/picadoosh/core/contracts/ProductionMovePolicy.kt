@@ -40,6 +40,7 @@ class ProductionMovePolicy(
                 return null
             }
             val original = prior.approvalEvidence ?: return null
+            val postflightVolume = prior.postflightEvidence?.volume ?: return null
             if (
                 ProductionMovePolicy { null }.policyFor(original) == null ||
                 prior.itemOutcome != MoveItemOutcome.SUCCEEDED ||
@@ -54,6 +55,9 @@ class ProductionMovePolicy(
                 original.mediaKind != approval.mediaKind ||
                 original.mimeType != approval.mimeType ||
                 original.expectedOwnerPackageName != owner ||
+                approval.approvedVolume.volumeName != postflightVolume.volumeName ||
+                approval.approvedVolume.version != postflightVolume.version ||
+                approval.approvedVolume.generation < postflightVolume.generation ||
                 prior.request.target.relativePath != TARGET_PATH ||
                 revision.relativePath != TARGET_PATH ||
                 revision.generationModified != prior.postflightEvidence.itemGenerationModified ||

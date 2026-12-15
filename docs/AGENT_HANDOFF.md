@@ -1,5 +1,11 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 R1–R4 güvenlik düzeltmesi, ürün akışı açık
+
+- `task/PRODUCTION-MOVE-UNDO-01` üzerinde önceki `db84912070476ddf328515590419665f2a6818e0` checkpoint'i korundu. Target sorgusunda okunamayan satır artık boş/COMPLETE sayılmıyor. Ayrı üretim metadata bağlayıcısı Images, Video ve Files için aynı fiziksel ad/path sorgusunu ve iki tam medya iznini gerektiriyor; Files/collection uyuşmazlığı kapalı. Undo, doğrulanmış önceki postflight volume version/generation ile eşleşiyor. Yalnız kesin mutasyonsuz kullanıcı/sistem reddinden sonra yeni işlem ID ve onaylarla Undo hazırlanabiliyor.
+- Hedefli contracts JVM ve storage Android-test derlemesi `PASS`; yeni Android testlerinin cihazda yürütümü `NOT RUN` (bu oturumda ADB cihazı yok). Önceki `334/334 JVM` ve `2/2` intercepted Android kanıtı tarihsel, yeni kodun final matrisi değildir.
+- Ürün UI/controller, gerçek provider sentetik Move/Undo, backup/metadata bağlantısı ve FOL/SEC/NEG/T-14 kapanışı açık. Release mutation kapalı; kişisel medya, korunan AVD/Xiaomi, model, indeks ve kararlar değiştirilmedi. Push/PR/merge yok. Sonraki adım exact disposable AVD üzerinde hedefli testler, ardından ürün akışı ve final güvenlik matrisi.
+
 ## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 Android bağlayıcı checkpoint'i
 
 - Üretim Android `createWriteRequest` ve tek `RELATIVE_PATH` adaptörü sentetik adaptörden ayrı eklendi. Her ikisi üretim politikasını yeniden doğrular; bilinen fixture sahibi ve sentetik SHA kanıtı reddedilir. Uygulama `src/main`/release içinde bu adaptörün çağrısı veya gerçek medya Move/Undo UI'si **yoktur**; aktivasyon kapalıdır.

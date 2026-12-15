@@ -145,16 +145,16 @@ class AndroidReadOnlyMoveMetadataSource(
                 arrayOf(query.target.relativePath, query.target.displayName),
                 null,
             ) ?: return MoveTargetReadResult.Error
-            val items = cursor.use {
-                buildList {
-                    while (it.moveToNext()) {
-                        it.readObserved(
-                            collection.toString(),
-                            query.target.volumeName,
-                            query.mediaKind,
-                            uriAlreadyIdentifiesItem = false,
-                        )?.let(::add)
-                    }
+            val items = mutableListOf<ObservedMoveMedia>()
+            cursor.use {
+                while (it.moveToNext()) {
+                    val observed = it.readObserved(
+                        collection.toString(),
+                        query.target.volumeName,
+                        query.mediaKind,
+                        uriAlreadyIdentifiesItem = false,
+                    ) ?: return MoveTargetReadResult.Error
+                    items += observed
                 }
             }
             MoveTargetReadResult.Available(items, MoveQueryVisibility.COMPLETE)

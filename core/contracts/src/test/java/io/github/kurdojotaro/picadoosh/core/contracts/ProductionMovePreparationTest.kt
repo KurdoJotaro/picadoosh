@@ -66,6 +66,129 @@ class ProductionMovePreparationTest {
         )
     }
 
+    @Test
+    fun onlyExplicitNoWriteUndoDenialsPermitAnotherFreshAttempt() {
+        val request = SafeMoveRequest(
+            MoveOperationLink(MoveOperationId("undo-1"), MoveOperationId("move-1")),
+            MoveSourceIdentity(
+                MoveItemId("external_primary:7"), selected.contentUri, "external_primary", 7,
+            ),
+            MoveSourceRevision("photo.jpg", ProductionMovePolicy.TARGET_PATH, 120, 12, 6),
+            MoveTarget("external_primary", "Pictures/Source/", "photo.jpg"),
+        )
+        val initial = MoveJournalRecord.initial(request, 1, "process")
+        val userDeclined = initial.copy(
+            phase = MoveItemPhase.TERMINAL_NO_MUTATION,
+            itemOutcome = MoveItemOutcome.FAILED,
+            operationOutcome = MoveOperationOutcome.FAILED,
+            userApproved = false,
+            userApprovalAtEpochMillis = 2,
+            failureReason = MoveFailureReason.USER_DECLINED,
+            updatedAtEpochMillis = 2,
+            recordVersion = 1,
+        )
+        MoveJournalRecordValidator.validate(userDeclined)
+        assertTrue(userDeclined.isConclusiveUndispatchedUndoDenial())
+
+        val systemDenied = initial.copy(
+            phase = MoveItemPhase.TERMINAL_NO_MUTATION,
+            itemOutcome = MoveItemOutcome.FAILED,
+            operationOutcome = MoveOperationOutcome.FAILED,
+            userApproved = true,
+            userApprovalAtEpochMillis = 2,
+            writeAuthorized = false,
+            writeAuthorizationAtEpochMillis = 3,
+            failureReason = MoveFailureReason.WRITE_AUTHORIZATION_DENIED,
+            updatedAtEpochMillis = 3,
+            recordVersion = 2,
+        )
+        MoveJournalRecordValidator.validate(systemDenied)
+        assertTrue(systemDenied.isConclusiveUndispatchedUndoDenial())
+        assertTrue(!initial.isConclusiveUndispatchedUndoDenial())
+        assertTrue(!userDeclined.copy(updateDispatchedAtEpochMillis = 3).isConclusiveUndispatchedUndoDenial())
+        assertTrue(!systemDenied.copy(itemOutcome = MoveItemOutcome.UNKNOWN).isConclusiveUndispatchedUndoDenial())
+    }
+
+    @Test
+    fun deniedUndoCanBePreparedAgainButPendingUndoCannot() {
+        val volume = MediaStoreVolumeSnapshot("external_primary", "v1", 10)
+        val forward = ProductionMoveApprovalFactory.prepare(
+            selected, observed, volume, permission, MoveOperationId("forward"),
+        )!!
+        val scope = forward.request.scope
+        val preflight = MoveCheckEvidence(
+            scope, MoveEvidenceOutcome.MATCHED_PRE_UPDATE, volume, 5,
+            MoveQueryVisibility.COMPLETE, 0, MoveFingerprintVerification.NOT_REQUESTED,
+            null, selected.relativePath, selected.displayName, 4,
+            observedOwnerPackageName = observed.ownerPackageName,
+        )
+        val postflight = preflight.copy(
+            outcome = MoveEvidenceOutcome.TARGET_VERIFIED,
+            itemGenerationModified = 6,
+            targetCandidateCount = 1,
+            observedRelativePath = ProductionMovePolicy.TARGET_PATH,
+            checkedAtEpochMillis = 7,
+        )
+        val prior = MoveJournalRecord.initial(forward.request, 1, "process", forward).copy(
+            preflightEvidence = preflight,
+            postflightEvidence = postflight,
+            phase = MoveItemPhase.POST_UPDATE_VERIFIED,
+            itemOutcome = MoveItemOutcome.SUCCEEDED,
+            operationOutcome = MoveOperationOutcome.SUCCEEDED,
+            userApproved = true,
+            userApprovalAtEpochMillis = 2,
+            writeAuthorized = true,
+            writeAuthorizationAtEpochMillis = 3,
+            checkedPreconditions = MovePreconditions(true, true, true, true, true, true, true),
+            preconditionsCheckedAtEpochMillis = 4,
+            journalPersistedAtEpochMillis = 5,
+            updateDispatchedAtEpochMillis = 6,
+            postUpdateResolution = PostUpdateResolution.TARGET_STATE_VERIFIED,
+            postUpdateResolvedAtEpochMillis = 7,
+            updatedAtEpochMillis = 7,
+            recordVersion = 6,
+        )
+        MoveJournalRecordValidator.validate(prior)
+        val oldUndoRequest = SafeMoveRequest(
+            MoveOperationLink(MoveOperationId("old-undo"), MoveOperationId("forward")),
+            forward.request.source,
+            forward.request.approvedRevision.copy(
+                relativePath = ProductionMovePolicy.TARGET_PATH,
+                generationModified = 6,
+            ),
+            MoveTarget("external_primary", selected.relativePath!!, selected.displayName),
+        )
+        val pendingUndo = MoveJournalRecord.initial(oldUndoRequest, 8, "process")
+        val deniedUndo = pendingUndo.copy(
+            phase = MoveItemPhase.TERMINAL_NO_MUTATION,
+            itemOutcome = MoveItemOutcome.FAILED,
+            operationOutcome = MoveOperationOutcome.FAILED,
+            userApproved = false,
+            userApprovalAtEpochMillis = 9,
+            failureReason = MoveFailureReason.USER_DECLINED,
+            updatedAtEpochMillis = 9,
+            recordVersion = 1,
+        )
+        val metadata = FakeMetadata(observed.copy(
+            relativePath = ProductionMovePolicy.TARGET_PATH,
+            generationModified = 6,
+        ))
+        fun attempt(other: MoveJournalRecord): ProductionMovePreparationResult {
+            val store = FixedJournalStore(listOf(prior, other))
+            return ProductionMovePreparation(metadata, MoveJournalService(store), store).undo(
+                scope, permission, MoveOperationId("fresh-undo"),
+            )
+        }
+
+        assertTrue(attempt(deniedUndo) is ProductionMovePreparationResult.Ready)
+        assertEquals(
+            ProductionMovePreparationResult.Blocked(
+                ProductionMovePreparationResult.Reason.JOURNAL_UNAVAILABLE_OR_UNSAFE,
+            ),
+            attempt(pendingUndo),
+        )
+    }
+
     private class FakeMetadata(private val item: ObservedMoveMedia) : ReadOnlyMoveMetadataSource {
         var collision = false
         var targetReads = 0
@@ -90,5 +213,15 @@ class ProductionMovePreparationTest {
         override fun read(scope: MoveScope) = JournalStoreReadResult.Missing
         override fun replace(record: MoveJournalRecord, expectedVersion: Long) = JournalStoreWriteResult.Failure
         override fun readAll() = JournalStoreListResult.Found(emptyList())
+    }
+
+    private class FixedJournalStore(private val records: List<MoveJournalRecord>) : MoveJournalStore {
+        override fun insert(record: MoveJournalRecord) = JournalStoreWriteResult.Failure
+        override fun read(scope: MoveScope): JournalStoreReadResult = records
+            .firstOrNull { it.scope == scope }
+            ?.let(JournalStoreReadResult::Found) ?: JournalStoreReadResult.Missing
+        override fun replace(record: MoveJournalRecord, expectedVersion: Long) =
+            JournalStoreWriteResult.Failure
+        override fun readAll() = JournalStoreListResult.Found(records)
     }
 }
