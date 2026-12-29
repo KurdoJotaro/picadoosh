@@ -115,7 +115,7 @@ class ProductionMoveController internal constructor(
             updater = acceptanceRuntime?.updater
                 ?: AndroidProductionExactRelativePathUpdater(context.contentResolver, policy),
             nowEpochMillis = System::currentTimeMillis,
-            processSessionId = UUID.randomUUID().toString(),
+            processSessionId = PROCESS_SESSION_ID,
             targetPolicyFor = activePolicyFor,
         ),
     )
@@ -237,10 +237,14 @@ class ProductionMoveController internal constructor(
                 record.request.approvedRevision.displayName,
                 record.request.approvedRevision.relativePath,
                 record.request.target.relativePath,
-                record.itemOutcome,
+                if (record.updateDispatchedAtEpochMillis != null &&
+                    record.itemOutcome == MoveItemOutcome.PENDING
+                ) MoveItemOutcome.UNKNOWN else record.itemOutcome,
                 record.request.operation.undoOf != null,
                 record.updateDispatchedAtEpochMillis != null &&
-                    record.itemOutcome in setOf(MoveItemOutcome.PENDING, MoveItemOutcome.UNKNOWN),
+                    (record.itemOutcome == MoveItemOutcome.UNKNOWN ||
+                        (record.itemOutcome == MoveItemOutcome.PENDING &&
+                            record.lastProcessSessionId != PROCESS_SESSION_ID)),
             )
         }
         update(state.copy(history = history), preserveHistory = false)
@@ -348,5 +352,9 @@ class ProductionMoveController internal constructor(
         } catch (_: RejectedExecutionException) {
             store.close()
         }
+    }
+
+    private companion object {
+        val PROCESS_SESSION_ID = UUID.randomUUID().toString()
     }
 }

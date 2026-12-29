@@ -131,6 +131,8 @@ class SQLiteMoveJournalStore private constructor(
             val undoOf = record.request.operation.undoOf
             if (undoOf != null && !database.operationExists(undoOf.value)) {
                 result = JournalStoreWriteResult.MissingUndoTarget
+            } else if (record.approvalEvidence != null && database.hasUnresolvedItem(record)) {
+                result = JournalStoreWriteResult.Conflict
             } else {
                 database.insertOrThrow(OPERATION_TABLE, null, record.operationValues())
                 database.insertOrThrow(ITEM_TABLE, null, record.itemValues())
@@ -152,6 +154,12 @@ class SQLiteMoveJournalStore private constructor(
         }
         return result
     }
+
+    private fun SQLiteDatabase.hasUnresolvedItem(record: MoveJournalRecord): Boolean = rawQuery(
+        "SELECT 1 FROM move_item WHERE source_volume = ? AND source_media_store_id = ? " +
+            "AND item_outcome IN ('PENDING', 'UNKNOWN') LIMIT 1",
+        arrayOf(record.request.source.volumeName, record.request.source.mediaStoreId.toString()),
+    ).use { it.moveToFirst() }
 
     override fun read(scope: MoveScope): JournalStoreReadResult {
         val database = try {

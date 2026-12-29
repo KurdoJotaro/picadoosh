@@ -3,6 +3,7 @@ package io.github.kurdojotaro.picadoosh.core.storage
 import io.github.kurdojotaro.picadoosh.core.contracts.BackupIdentityStatus
 import io.github.kurdojotaro.picadoosh.core.contracts.CategoryDecision
 import io.github.kurdojotaro.picadoosh.core.contracts.MetadataEntityType
+import io.github.kurdojotaro.picadoosh.core.contracts.MetadataBackupRecord
 import io.github.kurdojotaro.picadoosh.core.contracts.MetadataSnapshot
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategory
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryReadResult
@@ -13,6 +14,7 @@ sealed interface UserCategoryBackupDecodeResult {
     data class Success(
         val snapshot: UserCategorySnapshot,
         val decisionProofs: Map<String, String>,
+        val moveHistory: List<MetadataBackupRecord> = emptyList(),
     ) : UserCategoryBackupDecodeResult
 
     data object UnsupportedContent : UserCategoryBackupDecodeResult
@@ -29,7 +31,8 @@ object UserCategoryBackupDecoder {
         return try {
             if (snapshot.records.any {
                 it.entityType != MetadataEntityType.CATEGORY &&
-                    it.entityType != MetadataEntityType.USER_LABEL
+                    it.entityType != MetadataEntityType.USER_LABEL &&
+                    it.entityType != MetadataEntityType.MOVE_JOURNAL
             }
             ) {
                 return UserCategoryBackupDecodeResult.UnsupportedContent
@@ -50,10 +53,14 @@ object UserCategoryBackupDecoder {
             UserCategoryBackupDecodeResult.Success(
                 snapshot = UserCategorySnapshot(categories, decisions),
                 decisionProofs = proofs,
+                moveHistory = snapshot.records.filter { it.entityType == MetadataEntityType.MOVE_JOURNAL }
+                    .onEach { MoveJournalMetadataMapper.decodeHistory(it) },
             )
         } catch (_: IllegalArgumentException) {
             UserCategoryBackupDecodeResult.Malformed
         } catch (_: IllegalStateException) {
+            UserCategoryBackupDecodeResult.Malformed
+        } catch (_: java.io.IOException) {
             UserCategoryBackupDecodeResult.Malformed
         }
     }
@@ -78,9 +85,10 @@ data class UserCategoryRestorePlan(
     val unchangedCount: Int,
     val conflictEntityIds: List<String>,
     val reviewEntityIds: List<String>,
+    val moveHistoryToAdd: List<MetadataBackupRecord> = emptyList(),
 ) {
     val appliedCount: Int
-        get() = categoriesToAdd.size + decisionsToAdd.size
+        get() = categoriesToAdd.size + decisionsToAdd.size + moveHistoryToAdd.size
 
     val skippedCount: Int
         get() = unchangedCount + conflictEntityIds.size + reviewEntityIds.size
@@ -96,8 +104,8 @@ class UserCategoryRestorePlanner(private val store: UserCategoryStore) {
         snapshot: MetadataSnapshot,
         verifiedDecisionEntityIds: Set<String>,
     ): UserCategoryRestorePlanResult {
-        val incoming = when (val decoded = UserCategoryBackupDecoder.decode(snapshot)) {
-            is UserCategoryBackupDecodeResult.Success -> decoded.snapshot
+        val decoded = when (val decoded = UserCategoryBackupDecoder.decode(snapshot)) {
+            is UserCategoryBackupDecodeResult.Success -> decoded
             UserCategoryBackupDecodeResult.UnsupportedContent -> return UserCategoryRestorePlanResult.Rejected(
                 UserCategoryRestoreIssue.UNSUPPORTED_CONTENT,
             )
@@ -105,6 +113,10 @@ class UserCategoryRestorePlanner(private val store: UserCategoryStore) {
                 UserCategoryRestoreIssue.MALFORMED_CONTENT,
             )
         }
+        val incoming = decoded.snapshot
+        val storedHistory = if (decoded.moveHistory.isEmpty()) emptyList() else
+            (store as? SQLiteUserCategoryStore)?.readArchivedMoveHistory()
+                ?: return UserCategoryRestorePlanResult.Rejected(UserCategoryRestoreIssue.STORAGE_UNAVAILABLE)
         val current = when (val read = store.readAll()) {
             is UserCategoryReadResult.Success -> read.snapshot
             UserCategoryReadResult.Corrupt,
@@ -117,6 +129,15 @@ class UserCategoryRestorePlanner(private val store: UserCategoryStore) {
         val categoriesToAdd = mutableListOf<UserCategory>()
         val conflictIds = linkedSetOf<String>()
         var unchanged = 0
+        val archived = storedHistory.associateBy { it.entityId }
+        val historyToAdd = decoded.moveHistory.filter { record ->
+            val existing = archived[record.entityId]
+            when {
+                existing == null -> true
+                existing == record -> { unchanged++; false }
+                else -> { conflictIds += "move-history:${record.entityId}"; false }
+            }
+        }
         val currentCategoriesById = current.categories.associateBy(UserCategory::id)
         val currentCategoriesByName = current.categories.associateBy(UserCategory::normalizedName)
         incoming.categories.forEach { category ->
@@ -164,13 +185,14 @@ class UserCategoryRestorePlanner(private val store: UserCategoryStore) {
                 unchangedCount = unchanged,
                 conflictEntityIds = conflictIds.toList(),
                 reviewEntityIds = reviewIds.toList(),
+                moveHistoryToAdd = historyToAdd,
             ),
         )
     }
 }
 
 sealed interface UserCategoryRestoreApplyResult {
-    data class Applied(val categoryCount: Int, val decisionCount: Int) :
+    data class Applied(val categoryCount: Int, val decisionCount: Int, val moveHistoryCount: Int = 0) :
         UserCategoryRestoreApplyResult
 
     data object NoChanges : UserCategoryRestoreApplyResult

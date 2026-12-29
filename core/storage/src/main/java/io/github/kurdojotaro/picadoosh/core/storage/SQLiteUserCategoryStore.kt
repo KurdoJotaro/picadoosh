@@ -202,7 +202,7 @@ class SQLiteUserCategoryStore private constructor(
     }
 
     override fun applyRestorePlan(plan: UserCategoryRestorePlan): UserCategoryRestoreApplyResult {
-        if (plan.categoriesToAdd.isEmpty() && plan.decisionsToAdd.isEmpty()) {
+        if (plan.appliedCount == 0) {
             return UserCategoryRestoreApplyResult.NoChanges
         }
         val database = writableDatabaseOrNull() ?: return UserCategoryRestoreApplyResult.Failure
@@ -225,10 +225,18 @@ class SQLiteUserCategoryStore private constructor(
                 plan.decisionsToAdd.forEach { decision ->
                     database.insertOrThrow(DECISION_TABLE, null, decision.toValues())
                 }
+                plan.moveHistoryToAdd.forEach { record ->
+                    MoveJournalMetadataMapper.decodeHistory(record)
+                    database.insertOrThrow("restored_move_history", null, ContentValues().apply {
+                        put("entity_id", record.entityId)
+                        put("payload", record.payload)
+                    })
+                }
                 database.setTransactionSuccessful()
                 result = UserCategoryRestoreApplyResult.Applied(
                     categoryCount = plan.categoriesToAdd.size,
                     decisionCount = plan.decisionsToAdd.size,
+                    moveHistoryCount = plan.moveHistoryToAdd.size,
                 )
             }
         } catch (_: SQLiteConstraintException) {
@@ -249,6 +257,26 @@ class SQLiteUserCategoryStore private constructor(
         return result
     }
 
+    fun readArchivedMoveHistory(): List<io.github.kurdojotaro.picadoosh.core.contracts.MetadataBackupRecord>? {
+        return try {
+            helper.readableDatabase.rawQuery(
+                "SELECT entity_id, payload FROM restored_move_history ORDER BY entity_id", null,
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        val record = MoveJournalMetadataMapper.fromHistoryPayload(cursor.getString(1))
+                        require(record.entityId == cursor.getString(0))
+                        add(record)
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {
+            null
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
     override fun close() {
         helper.close()
     }
@@ -261,7 +289,7 @@ class SQLiteUserCategoryStore private constructor(
 
     companion object {
         const val DATABASE_NAME = "picadoosh_user_categories.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
         internal const val TEST_DATABASE_PREFIX = "dev_03a_test_"
 
         internal fun createForTest(
@@ -303,7 +331,7 @@ private fun SQLiteDatabase.readSnapshot(): UserCategorySnapshot {
 private class UserCategoryOpenHelper(
     context: Context,
     databaseName: String,
-    databaseVersion: Int,
+    private val databaseVersion: Int,
 ) : SQLiteOpenHelper(
     context,
     databaseName,
@@ -318,9 +346,14 @@ private class UserCategoryOpenHelper(
     override fun onCreate(database: SQLiteDatabase) {
         database.execSQL(CREATE_CATEGORY_TABLE)
         database.execSQL(CREATE_DECISION_TABLE)
+        if (databaseVersion >= 2) database.execSQL(CREATE_MOVE_HISTORY_TABLE)
     }
 
     override fun onUpgrade(database: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion == 1 && newVersion == 2) {
+            database.execSQL(CREATE_MOVE_HISTORY_TABLE)
+            return
+        }
         throw SQLiteException("No approved category migration from $oldVersion to $newVersion")
     }
 
@@ -329,6 +362,12 @@ private class UserCategoryOpenHelper(
     }
 
     private companion object {
+        const val CREATE_MOVE_HISTORY_TABLE = """
+            CREATE TABLE restored_move_history (
+                entity_id TEXT PRIMARY KEY NOT NULL,
+                payload TEXT NOT NULL
+            )
+        """
         const val CREATE_CATEGORY_TABLE = """
             CREATE TABLE user_category (
                 category_id TEXT PRIMARY KEY NOT NULL,

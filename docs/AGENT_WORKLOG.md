@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCTION-MOVE-UNDO-01 — restart ve şifreli taşıma geçmişi
+
+- **worker_id / rol / ortam:** `codex-root-production-move` / Kotlin-Android entegrasyonu / Windows terminal. Taban `32b67ae10ce612071a2835e7525b244092d3a994`.
+- T-01/T-02/T-09/T-13/T-14: Önceki oturuma ait kayıt replay ile doğrulanır. Yalnız dispatch işareti yoksa ve kayıt dispatch öncesi bir fazdaysa, sürüm karşılaştırmasıyla mutasyonsuz terminale geçer. Dispatch işareti varsa salt okunur uzlaştırma gerekir. Yetkili aynı öğe için ikinci açık kayıt SQLite transaction içinde reddedilir.
+- Manuel ve otomatik şifreli snapshot mevcut journal kayıtlarını içerir. Açık onaylı restore, taşımaları kategori kararları ile aynı transaction içinde ayrı geçmiş tablosuna ekler. Etkin journal ve Undo yetkisi ithal edilmez. ADR-0012 güncellendi.
+- **Kanıt:** 339/339 JVM, debug/release/st01 APK, release AAB, st01/storage Android-test APK, debug/release lint PASS (app 0 hata, 24 uyarı, 3 hint). Exact disposable API 35 üzerinde SQLite recovery/şema/şifreli arşiv 21/21 ve ürün önizlemesi/reddi 3/3 PASS. Ayrı storage test süreci kalıcı dispatch öncesi ve sonrası kayıtları yazdı, kasıtlı olarak sonlandırıldı ve ikinci runner iki kaydın sırasıyla FAILED ve UNKNOWN/salt okunur uzlaştırma olduğunu doğruladı. Bu test gerçek MediaStore çağrısı yapmaz.
+- **Açık:** Yeni ürün ekranından gerçek Android sistem onaylı sentetik Move/Undo, doğrulanmış fiziksel konum ve Viewer dönüşü kullanıcı kabulünü bekliyor. Gerçek medya, Xiaomi, power-loss ve release aktivasyonu NOT RUN. CI NOT RUN.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 — ürün motoruna bağlı izole kabul düzeltmesi
 
 - **worker_id / rol / ortam:** `codex-root-production-move-20261215` / Kotlin-Android entegrasyonu ve güvenlik incelemesi / Windows terminal. **Durum:** `IN_PROGRESS`; `task/PRODUCTION-MOVE-UNDO-01`, başlangıç `72c0b12aefc20dc4d79d07545e527e3276b1399a`.

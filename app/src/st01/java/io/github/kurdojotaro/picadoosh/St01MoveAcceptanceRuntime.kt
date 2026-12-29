@@ -208,6 +208,7 @@ private fun SyntheticMoveFixture.expectedDisposableId(): Long = when (key) {
 private fun MoveJournalRecord.isConclusiveUndispatchedDenial(): Boolean =
     phase == MoveItemPhase.TERMINAL_NO_MUTATION &&
         itemOutcome == MoveItemOutcome.FAILED && updateDispatchedAtEpochMillis == null &&
-        ((failureReason == MoveFailureReason.USER_DECLINED && userApproved == false) ||
+        (failureReason == MoveFailureReason.INTERRUPTED_BEFORE_DISPATCH ||
+            (failureReason == MoveFailureReason.USER_DECLINED && userApproved == false) ||
             (failureReason == MoveFailureReason.WRITE_AUTHORIZATION_DENIED &&
                 userApproved == true && writeAuthorized == false))

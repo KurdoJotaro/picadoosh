@@ -88,5 +88,5 @@ class ProductionMoveSession(
     fun reconcileOnly(scope: MoveScope, permission: MediaPermissionSnapshot): MoveCoordinatorResult =
         coordinator.reconcilePending(scope, permission)
 
-    fun recoveryStatus(): MoveRecoveryScanResult = coordinator.recoveryStatus()
+    fun recoveryStatus(): MoveRecoveryScanResult = coordinator.recoverInterruptedBeforeDispatch()
 }

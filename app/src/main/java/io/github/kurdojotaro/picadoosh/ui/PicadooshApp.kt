@@ -681,6 +681,9 @@ private fun BackupStatus(
             ),
         )
         Text(stringResource(R.string.restore_preview_warning))
+        if (preview.moveHistoryToAdd > 0) {
+            Text(stringResource(R.string.restore_move_history_count, preview.moveHistoryToAdd))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 enabled = preview.hasApplicableChanges,
@@ -701,6 +704,9 @@ private fun BackupStatus(
                 summary.errorCount,
             ),
         )
+        if (summary.appliedMoveHistoryCount > 0) {
+            Text(stringResource(R.string.restore_move_history_count, summary.appliedMoveHistoryCount))
+        }
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
     }
     state.failure?.let { failure ->

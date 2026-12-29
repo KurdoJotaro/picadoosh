@@ -112,6 +112,7 @@ open class MainActivity : ComponentActivity() {
         val backupStore = SQLiteUserCategoryStore(this)
         BackupController(
             store = backupStore,
+            moveHistoryProvider = moveHistoryForBackup(this, backupStore),
             restoreTarget = backupStore,
             documentStore = AndroidBackupDocumentStore(contentResolver),
             mediaIdentityResolver = AndroidBackupMediaIdentityResolver(
@@ -155,6 +156,7 @@ open class MainActivity : ComponentActivity() {
                 automaticBackupStore,
                 identityResolver,
                 InstallationIdentityStore(this)::getOrCreate,
+                moveHistoryProvider = moveHistoryForBackup(this, automaticBackupStore),
             )::assemble,
             scheduler = AutomaticBackupScheduler(this),
             publishState = { next ->

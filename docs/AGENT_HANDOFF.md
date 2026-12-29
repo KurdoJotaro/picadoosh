@@ -1,5 +1,11 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## PRODUCTION-MOVE-UNDO-01 — restart ve yedek entegrasyonu
+
+- Önceki checkpoint'teki dispatch öncesi kilit ve journal yedeği için uygulama eklendi. Replay ve sürüm kontrolü dispatch yapılmayan önceki oturumu terminale alır. İşaretlenmiş dispatch salt okunur uzlaştırmada kalır. Yedekten gelen journal yalnız geçmiş olarak kategori veritabanına atomik eklenir. Etkin journal, izin ve Undo yetkisi restore edilmez.
+- Eski Xiaomi ST-01 kabulü tekrar edilmedi. Gerçek medya aktivasyonu ve merge kapalı.
+- 339/339 JVM, build/lint, API 35 SQLite/restore 21/21 ve ürün önizlemesi/reddi 3/3 PASS. Kontrollü ölüm ve yeni süreçte SQLite doğrulaması PASS. Kullanıcı kabulü yalnız disposable AVD'de Galeri/Viewer → ürün taşıma ekranı → uygulama ve Android onayı → doğrulanmış taşıma → ayrı onaylı Undo için bekliyor. Eski debug deney ekranı bu kabulün parçası değildir.
+
 ## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 güncel güvenli durum
 
 - Görev dalı `task/PRODUCTION-MOVE-UNDO-01`, çalışma tabanı `72c0b12aefc20dc4d79d07545e527e3276b1399a`. Önceki ST-01 Galeri→`SyntheticMoveExperimentController` yönlendirmesi geri alındı. Yeni `.st01` Viewer girişi exact JPEG/MP4 fixture'ı `ProductionMoveController`/ortak oturum+koordinatör+SQLite journal üzerinden hazırlıyor; release/normal debug'da Move girişi yok. Test-only policy/preparation/update bağlayıcısı üretim `ProductionMovePolicy` yerine geçmez; üretim policy ve adapter'ları katı kalır.

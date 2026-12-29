@@ -182,6 +182,9 @@ class SingleItemMoveCoordinator(
         permission: MediaPermissionSnapshot,
     ): MoveCoordinatorResult {
         val record = read(scope) ?: return MoveCoordinatorResult.Unknown(null)
+        if (record.itemOutcome == MoveItemOutcome.PENDING &&
+            record.lastProcessSessionId == processSessionId
+        ) return MoveCoordinatorResult.Blocked("Dispatch may still be executing", record)
         val approval = record.approvalEvidence ?: return MoveCoordinatorResult.Unknown(record)
         val policy = targetPolicyFor(approval)
             ?: return MoveCoordinatorResult.Unknown(record)
@@ -189,6 +192,9 @@ class SingleItemMoveCoordinator(
     }
 
     fun recoveryStatus(): MoveRecoveryScanResult = journal.classifyRecovery(processSessionId)
+
+    fun recoverInterruptedBeforeDispatch(): MoveRecoveryScanResult =
+        journal.finalizeInterruptedBeforeDispatch(processSessionId, now())
 
     private fun reconcileRecord(
         record: MoveJournalRecord,

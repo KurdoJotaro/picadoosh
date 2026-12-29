@@ -266,6 +266,10 @@ class MoveJournalService(
         if (current.recordVersion != expectedVersion) {
             return MoveJournalMutationResult.Conflict
         }
+        if (event is MoveEvent.InterruptedBeforeDispatch &&
+            (current.lastProcessSessionId == processSessionId ||
+                current.updateDispatchedAtEpochMillis != null)
+        ) return MoveJournalMutationResult.Rejected
         if (!current.acceptsStrongEvidenceEvent(event)) {
             return MoveJournalMutationResult.Rejected
         }
@@ -339,6 +343,23 @@ class MoveJournalService(
         }
         return MoveRecoveryScanResult.Available(assessments)
     }
+
+    fun finalizeInterruptedBeforeDispatch(sessionId: String, now: Long): MoveRecoveryScanResult {
+        val scan = classifyRecovery(sessionId)
+        if (scan !is MoveRecoveryScanResult.Available) return scan
+        for (assessment in scan.assessments) {
+            if (!assessment.fromPreviousProcessSession ||
+                assessment.disposition != MoveRecoveryDisposition.EXPLICIT_RESUME_REQUIRED
+            ) continue
+            val record = (read(assessment.scope) as? MoveJournalLookupResult.Found)?.record
+                ?: return MoveRecoveryScanResult.StorageFailure
+            val result = transition(record.scope, record.recordVersion,
+                MoveEvent.InterruptedBeforeDispatch(record.scope),
+                maxOf(now, record.updatedAtEpochMillis), sessionId)
+            if (result !is MoveJournalMutationResult.Applied) return MoveRecoveryScanResult.StorageFailure
+        }
+        return classifyRecovery(sessionId)
+    }
 }
 
 private fun MoveJournalRecord.validatedState(): MoveItemState {
@@ -376,7 +397,8 @@ private fun MoveJournalRecord.validatedState(): MoveItemState {
         )
         require(eventTimes.all { it in createdAtEpochMillis..updatedAtEpochMillis })
         require(eventTimes == eventTimes.sorted())
-        require(recordVersion == eventTimes.size.toLong())
+        val interrupted = failureReason == MoveFailureReason.INTERRUPTED_BEFORE_DISPATCH
+        require(recordVersion == eventTimes.size.toLong() + if (interrupted) 1 else 0)
 
         var state = MoveItemState.initial(request)
         userApproved?.let {
@@ -422,6 +444,10 @@ private fun MoveJournalRecord.validatedState(): MoveItemState {
             )
         }
 
+        if (interrupted) {
+            require(updateDispatchedAtEpochMillis == null)
+            state = SafeMoveStateMachine.transition(state, MoveEvent.InterruptedBeforeDispatch(scope))
+        }
         require(state.phase == phase)
         require(state.outcome == itemOutcome)
         require(state.failureReason == failureReason)
@@ -453,6 +479,7 @@ private fun MoveJournalRecord.withEvent(
         recordVersion = recordVersion + 1,
     )
     return when (event) {
+        is MoveEvent.InterruptedBeforeDispatch -> base
         is MoveEvent.UserApprovalRecorded -> {
             require(userApproved == null)
             base.copy(
