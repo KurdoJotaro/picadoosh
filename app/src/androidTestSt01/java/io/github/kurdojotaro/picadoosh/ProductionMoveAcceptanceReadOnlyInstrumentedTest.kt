@@ -1,15 +1,20 @@
 package io.github.kurdojotaro.picadoosh
 
+import android.app.Activity
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.VideoView
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.kurdojotaro.picadoosh.core.contracts.*
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
 import io.github.kurdojotaro.picadoosh.core.storage.SQLiteMoveJournalStore
@@ -22,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** No createWriteRequest, updater, or MediaStore mutation. Uses the actual .st01 package. */
+/** Exercises the actual .st01 package without granting consent or updating MediaStore. */
 @RunWith(AndroidJUnit4::class)
 class ProductionMoveAcceptanceReadOnlyInstrumentedTest {
     @Test fun isolatedProductScreenShowsExactPreviewWithoutLaunchingSystemConsent() {
@@ -69,6 +74,14 @@ class ProductionMoveAcceptanceReadOnlyInstrumentedTest {
     }
 
     @Test fun productControllerDeniedSystemConsentPersistsNoDispatchAndPreservesFixture() {
+        verifyInterruptedOrDeniedAttempt(closeBeforeConsent = false)
+    }
+
+    @Test fun closedControllerRetiresPendingAttemptAndNewControllerCanPrepareSameItem() {
+        verifyInterruptedOrDeniedAttempt(closeBeforeConsent = true)
+    }
+
+    private fun verifyInterruptedOrDeniedAttempt(closeBeforeConsent: Boolean) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val runtime = St01MoveAcceptanceRuntime(context)
         val permission = AndroidMediaPermissionReader(context).readCurrent()
@@ -85,7 +98,7 @@ class ProductionMoveAcceptanceReadOnlyInstrumentedTest {
         val pendingScope = AtomicReference<MoveScope?>()
         val verifiedMoves = AtomicInteger(0)
         val executor = Executors.newSingleThreadExecutor()
-        val controller = ProductionMoveController(
+        fun createController() = ProductionMoveController(
             context = context,
             permissionProvider = { permission },
             executor = executor,
@@ -95,14 +108,19 @@ class ProductionMoveAcceptanceReadOnlyInstrumentedTest {
             onVerifiedMove = { verifiedMoves.incrementAndGet() },
             acceptanceRuntime = runtime,
         )
+        val controller = createController()
         try {
             controller.prepareForward(selected)
             await { state.get().phase == ProductionMovePhase.PREVIEW }
             controller.confirmPreview()
             await { pendingScope.get() != null }
             val scope = requireNotNull(pendingScope.get())
-            controller.onSystemAuthorizationResult(scope, granted = false)
-            await { state.get().phase == ProductionMovePhase.FAILED }
+            if (closeBeforeConsent) {
+                controller.close()
+            } else {
+                controller.onSystemAuthorizationResult(scope, granted = false)
+                await { state.get().phase == ProductionMovePhase.FAILED }
+            }
             controller.onSystemAuthorizationResult(scope, granted = true)
             executor.submit { }.get()
             val journal = SQLiteMoveJournalStore(context)
@@ -110,24 +128,102 @@ class ProductionMoveAcceptanceReadOnlyInstrumentedTest {
                 (journal.read(scope) as JournalStoreReadResult.Found).record
             } finally { journal.close() }
             assertEquals(MoveItemOutcome.FAILED, record.itemOutcome)
-            assertEquals(MoveFailureReason.WRITE_AUTHORIZATION_DENIED, record.failureReason)
+            assertEquals(if (closeBeforeConsent) MoveFailureReason.INTERRUPTED_BEFORE_DISPATCH
+                else MoveFailureReason.WRITE_AUTHORIZATION_DENIED, record.failureReason)
             assertNull(record.updateDispatchedAtEpochMillis)
             assertEquals(0, verifiedMoves.get())
             val after = (runtime.metadata.readItem(uri) as MoveMediaReadResult.Found).item
             assertEquals(before.relativePath, after.relativePath)
             assertEquals(before.syntheticContentSha256, after.syntheticContentSha256)
+            if (closeBeforeConsent) {
+                createController().use { recreated ->
+                    recreated.onSystemAuthorizationResult(scope, granted = true)
+                    recreated.prepareForward(selected)
+                    await { state.get().phase == ProductionMovePhase.PREVIEW }
+                }
+            }
         } finally {
             controller.close()
             executor.shutdown()
         }
     }
 
-    private fun await(condition: () -> Boolean) {
-        repeat(100) {
+    @Test fun galleryReopensBothFixturesAfterReturningFromProductMoveScreen() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val scenario = ActivityScenario.launch<St01MainActivity>(
+            Intent(instrumentation.targetContext, St01MainActivity::class.java),
+        )
+        fun text(value: String, click: Boolean = false) {
+            await("visible action/text: $value") {
+                var matched = false
+                instrumentation.runOnMainSync {
+                    val activity = ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED).singleOrNull()
+                    val nodes = activity?.let { findComposeRoot(it.window.decorView) }
+                        ?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
+                    matched = nodes.any { node ->
+                        if (node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                                .none { it.text == value }
+                        ) return@any false
+                        !click || generateSequence(node) { it.parent }.firstNotNullOfOrNull {
+                            it.config.getOrNull(SemanticsActions.OnClick)?.action
+                        }?.invoke() == true
+                    }
+                }
+                matched
+            }
+        }
+        try {
+            text("Erişilebilir medyayı tara", click = true)
+            for (fixture in listOf(M0SyntheticMovePolicy.image, M0SyntheticMovePolicy.video)) {
+                text(fixture.displayName, click = true)
+                text("Silinecekler'e taşı", click = true)
+                text("Bu öğeyi açıkça onayla")
+                // Exercise the same ActivityResult/refresh route with a synthetic result only.
+                instrumentation.runOnMainSync {
+                    val move = ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED).filterIsInstance<St01ProductionMoveActivity>().single()
+                    move.setResult(Activity.RESULT_OK)
+                    move.finish()
+                }
+                text(fixture.displayName, click = true)
+                text("Silinecekler'e taşı")
+                await("decoded viewer for ${fixture.displayName}") {
+                    var ready = false
+                    scenario.onActivity { activity ->
+                        val root = activity.window.decorView
+                        ready = when (fixture.mediaKind) {
+                            MediaKind.IMAGE -> findComposeRoot(root)?.semanticsOwner
+                                ?.getAllSemanticsNodes(mergingEnabled = false)?.any {
+                                    fixture.displayName in it.config.getOrNull(
+                                        SemanticsProperties.ContentDescription,
+                                    ).orEmpty()
+                                } == true
+                            MediaKind.VIDEO -> hasPreparedVideo(root)
+                        }
+                    }
+                    ready
+                }
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                text("Erişilebilir medyayı tara")
+            }
+        } finally {
+            scenario.close()
+        }
+    }
+
+    private fun hasPreparedVideo(view: View): Boolean = when (view) {
+        is VideoView -> view.duration > 0
+        is ViewGroup -> (0 until view.childCount).any { hasPreparedVideo(view.getChildAt(it)) }
+        else -> false
+    }
+
+    private fun await(expected: String = "requested product move state", condition: () -> Boolean) {
+        repeat(200) {
             if (condition()) return
             Thread.sleep(50)
         }
-        throw AssertionError("Product move state did not reach the expected phase")
+        throw AssertionError("Did not observe $expected")
     }
 
     @Test fun exactFixtureReachesProductPreparationAndReleasePolicyStaysClosed() {

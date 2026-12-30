@@ -247,6 +247,16 @@ class MoveJournalService(
         event: MoveEvent,
         nowEpochMillis: Long,
         processSessionId: String,
+    ): MoveJournalMutationResult =
+        transition(scope, expectedVersion, event, nowEpochMillis, processSessionId, closingOwner = false)
+
+    private fun transition(
+        scope: MoveScope,
+        expectedVersion: Long,
+        event: MoveEvent,
+        nowEpochMillis: Long,
+        processSessionId: String,
+        closingOwner: Boolean,
     ): MoveJournalMutationResult {
         if (
             event.scope != scope ||
@@ -267,7 +277,7 @@ class MoveJournalService(
             return MoveJournalMutationResult.Conflict
         }
         if (event is MoveEvent.InterruptedBeforeDispatch &&
-            (current.lastProcessSessionId == processSessionId ||
+            ((current.lastProcessSessionId == processSessionId) != closingOwner ||
                 current.updateDispatchedAtEpochMillis != null)
         ) return MoveJournalMutationResult.Rejected
         if (!current.acceptsStrongEvidenceEvent(event)) {
@@ -296,6 +306,16 @@ class MoveJournalService(
             JournalStoreWriteResult.MissingUndoTarget -> MoveJournalMutationResult.Corrupt
             JournalStoreWriteResult.Failure -> MoveJournalMutationResult.StorageFailure
         }
+    }
+
+    /** Call after the owner has invalidated its callbacks and stopped submitting dispatch work. */
+    internal fun retireOwnedUndispatched(scope: MoveScope, sessionId: String, now: Long) {
+        val record = (read(scope) as? MoveJournalLookupResult.Found)?.record ?: return
+        if (record.itemOutcome != MoveItemOutcome.PENDING ||
+            record.updateDispatchedAtEpochMillis != null
+        ) return
+        transition(scope, record.recordVersion, MoveEvent.InterruptedBeforeDispatch(scope),
+            maxOf(now, record.updatedAtEpochMillis), sessionId, closingOwner = true)
     }
 
     fun classifyRecovery(currentProcessSessionId: String): MoveRecoveryScanResult {

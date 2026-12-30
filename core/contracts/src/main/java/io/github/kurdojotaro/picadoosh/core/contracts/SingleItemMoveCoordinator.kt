@@ -52,6 +52,7 @@ class SingleItemMoveCoordinator(
     private val processSessionId: String,
     private val targetPolicyFor: (MoveApprovalEvidence) -> ApprovedMoveTargetPolicy? =
         M0SyntheticMovePolicy::policyFor,
+    private val onVerifiedMutation: () -> Unit = {},
 ) {
     init {
         require(processSessionId.isNotBlank())
@@ -105,6 +106,7 @@ class SingleItemMoveCoordinator(
     fun executeAuthorized(
         scope: MoveScope,
         permission: MediaPermissionSnapshot,
+        canBeginDispatch: () -> Boolean = { true },
     ): MoveCoordinatorResult {
         var record = read(scope)
             ?: return MoveCoordinatorResult.Blocked("Move journal record is unavailable")
@@ -148,6 +150,10 @@ class SingleItemMoveCoordinator(
 
         record = transition(record, MoveEvent.JournalPersisted(scope))
             ?: return MoveCoordinatorResult.Blocked("Pre-update journal marker failed", record)
+        if (!canBeginDispatch()) {
+            retireOwnedUndispatched(scope)
+            return MoveCoordinatorResult.Blocked("Move screen closed before dispatch", record)
+        }
         record = transition(record, MoveEvent.UpdateDispatched(scope))
             ?: return MoveCoordinatorResult.Blocked("Dispatch marker failed", record)
 
@@ -196,6 +202,9 @@ class SingleItemMoveCoordinator(
     fun recoverInterruptedBeforeDispatch(): MoveRecoveryScanResult =
         journal.finalizeInterruptedBeforeDispatch(processSessionId, now())
 
+    internal fun retireOwnedUndispatched(scope: MoveScope) =
+        journal.retireOwnedUndispatched(scope, processSessionId, now())
+
     private fun reconcileRecord(
         record: MoveJournalRecord,
         permission: MediaPermissionSnapshot,
@@ -225,7 +234,14 @@ class SingleItemMoveCoordinator(
             MoveEvent.PostUpdateResolved(record.scope, resolution, evidence),
         ) ?: return MoveCoordinatorResult.Unknown(read(record.scope))
         return when (final.itemOutcome) {
-            MoveItemOutcome.SUCCEEDED -> MoveCoordinatorResult.Succeeded(final)
+            MoveItemOutcome.SUCCEEDED -> {
+                try {
+                    onVerifiedMutation()
+                } catch (_: RuntimeException) {
+                    // Failure to request a backup cannot undo verified journal evidence.
+                }
+                MoveCoordinatorResult.Succeeded(final)
+            }
             MoveItemOutcome.FAILED -> MoveCoordinatorResult.FailedNoMutation(final)
             MoveItemOutcome.UNKNOWN -> MoveCoordinatorResult.Unknown(final)
             MoveItemOutcome.PENDING -> MoveCoordinatorResult.Unknown(final)

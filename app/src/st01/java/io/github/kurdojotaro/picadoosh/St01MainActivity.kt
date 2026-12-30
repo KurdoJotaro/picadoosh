@@ -4,16 +4,35 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import io.github.kurdojotaro.picadoosh.core.contracts.M0SyntheticMovePolicy
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaCatalogItem
 import io.github.kurdojotaro.picadoosh.core.contracts.ProductionMovePolicy
 
 /** Separate .st01 launcher; the release MainActivity never exposes a move action. */
 class St01MainActivity : MainActivity() {
+    private var moveRefreshPending = false
     private val moveLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) onVerifiedMoveResult()
+        if (result.resultCode == Activity.RESULT_OK) {
+            moveRefreshPending = true
+            // A result can arrive before MainActivity.onResume invalidates older catalog requests.
+            mainExecutor.execute {
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) refreshAfterMove()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshAfterMove()
+    }
+
+    private fun refreshAfterMove() {
+        if (!moveRefreshPending) return
+        moveRefreshPending = false
+        onVerifiedMoveResult()
     }
 
     override fun canMoveSelectedItem(item: MediaCatalogItem): Boolean {

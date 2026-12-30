@@ -77,8 +77,13 @@ class ProductionMoveSession(
     }
 
     /** Dispatch only from a background executor after a current-process system grant. */
-    fun executeAuthorized(scope: MoveScope, permission: MediaPermissionSnapshot): MoveCoordinatorResult =
-        coordinator.executeAuthorized(scope, permission)
+    fun executeAuthorized(
+        scope: MoveScope,
+        permission: MediaPermissionSnapshot,
+        canBeginDispatch: () -> Boolean = { true },
+    ): MoveCoordinatorResult = coordinator.executeAuthorized(scope, permission, canBeginDispatch)
+
+    fun retireClosedAttempt(scope: MoveScope) = coordinator.retireOwnedUndispatched(scope)
 
     @Synchronized
     fun discardUnsubmittedPreview() {

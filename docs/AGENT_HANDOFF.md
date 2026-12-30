@@ -1,5 +1,12 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## PRODUCTION-MOVE-UNDO-01 — PR #24 son inceleme
+
+- JPEG/MP4 fiziksel Move/Undo, `115d460` disposable API 35 kabulünde **PASS**, exact kimlik, owner, hash, dört terminal journal kaydı ve iki ayrı Undo bağlantısı salt okunur doğrulandı. Önceki yazma testi tekrar edilmedi.
+- Aynı süreçte ekran kapanışı önceki denemenin kapsamına bağlı mutasyonsuz sonlandırma kullanır. Aktif dispatch üzerinde yazma veya tekrar yetkisi oluşturmaz. T-02 tetikleyicisi UI yaşam döngüsünden ayrıldı. ST-01=A ve kapalı gerçek medya aktivasyonu korunur.
+- Galeri yenilemesi artık Activity sonucu ile `onResume` arasındaki iptal yarışına takılmaz. Disposable API 35 son koşu **5/5 PASS**. Kontrollü başarı sonucu ile Galeri/Viewer dönüşü, gerçek JPEG decode ve MP4 hazırlığı doğrulandı. Fixture hash, konum ve revizyonu değişmedi.
+- **341/341 JVM**, debug/release/ST-01 APK, ST-01 Android-test APK, release AAB ve lint PASS. Bu tur yeni fiziksel yazma, gerçek otomatik yedek dosyası üretimi ve power-loss NOT RUN. PR #24 inceleme için güncellenir. Merge ve release aktivasyonu kapalıdır.
+
 ## PRODUCTION-MOVE-UNDO-01 — restart ve yedek entegrasyonu
 
 - Önceki checkpoint'teki dispatch öncesi kilit ve journal yedeği için uygulama eklendi. Replay ve sürüm kontrolü dispatch yapılmayan önceki oturumu terminale alır. İşaretlenmiş dispatch salt okunur uzlaştırmada kalır. Yedekten gelen journal yalnız geçmiş olarak kategori veritabanına atomik eklenir. Etkin journal, izin ve Undo yetkisi restore edilmez.

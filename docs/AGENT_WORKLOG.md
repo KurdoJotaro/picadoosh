@@ -1,5 +1,14 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCTION-MOVE-UNDO-01 — Activity kapanışı ve kabul kanıtı
+
+- **Worker / kapsam:** `codex-root-production-move` / Kotlin-Android lifecycle doğrulaması / Windows terminal. Başlangıç `115d460b1e557a1abd091ed3197cd426fa0d6fca`, mevcut PR #24.
+- Önceki `115d460` disposable API 35 manuel kabulü JPEG ve MP4 için **PASS**. Salt okunur kontrol her iki öğenin `DCIM/Silinecekler/` hedefine taşındığını ve özgün `Pictures/PicadooshM0FixtureSource/` ve `Movies/PicadooshM0FixtureSource/` konumlarına döndüğünü doğruladı. Exact MediaStore ID `1000000019` ve `1000000023`, owner, pre/post SHA-256, uygulama/Android onayı, kalıcı dispatch, bir güncellenen satır ve iki `undoOf` bağlantısı korundu. Fiziksel deney bu tur tekrar edilmedi.
+- T-01/T-13/T-14: Ekran kapanışı callback kapısını kapatır. Ortak arka plan kuyruğu, yeni ekranın önceki işin ardından hazırlanmasını sağlar. Yalnız kapanan ekranın sahip olduğu, replay ile doğrulanmış ve dispatch işareti taşımayan kayıt sürüm karşılaştırmasıyla terminale alınır. Son dispatch kapısını geçmiş iş sonucunu tamamlayabilir. Belirsiz dispatch salt okunur uzlaştırmada kalır.
+- T-02: Önemli yedek isteği, doğrulanmış terminal journal yazıldıktan sonra uygulama bağlamından iletilir. UI bildirimi ayrı kalır. Yedek isteği hatası doğrulanmış taşıma sonucunu geri almaz.
+- İlk API 35 koşusunda Galeri yenileme regresyonu **FAIL** verdi. Activity sonucu, `MainActivity.onResume` önceki katalog isteklerini iptal etmeden gelebiliyordu. ST-01 sonucu bir kez, bu geçişten sonra tüketir. Son koşuda **5/5 PASS**. Test gerçek Galeri ve Viewer rotalarını ve erişilebilir fixture'ları kullandı, yenileme için kontrollü başarı sonucu verdi. JPEG decode ve MP4 oynatıcı hazırlığı görüldü. Her iki öğenin konumu, MediaStore revizyonu ve SHA-256 değeri öncesi/sonrası eşleşti.
+- **Son matris:** **341/341 JVM PASS**, debug/release/ST-01 APK, ST-01 Android-test APK, release AAB ve debug/release/ST-01 lint PASS. JVM testleri kapanışın dispatch kapısını kapattığını, başlamış doğrulanmış işin T-02 isteğini bildirdiğini ve tekrar dispatch olmadığını gösterdi. Yeni fiziksel Move/Undo, gerçek zamanlanmış yedek yazımı, Xiaomi ve power-loss **NOT RUN**. CI **NOT RUN** (Actions kapalı).
+
 ## PRODUCTION-MOVE-UNDO-01 — restart ve şifreli taşıma geçmişi
 
 - **worker_id / rol / ortam:** `codex-root-production-move` / Kotlin-Android entegrasyonu / Windows terminal. Taban `32b67ae10ce612071a2835e7525b244092d3a994`.

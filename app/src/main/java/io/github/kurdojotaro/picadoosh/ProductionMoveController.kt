@@ -32,6 +32,7 @@ import io.github.kurdojotaro.picadoosh.core.storage.AndroidProductionMoveWriteRe
 import io.github.kurdojotaro.picadoosh.core.storage.SQLiteMoveJournalStore
 import java.util.UUID
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -80,7 +81,7 @@ internal interface MoveAcceptanceRuntime {
 class ProductionMoveController internal constructor(
     context: Context,
     private val permissionProvider: () -> MediaPermissionSnapshot,
-    private val executor: ExecutorService,
+    private val executor: ExecutorService = MOVE_EXECUTOR,
     private val postToMain: (() -> Unit) -> Unit,
     private val publishState: (ProductionMoveUiState) -> Unit,
     /** The UI launcher must bind its result to this exact scope, never infer it from current state. */
@@ -117,6 +118,7 @@ class ProductionMoveController internal constructor(
             nowEpochMillis = System::currentTimeMillis,
             processSessionId = PROCESS_SESSION_ID,
             targetPolicyFor = activePolicyFor,
+            onVerifiedMutation = { applicationContext.requestImportantAutomaticBackup() },
         ),
     )
     private val writeRequestFactory =
@@ -124,6 +126,7 @@ class ProductionMoveController internal constructor(
     private var state = ProductionMoveUiState()
     private var prepared: MoveApprovalEvidence? = null
     private var awaitingSystem: MoveScope? = null
+    private var ownedAttempt: MoveScope? = null
 
     fun prepareForward(selected: MediaCatalogItem) = submit {
         if (awaitingSystem != null || state.phase == ProductionMovePhase.EXECUTING) return@submit
@@ -149,6 +152,8 @@ class ProductionMoveController internal constructor(
         if (state.phase != ProductionMovePhase.PREVIEW) return@submit
         val approval = prepared ?: return@submit
         prepared = null
+        ownedAttempt?.let(session::retireClosedAttempt)
+        ownedAttempt = approval.request.scope
         val result = session.confirm()
         if (result !is MoveCoordinatorResult.AwaitingSystemAuthorization) {
             update(ProductionMoveUiState(ProductionMovePhase.BLOCKED,
@@ -179,7 +184,9 @@ class ProductionMoveController internal constructor(
 
     fun declinePreview() = submit {
         if (state.phase != ProductionMovePhase.PREVIEW) return@submit
-        if (prepared == null) return@submit
+        val scope = prepared?.request?.scope ?: return@submit
+        ownedAttempt?.let(session::retireClosedAttempt)
+        ownedAttempt = scope
         prepared = null
         val result = session.decline()
         update(ProductionMoveUiState(
@@ -200,7 +207,7 @@ class ProductionMoveController internal constructor(
             is MoveCoordinatorResult.ReadyToExecute -> {
                 update(ProductionMoveUiState(ProductionMovePhase.EXECUTING,
                     "Onay sonrası kimlik ve hedef yeniden doğrulanıyor…"))
-                publishExecution(session.executeAuthorized(scope, permissionProvider()))
+                publishExecution(session.executeAuthorized(scope, permissionProvider()) { !closed.get() })
             }
             is MoveCoordinatorResult.SystemAuthorizationDenied -> update(ProductionMoveUiState(
                 ProductionMovePhase.FAILED, "Android sistem onayı reddedildi; medya değiştirilmedi.",
@@ -292,10 +299,7 @@ class ProductionMoveController internal constructor(
             is MoveCoordinatorResult.Succeeded -> {
                 update(ProductionMoveUiState(ProductionMovePhase.SUCCEEDED,
                     "Son konum ve kimlik sorgulanarak taşıma doğrulandı."))
-                postIfOpen {
-                    applicationContext.requestImportantAutomaticBackup()
-                    onVerifiedMove()
-                }
+                postIfOpen(onVerifiedMove)
                 refreshHistory()
             }
             is MoveCoordinatorResult.FailedNoMutation -> update(ProductionMoveUiState(
@@ -348,7 +352,13 @@ class ProductionMoveController internal constructor(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         try {
-            executor.execute { store.close() }
+            executor.execute {
+                try {
+                    ownedAttempt?.let(session::retireClosedAttempt)
+                } finally {
+                    store.close()
+                }
+            }
         } catch (_: RejectedExecutionException) {
             store.close()
         }
@@ -356,5 +366,7 @@ class ProductionMoveController internal constructor(
 
     private companion object {
         val PROCESS_SESSION_ID = UUID.randomUUID().toString()
+        // A recreated screen queues behind cleanup and any already-dispatched update.
+        val MOVE_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor()
     }
 }

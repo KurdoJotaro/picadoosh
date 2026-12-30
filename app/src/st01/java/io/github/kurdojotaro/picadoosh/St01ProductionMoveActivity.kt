@@ -19,11 +19,9 @@ import io.github.kurdojotaro.picadoosh.core.contracts.ProductionMovePolicy
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidMediaPermissionReader
 import io.github.kurdojotaro.picadoosh.ui.ProductionMoveScreen
 import io.github.kurdojotaro.picadoosh.ui.theme.PicadooshTheme
-import java.util.concurrent.Executors
 
 /** Not declared in release manifest. Uses ProductionMoveController with exact test-only binding. */
 class St01ProductionMoveActivity : ComponentActivity() {
-    private val executor = Executors.newSingleThreadExecutor()
     private lateinit var controller: ProductionMoveController
     private var state by mutableStateOf(ProductionMoveUiState())
     private var awaitingScope: MoveScope? = null
@@ -58,7 +56,6 @@ class St01ProductionMoveActivity : ComponentActivity() {
         controller = ProductionMoveController(
             context = this,
             permissionProvider = AndroidMediaPermissionReader(this)::readCurrent,
-            executor = executor,
             postToMain = { action -> runOnUiThread { if (!isDestroyed) action() } },
             publishState = { state = it },
             launchWriteAuthorization = { scope, pendingIntent ->
@@ -112,7 +109,6 @@ class St01ProductionMoveActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (::controller.isInitialized) controller.close()
-        executor.shutdown()
         super.onDestroy()
     }
 }
