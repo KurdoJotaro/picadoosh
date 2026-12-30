@@ -17,6 +17,20 @@ import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceIdentity
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceRevision
 import io.github.kurdojotaro.picadoosh.core.contracts.MoveTarget
 import io.github.kurdojotaro.picadoosh.core.contracts.SafeMoveRequest
+import io.github.kurdojotaro.picadoosh.core.contracts.MediaStoreVolumeSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveApprovalEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveCheckEvidence
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveEvidenceOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveFingerprintVerification
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemPhase
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationOutcome
+import io.github.kurdojotaro.picadoosh.core.contracts.MovePreconditions
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveQueryVisibility
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveTargetOptionId
+import io.github.kurdojotaro.picadoosh.core.contracts.PostUpdateResolution
+import io.github.kurdojotaro.picadoosh.core.contracts.ProductionMovePolicy
+import io.github.kurdojotaro.picadoosh.core.contracts.JournalStoreListResult
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategory
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryReadResult
@@ -225,15 +239,33 @@ class SQLiteUserCategoryStoreInstrumentedTest {
         SQLiteUserCategoryStore.createForTest(context, name, databaseVersion = 1).use { store ->
             assertEquals(UserCategoryWriteResult.Applied, store.createWithPositiveExample(category, example))
         }
-        val historical = MoveJournalMetadataMapper.toMetadataRecord(MoveJournalRecord.initial(
-            SafeMoveRequest(
+        val request = SafeMoveRequest(
                 MoveOperationLink(MoveOperationId("history-only")),
                 MoveSourceIdentity(MoveItemId("external_primary:1"),
                     "content://media/external_primary/images/media/1", "external_primary", 1),
                 MoveSourceRevision("test.jpg", "Pictures/", 10, 1, 1),
                 MoveTarget("external_primary", "DCIM/Silinecekler/", "test.jpg"),
-            ), 1, "other-installation",
-        ))
+        )
+        val volume = MediaStoreVolumeSnapshot("external_primary", "test-version", 3)
+        val approval = MoveApprovalEvidence(request, MoveTargetOptionId("ST-01-A"),
+            MediaKind.IMAGE, "image/jpeg", volume, expectedOwnerPackageName = "other.owner")
+        val before = MoveCheckEvidence(request.scope, MoveEvidenceOutcome.MATCHED_PRE_UPDATE,
+            volume, 1, MoveQueryVisibility.COMPLETE, 0, MoveFingerprintVerification.SELECTED_CONTENT_MATCHED,
+            "a".repeat(64), "Pictures/", "test.jpg", 4, "other.owner")
+        val prior = MoveJournalRecord.initial(request, 1, "other-installation", approval).copy(
+            phase = MoveItemPhase.POST_UPDATE_VERIFIED,
+            itemOutcome = MoveItemOutcome.SUCCEEDED, operationOutcome = MoveOperationOutcome.SUCCEEDED,
+            userApproved = true, userApprovalAtEpochMillis = 2, writeAuthorized = true,
+            writeAuthorizationAtEpochMillis = 3, checkedPreconditions = MovePreconditions(true, true, true, true, true, true, true),
+            preconditionsCheckedAtEpochMillis = 4, journalPersistedAtEpochMillis = 5,
+            updateDispatchedAtEpochMillis = 6, postUpdateResolution = PostUpdateResolution.TARGET_STATE_VERIFIED,
+            postUpdateResolvedAtEpochMillis = 7, updatedAtEpochMillis = 7, recordVersion = 6,
+            preflightEvidence = before,
+            postflightEvidence = before.copy(outcome = MoveEvidenceOutcome.TARGET_VERIFIED,
+                itemGenerationModified = 2, targetCandidateCount = 1,
+                observedRelativePath = request.target.relativePath, checkedAtEpochMillis = 7),
+        )
+        val historical = MoveJournalMetadataMapper.toMetadataRecord(prior)
         val codec = EncryptedMetadataSnapshotCodec()
         val password = "synthetic-history-test".toCharArray()
         val incoming = try {
@@ -252,6 +284,27 @@ class SQLiteUserCategoryStoreInstrumentedTest {
             assertEquals(0, repeat.appliedCount)
             assertEquals(1, repeat.unchangedCount)
             assertEquals(listOf(example), (store.readAll() as UserCategoryReadResult.Success).snapshot.decisions)
+        }
+        val undo = approval.copy(
+            request = request.copy(
+                operation = MoveOperationLink(MoveOperationId("undo"), request.operation.operationId),
+                approvedRevision = request.approvedRevision.copy(relativePath = request.target.relativePath, generationModified = 2),
+                target = request.target.copy(relativePath = "Pictures/"),
+            ),
+            approvedTargetOptionId = MoveTargetOptionId(ProductionMovePolicy.UNDO_OPTION),
+        )
+        assertTrue(ProductionMovePolicy { prior }.policyFor(undo) != null)
+        val activeName = SQLiteMoveJournalStore.TEST_DATABASE_PREFIX + "safety_" + System.nanoTime() + ".db"
+        try {
+            SQLiteMoveJournalStore.createForTest(context, activeName).use { active ->
+                val rows = (active.readAll() as JournalStoreListResult.Found).records
+                assertTrue(rows.isEmpty())
+                assertEquals(null, ProductionMovePolicy { id ->
+                    rows.singleOrNull { it.request.operation.operationId == id }
+                }.policyFor(undo))
+            }
+        } finally {
+            context.deleteDatabase(activeName)
         }
     }
 

@@ -1,5 +1,11 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## PRODUCTION-MOVE-SAFETY-02 — güvenlik inceleme durumu
+
+- Taban `048123843a9b6c1f9c95ed5e460f0d8b7e03f49b`, PR #24 MERGED. Seçili URI için zorunlu pre/post SHA-256 ve tam bayt sayısı, aynı öğe/konum doğrulaması ve Undo için önceki hash zinciri. İşlem sonucu belirsizse otomatik retry yok. ACTIVITY kapanışı dispatch sınırında fail-closed; açılan süreç kalıcı marker varsa yalnız uzlaştırabilir.
+- JVM **344/344**, hedefli disposable API 35 **9/9**, APK/AAB/test APK/lint **PASS**. Gerçek JobScheduler test işi şifreli dosyayı yazdı; ayrı restore sınaması arşivlenmiş geçmişe Undo yetkisi vermedi. Test process-death doğrulandı; power-loss **NOT RUN**. Önceki fiziksel JPEG/MP4 kabulü tekrar edilmedi, fixture'lar değişmedi.
+- Release öncesi kalan kapılar ADR-0012’de: gerçek cihazda büyük video maliyeti, OEM hedef görünürlüğü/auto-rename, consent sırasında izin kaybı, platform SAF zamanlaması ve power-loss. Bu görev gerçek medya aktivasyonu veya merge içermez.
+
 ## PRODUCTION-MOVE-UNDO-01 — PR #24 son inceleme
 
 - JPEG/MP4 fiziksel Move/Undo, `115d460` disposable API 35 kabulünde **PASS**, exact kimlik, owner, hash, dört terminal journal kaydı ve iki ayrı Undo bağlantısı salt okunur doğrulandı. Önceki yazma testi tekrar edilmedi.

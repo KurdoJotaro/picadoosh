@@ -29,6 +29,7 @@ import io.github.kurdojotaro.picadoosh.core.storage.AndroidMoveWriteAccessChecke
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidProductionExactRelativePathUpdater
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidProductionMoveMetadataSource
 import io.github.kurdojotaro.picadoosh.core.storage.AndroidProductionMoveWriteRequestFactory
+import io.github.kurdojotaro.picadoosh.core.storage.AndroidSelectedMoveContentReader
 import io.github.kurdojotaro.picadoosh.core.storage.SQLiteMoveJournalStore
 import java.util.UUID
 import java.util.concurrent.ExecutorService
@@ -119,6 +120,7 @@ class ProductionMoveController internal constructor(
             processSessionId = PROCESS_SESSION_ID,
             targetPolicyFor = activePolicyFor,
             onVerifiedMutation = { applicationContext.requestImportantAutomaticBackup() },
+            selectedContentReader = AndroidSelectedMoveContentReader(context.contentResolver),
         ),
     )
     private val writeRequestFactory =
