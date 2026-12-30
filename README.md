@@ -2,7 +2,7 @@
 
 Picadoosh, Android 15+ için çevrimdışı ve gizlilik odaklı bir akıllı galeri uygulamasıdır. Proje aktif bir private Git deposudur; resmî yayın, mağaza dağıtımı veya public lisans kararı henüz verilmemiştir.
 
-## Güncel ürün durumu — 4 Aralık 2026
+## Güncel ürün durumu
 
 - Galeri doğrudan açılır; sayfalı büyük-arşiv kataloğu, global sıralama/filtreleme, hızlı gezinme, thumbnail ve tam ekran viewer çalışır.
 - Yerel anlamsal arama, 10.000 kayıtlık türetilmiş indeks, kişisel kategoriler, kullanıcı kararları, kayıtlı/birleşik filtreler ve açık AI kaynak kapsamı uygulanmıştır.
@@ -11,7 +11,7 @@ Picadoosh, Android 15+ için çevrimdışı ve gizlilik odaklı bir akıllı gal
 - Yeni v2 yedek biçimi Android Keystore ile yerel açma ve bağımsız kurtarma parolasıyla temiz kurulum sonrası geri yükleme sağlar; v1 parola-only yedekleri okunmaya devam eder.
 - T-02/T-03/T-12 ve SEC-12 onaylı kapsamı disposable API 35 üzerinde `USER-VERIFIED`; ayrıntılar [HANDOFF](docs/AGENT_HANDOFF.md), [WORKLOG](docs/AGENT_WORKLOG.md), [PROJECT_PLAN](docs/PROJECT_PLAN.md) ve [ADR-0005](docs/adr/ADR-0005-ENCRYPTED-BACKUP-RECOVERY-CONTRACT.md) içindedir.
 
-Son BACKUP-PRODUCTION-01 doğrulaması: JVM `319/319 PASS`; debug/release APK, release AAB, Android-test APK ve lint `PASS`; exact disposable API 35 Android testleri `5/5 PASS`. GitHub Actions kapalıdır, dolayısıyla CI `NOT RUN`.
+Son kod doğrulaması [PR #25](https://github.com/KurdoJotaro/picadoosh/pull/25) kapsamında 344/344 JVM, 9/9 hedefli disposable API 35, APK/AAB ve lint **PASS**. ST-01 A hedefi için seçili dosyanın SHA-256 doğrulaması zorunlu. Gerçek medya aktivasyonu kapalı. CI `NOT RUN`. [Açık kapılar ve devir](docs/AGENT_HANDOFF.md).
 
 ## Proje yapısı
 

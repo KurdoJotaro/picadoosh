@@ -1,6 +1,6 @@
 # Yerel Akıllı Galeri — Konsolide Proje Planı
 
-**Belge sürümü:** 2.9 — 36 F/T/D + ST-01=C + DIST-01=A + UX-NAV-01=A; AI-LANG-01=YÖNTEM ONAYLI / TEKNİK SEÇİM AÇIK; galeri merkezli ana ekran, 12 ana görünüm, 40 UX kabul testi, API güvenlik sınırı ve Codex iş sırası eklenmiştir.  
+**Belge sürümü:** 2.9 — 36 F/T/D + ST-01=A + DIST-01=A + UX-NAV-01=A; AI-LANG-01=YÖNTEM ONAYLI / TEKNİK SEÇİM AÇIK; galeri merkezli ana ekran, 12 ana görünüm, 40 UX kabul testi, API güvenlik sınırı ve Codex iş sırası eklenmiştir.
 **Tarih:** 31 Ekim 2026; mühendislik durumu 4 Aralık 2026'da güncellendi.
 
 **Durum:** 39 onaylı karar ve P0 sınırları korunur. Aktif private Git deposu, Android 15 uygulaması ve üretim/test modülleri kuruludur; AGP `9.5.0`, Gradle `9.6.0`, Kotlin/Compose compiler `2.2.10`, `minSdk/compileSdk/targetSdk=35` kullanılır. Galeri, yerel AI yardımcısı, kişisel kategoriler, filtreler, widget/tanı ve şifreli metadata yedek/kurtarma kapsamları uygulanmış ve görev kayıtlarındaki düzeylerde Android/Xiaomi üzerinde doğrulanmıştır. T-02/T-03/T-12 + SEC-12 `CLOSED (USER-VERIFIED)`; Actions kapalı olduğundan CI `NOT RUN`. Resmî signing/dağıtım/legal, SEC-13/OEM D2D, gerçek güç kesintisi, F-03, F-05/M0-05, AI-LANG-01 ve belgelenen diğer release kapıları açıktır. Bu uzun belge tarihsel plan bölümlerini de korur; güncel operasyonel gerçek için önce `AGENT_HANDOFF.md` ve en yeni WORKLOG kaydı okunur.

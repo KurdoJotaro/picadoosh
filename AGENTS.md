@@ -106,7 +106,7 @@ Her insan, AI veya otomatik görev yürütücüsü aynı `Worker Protocol`e tabi
 
 ## AI-LANG-01 — Ölçüme dayalı açık teknik karar (v2.9 düzeltmesi)
 
-39 onaylı seçenek kararı: 36 F/T/D + ST-01=C + DIST-01=A + UX-NAV-01=A. AI-LANG-01 için A/B/C **seçilmedi**; araştırma+benchmark yöntemi onaylandı. **Türkçe UI korunur**; AI eğitim/metin dili zorunlu olarak Türkçe değildir. TR direct ve offline TR→EN + English encoder aynı gold setle karşılaştırılır; translator ilk başta zorunlu dependency değildir. İngilizce UI onaylı değildir. F-12 korunur; diğer tüm F/T/D ve P0 kuralları korunur. `docs/AI_LANGUAGE_AND_BENCHMARK_v2_8.md`, `docs/AI_LANGUAGE_BENCHMARK_MATRIX_v2_8.tsv`, `docs/adr/ADR-0009-LANGUAGE-INDEPENDENT-SEARCH.md` okumadan ilgili model/arama koduna dokunma. Lisanslı/uyumlu artefakt seçimi ayrı review+cihaz benchmark gerektirir; AI modeli yokken galeri açılır. Üzerinde deney yapılmamış modeli kurma veya varsayılan kabul etme. Android/telefon/çeviri benchmarkı **NOT RUN**.
+39 onaylı seçenek kararı: 36 F/T/D + ST-01=A + DIST-01=A + UX-NAV-01=A. AI-LANG-01 için A/B/C **seçilmedi**; araştırma+benchmark yöntemi onaylandı. **Türkçe UI korunur**; AI eğitim/metin dili zorunlu olarak Türkçe değildir. TR direct ve offline TR→EN + English encoder aynı gold setle karşılaştırılır; translator ilk başta zorunlu dependency değildir. İngilizce UI onaylı değildir. F-12 korunur; diğer tüm F/T/D ve P0 kuralları korunur. `docs/AI_LANGUAGE_AND_BENCHMARK_v2_8.md`, `docs/AI_LANGUAGE_BENCHMARK_MATRIX_v2_8.tsv`, `docs/adr/ADR-0009-LANGUAGE-INDEPENDENT-SEARCH.md` okumadan ilgili model/arama koduna dokunma. Lisanslı/uyumlu artefakt seçimi ayrı review+cihaz benchmark gerektirir; AI modeli yokken galeri açılır. Üzerinde deney yapılmamış modeli kurma veya varsayılan kabul etme. Android/telefon/çeviri benchmarkı **NOT RUN**.
 
 
 ## v2.9 — en güncel kararlar ve yanlış varsayımı önleyen gate
@@ -116,7 +116,7 @@ Her insan, AI veya otomatik görev yürütücüsü aynı `Worker Protocol`e tabi
 
 ## v2.9.1 kesin ilk oturum yetki sınırı
 
-DEV-00 / READ-FIRST yalnız belgeleri okuma, salt-okunur ortam incelemesi ve `docs/AGENT_WORKLOG.md` / `docs/AGENT_HANDOFF.md` kayıt güncellemesi yetkisi verir. Eski tarihli DEV-00: Git/Gradle/smoke build atıfları yürürlükte değildir. Bunlar ancak **ayrı onayla DEV-00B/DEV-01** görevlerinde yapılabilir. Teslim ZIP'i kökündeki `CODEX_DEV00_FIRST_PROMPT.txt` güncel ilk görev mesajıdır.
+DEV-00 / READ-FIRST yalnız belgeleri okuma, salt-okunur ortam incelemesi ve `docs/AGENT_WORKLOG.md` / `docs/AGENT_HANDOFF.md` kayıt güncellemesi yetkisi verir. Eski tarihli DEV-00: Git/Gradle/smoke build atıfları yürürlükte değildir. Bunlar ancak **ayrı onayla DEV-00B/DEV-01** görevlerinde yapılabilir. İlk teslimin DEV-00 promptu [kurulum arşivinde](docs/archive/setup/CODEX_DEV00_FIRST_PROMPT.txt) saklanır. Mevcut görev için güncel HANDOFF ve açık kullanıcı talimatı esas alınır.
 
 ## v2.9.3 bağımsız denetim sonrası zorunlu yetki ve kapılar
 - `docs/AUDIT_TRIAGE_v2_9_3.md` ve `docs/RT_CORRECTIONS_v2_9_3.md` güncel, **normatif teknik düzeltme** kayıtlarıdır. Eski DEV-00 build/repo ifadeleri ve “40. karar” tarihsel hatalardır; 39 onaylı karar değişmedi. `AI-LANG-01` çözümü açık.

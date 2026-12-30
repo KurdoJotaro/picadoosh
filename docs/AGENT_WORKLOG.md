@@ -1,5 +1,10 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## DOCS-CLEANUP — kurulum arşivi ve güncel proje özeti
+
+- Worker `codex-root-docs-cleanup`, salt belge düzenlemesi, taban `2f34b64f172f004c971d8a8a93a7801faf14feb1`. Eski kurulum paketi arşivlendi, HANDOFF geçmişi korundu, README ve karar özetleri mevcut PR #25 kanıtıyla eşitlendi. 39 karar, ST-01=A, P0 ve AI-LANG-01 durumu korunur.
+- Doğrulama belge bağlantıları, özgün kurulum dosyalarının byte eşliği ve Gradle test girdilerini kapsar. Derleme ve uygulama testleri bu dokümantasyon değişikliği için NOT RUN.
+
 ## PRODUCTION-MOVE-SAFETY-02 — seçili dosya kanıtı ve izole backup
 
 - Worker `codex-root-production-move-safety`, Windows terminal. Başlangıç `048123843a9b6c1f9c95ed5e460f0d8b7e03f49b`; PR #24 MERGED ve uzak main aynı SHA. T-01/T-02/T-09/T-13/T-14 ve ST-01=A kapsamı. Gerçek medya aktivasyonu kapalı.
