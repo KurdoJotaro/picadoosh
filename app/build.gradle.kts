@@ -8,6 +8,12 @@ plugins {
 android {
     namespace = "io.github.kurdojotaro.picadoosh"
     compileSdk = 35
+    // Opt-in isolated fixture instrumentation; normal Android tests still target debug.
+    testBuildType = if (providers.gradleProperty("picadoosh.st01AndroidTest").orNull == "true") {
+        "st01"
+    } else {
+        "debug"
+    }
 
     defaultConfig {
         applicationId = "io.github.kurdojotaro.picadoosh"

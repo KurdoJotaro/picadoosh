@@ -58,6 +58,27 @@ class DeveloperToolsIsolationTest {
         assertTrue(st01Strings.contains("Picadoosh ST-01 Test"))
     }
 
+    @Test
+    fun productionMoveAcceptanceEntryAndFixturePolicyAreAbsentFromRelease() {
+        val appRoot = findAppRoot()
+        val mainManifest = appRoot.resolve("src/main/AndroidManifest.xml").readText()
+        val releaseManifest = appRoot.resolve("src/release/AndroidManifest.xml")
+            .takeIf(File::isFile)?.readText().orEmpty()
+        val mainActivity = appRoot.resolve(
+            "src/main/java/io/github/kurdojotaro/picadoosh/MainActivity.kt",
+        ).readText()
+        val st01Manifest = appRoot.resolve("src/st01/AndroidManifest.xml").readText()
+        assertFalse(mainManifest.contains("St01ProductionMoveActivity"))
+        assertFalse(releaseManifest.contains("St01ProductionMoveActivity"))
+        assertFalse(mainActivity.contains("St01ProductionMoveActivity"))
+        assertFalse(mainActivity.contains("SyntheticMoveExperimentController"))
+        assertTrue(st01Manifest.contains("St01ProductionMoveActivity"))
+        assertTrue(st01Manifest.contains("St01MainActivity"))
+        assertTrue(appRoot.resolve(
+            "src/st01/java/io/github/kurdojotaro/picadoosh/St01MoveAcceptanceRuntime.kt",
+        ).isFile)
+    }
+
     private fun findAppRoot(): File {
         val workingDirectory = File(checkNotNull(System.getProperty("user.dir"))).canonicalFile
         return generateSequence(workingDirectory) { it.parentFile }

@@ -7,6 +7,8 @@
 **Önceki kayıtlar:** `yerel_akilli_galeri_proje_sartnamesi_v0_1.md`, `v0_2.md`, `v0_3.md`  
 **Geçerlilik:** Bu belge F-01–F-15 ve T-01–T-14 için nihai karar listesidir. v0.3 dosyasının 13. bölümündeki *taslak T-ID eşleştirmesi* artık geçersizdir.
 
+**Güncel ST-01 karar katmanı (2026-12-13):** Xiaomi 14T sentetik A/B karşılaştırması sonrasında kullanıcı üretim hedefi olarak **A — fotoğraf ve video için ortak `DCIM/Silinecekler/`** seçti. §24'teki ST-01=C, A/B testi için tarihsel ilk karardır; B üretim fallback'i değildir. Bu karar gerçek kişisel medya üzerinde test veya release mutasyonu onayı vermez. T-01/T-09/T-13/T-14, 39 kararın sayısı ve P0 kapıları korunur; ayrıntı ADR-0011'de.
+
 > **Mühendislik ilkesi:** Telefonun kararlılığı, orijinal fotoğraflar ve kullanıcı etiketleri, özelliklerden ve performanstan daha değerlidir. AI kendi kararıyla medya taşımaz veya silmez. Gerçek taşıma yalnızca kullanıcı tarafından açıkça başlatılır. Güvenilirliği test edilmemiş mekanizma gerçek arşivde etkinleştirilmez.
 
 ### AI-EVALUATION-01 ölçüm durumu — 2026-12-01

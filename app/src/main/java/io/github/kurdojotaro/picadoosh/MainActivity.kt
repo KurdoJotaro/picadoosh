@@ -32,7 +32,15 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
+    /** Release has no move entry until real-media activation receives separate approval. */
+    protected open val onMoveSelectedItem: ((MediaCatalogItem) -> Unit)? get() = null
+    protected open fun canMoveSelectedItem(item: MediaCatalogItem): Boolean = false
+
+    protected fun onVerifiedMoveResult() {
+        selectedMedia = null
+        refreshCatalog()
+    }
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private val categoryCatalogExecutor = Executors.newSingleThreadExecutor()
     private val catalogRequestGate = CatalogRequestGate()
@@ -104,6 +112,7 @@ class MainActivity : ComponentActivity() {
         val backupStore = SQLiteUserCategoryStore(this)
         BackupController(
             store = backupStore,
+            moveHistoryProvider = moveHistoryForBackup(this, backupStore),
             restoreTarget = backupStore,
             documentStore = AndroidBackupDocumentStore(contentResolver),
             mediaIdentityResolver = AndroidBackupMediaIdentityResolver(
@@ -147,6 +156,7 @@ class MainActivity : ComponentActivity() {
                 automaticBackupStore,
                 identityResolver,
                 InstallationIdentityStore(this)::getOrCreate,
+                moveHistoryProvider = moveHistoryForBackup(this, automaticBackupStore),
             )::assemble,
             scheduler = AutomaticBackupScheduler(this),
             publishState = { next ->
@@ -281,6 +291,8 @@ class MainActivity : ComponentActivity() {
                         categoryController.closePhotoEditor()
                         selectedMedia = null
                     },
+                    onMoveSelectedItem = onMoveSelectedItem,
+                    canMoveSelectedItem = ::canMoveSelectedItem,
                     localAiState = localAiState,
                     scanScopeState = scanScopeState,
                     onUpdateScanScope = ::updateScanScope,

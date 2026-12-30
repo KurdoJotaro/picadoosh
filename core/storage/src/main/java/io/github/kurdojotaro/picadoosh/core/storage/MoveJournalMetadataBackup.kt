@@ -131,7 +131,16 @@ private fun List<MetadataBackupRecord>.decodeJournalRecords(): List<MoveJournalR
     }
 }
 
-private object MoveJournalMetadataMapper {
+internal object MoveJournalMetadataMapper {
+    fun decodeHistory(metadata: MetadataBackupRecord): MoveJournalRecord {
+        val record = MoveJournalPortableCodec.decode(metadata.payload)
+        require(toMetadataRecord(record) == metadata)
+        return record
+    }
+
+    fun fromHistoryPayload(payload: String): MetadataBackupRecord =
+        toMetadataRecord(MoveJournalPortableCodec.decode(payload))
+
     fun toMetadataRecord(record: MoveJournalRecord): MetadataBackupRecord {
         MoveJournalRecordValidator.validate(record)
         val approval = record.approvalEvidence

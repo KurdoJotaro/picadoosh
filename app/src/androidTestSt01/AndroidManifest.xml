@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <provider
+            android:name="io.github.kurdojotaro.picadoosh.TestBackupDocumentProvider"
+            android:authorities="io.github.kurdojotaro.picadoosh.st01.test.backupdocuments"
+            tools:replace="android:authorities" />
+    </application>
+</manifest>

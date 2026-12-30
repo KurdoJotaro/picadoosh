@@ -99,6 +99,8 @@ internal fun PicadooshApp(
     onJumpToCatalogEnd: () -> Unit,
     onSelectItem: (MediaCatalogItem) -> Unit,
     onCloseViewer: () -> Unit,
+    onMoveSelectedItem: ((MediaCatalogItem) -> Unit)? = null,
+    canMoveSelectedItem: (MediaCatalogItem) -> Boolean = { false },
     localAiState: LocalAiSearchUiState,
     scanScopeState: AiScanScopeUiState,
     onUpdateScanScope: (AiScanScope) -> Unit,
@@ -226,6 +228,9 @@ internal fun PicadooshApp(
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     onEditPhotoCategories = onOpenPhotoCategoryEditor,
+                    onMoveSelectedItem = onMoveSelectedItem?.takeIf {
+                        routeSelectedItem?.let(canMoveSelectedItem) == true
+                    },
                     localAiState = localAiState,
                     scanScopeState = scanScopeState,
                     onUpdateScanScope = onUpdateScanScope,
@@ -268,6 +273,9 @@ internal fun PicadooshApp(
                     onSelectItem = onSelectItem,
                     onCloseViewer = onCloseViewer,
                     onEditPhotoCategories = onOpenPhotoCategoryEditor,
+                    onMoveSelectedItem = onMoveSelectedItem?.takeIf {
+                        routeSelectedItem?.let(canMoveSelectedItem) == true
+                    },
                     onCreateCategory = onCreateCategory,
                     onAcceptSuggestion = onAcceptCategorySuggestion,
                     onRejectSuggestion = onRejectCategorySuggestion,
@@ -673,6 +681,9 @@ private fun BackupStatus(
             ),
         )
         Text(stringResource(R.string.restore_preview_warning))
+        if (preview.moveHistoryToAdd > 0) {
+            Text(stringResource(R.string.restore_move_history_count, preview.moveHistoryToAdd))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 enabled = preview.hasApplicableChanges,
@@ -693,6 +704,9 @@ private fun BackupStatus(
                 summary.errorCount,
             ),
         )
+        if (summary.appliedMoveHistoryCount > 0) {
+            Text(stringResource(R.string.restore_move_history_count, summary.appliedMoveHistoryCount))
+        }
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
     }
     state.failure?.let { failure ->

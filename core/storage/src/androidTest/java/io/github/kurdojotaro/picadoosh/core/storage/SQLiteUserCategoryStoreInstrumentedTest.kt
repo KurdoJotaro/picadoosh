@@ -7,6 +7,16 @@ import io.github.kurdojotaro.picadoosh.core.contracts.CategoryDecision
 import io.github.kurdojotaro.picadoosh.core.contracts.CategoryDecisionKind
 import io.github.kurdojotaro.picadoosh.core.contracts.CategoryMediaIdentity
 import io.github.kurdojotaro.picadoosh.core.contracts.MediaKind
+import io.github.kurdojotaro.picadoosh.core.contracts.MetadataSnapshot
+import io.github.kurdojotaro.picadoosh.core.contracts.MetadataSnapshotReadResult
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveItemId
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveJournalRecord
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationId
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveOperationLink
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceIdentity
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveSourceRevision
+import io.github.kurdojotaro.picadoosh.core.contracts.MoveTarget
+import io.github.kurdojotaro.picadoosh.core.contracts.SafeMoveRequest
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategory
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryId
 import io.github.kurdojotaro.picadoosh.core.contracts.UserCategoryReadResult
@@ -208,6 +218,44 @@ class SQLiteUserCategoryStoreInstrumentedTest {
     }
 
     @Test
+    fun versionOneDecisionsSurviveAndRestoredMovesRemainArchived() {
+        val name = testDatabase("history")
+        val category = category("Yedek")
+        val example = decision(category.id, media(1), CategoryDecisionKind.POSITIVE_EXAMPLE)
+        SQLiteUserCategoryStore.createForTest(context, name, databaseVersion = 1).use { store ->
+            assertEquals(UserCategoryWriteResult.Applied, store.createWithPositiveExample(category, example))
+        }
+        val historical = MoveJournalMetadataMapper.toMetadataRecord(MoveJournalRecord.initial(
+            SafeMoveRequest(
+                MoveOperationLink(MoveOperationId("history-only")),
+                MoveSourceIdentity(MoveItemId("external_primary:1"),
+                    "content://media/external_primary/images/media/1", "external_primary", 1),
+                MoveSourceRevision("test.jpg", "Pictures/", 10, 1, 1),
+                MoveTarget("external_primary", "DCIM/Silinecekler/", "test.jpg"),
+            ), 1, "other-installation",
+        ))
+        val codec = EncryptedMetadataSnapshotCodec()
+        val password = "synthetic-history-test".toCharArray()
+        val incoming = try {
+            val encrypted = codec.encrypt(MetadataSnapshot(1, 1, "other-installation", listOf(historical)), password)
+            (codec.decrypt(encrypted, password) as MetadataSnapshotReadResult.Success).snapshot
+        } finally {
+            password.fill('\u0000')
+        }
+        SQLiteUserCategoryStore.createForTest(context, name).use { store ->
+            val planner = UserCategoryRestorePlanner(store)
+            val plan = (planner.preview(incoming, emptySet()) as UserCategoryRestorePlanResult.Ready).plan
+            assertEquals(emptyList<Any>(), store.readArchivedMoveHistory())
+            assertEquals(UserCategoryRestoreApplyResult.Applied(0, 0, 1), store.applyRestorePlan(plan))
+            assertEquals(listOf(historical), store.readArchivedMoveHistory())
+            val repeat = (planner.preview(incoming, emptySet()) as UserCategoryRestorePlanResult.Ready).plan
+            assertEquals(0, repeat.appliedCount)
+            assertEquals(1, repeat.unchangedCount)
+            assertEquals(listOf(example), (store.readAll() as UserCategoryReadResult.Success).snapshot.decisions)
+        }
+    }
+
+    @Test
     fun unknownSchemaVersionIsRejectedWithoutDeletingDatabase() {
         val name = testDatabase("schema")
         SQLiteUserCategoryStore.createForTest(context, name).use { store ->
@@ -221,7 +269,7 @@ class SQLiteUserCategoryStoreInstrumentedTest {
             )
         }
         val databaseFile = context.getDatabasePath(name)
-        SQLiteUserCategoryStore.createForTest(context, name, databaseVersion = 2).use { newer ->
+        SQLiteUserCategoryStore.createForTest(context, name, databaseVersion = 3).use { newer ->
             assertEquals(UserCategoryReadResult.Failure, newer.readAll())
         }
 

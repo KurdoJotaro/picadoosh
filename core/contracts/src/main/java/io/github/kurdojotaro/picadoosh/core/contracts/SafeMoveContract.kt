@@ -125,6 +125,7 @@ enum class MoveOperationOutcome {
 }
 
 enum class MoveFailureReason {
+    INTERRUPTED_BEFORE_DISPATCH,
     USER_DECLINED,
     WRITE_AUTHORIZATION_DENIED,
     PRECONDITION_FAILED,
@@ -160,6 +161,7 @@ data class MovePreconditions(
 }
 
 sealed interface MoveEvent {
+    data class InterruptedBeforeDispatch(override val scope: MoveScope) : MoveEvent
     val scope: MoveScope
 
     data class UserApprovalRecorded(
@@ -296,6 +298,12 @@ object SafeMoveStateMachine {
         if (event.scope != state.scope) {
             throw InvalidMoveTransition("Move event belongs to a different operation or item")
         }
+
+        if (event is MoveEvent.InterruptedBeforeDispatch &&
+            state.phase in setOf(MoveItemPhase.AWAITING_USER_APPROVAL,
+                MoveItemPhase.AWAITING_WRITE_AUTHORIZATION, MoveItemPhase.AWAITING_PRECONDITION_CHECK,
+                MoveItemPhase.AWAITING_JOURNAL, MoveItemPhase.PRE_UPDATE_JOURNALED)
+        ) return state.failed(MoveFailureReason.INTERRUPTED_BEFORE_DISPATCH)
 
         return when (state.phase) {
             MoveItemPhase.AWAITING_USER_APPROVAL -> state.recordUserApproval(event)

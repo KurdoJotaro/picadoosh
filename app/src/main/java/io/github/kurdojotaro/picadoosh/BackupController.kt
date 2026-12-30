@@ -60,9 +60,10 @@ data class BackupRestorePreviewUi(
     val unchangedCount: Int,
     val conflictCount: Int,
     val reviewNeededCount: Int,
+    val moveHistoryToAdd: Int = 0,
 ) {
     val hasApplicableChanges: Boolean
-        get() = categoriesToAdd + decisionsToAdd > 0
+        get() = categoriesToAdd + decisionsToAdd + moveHistoryToAdd > 0
 }
 
 data class BackupRestoreSummary(
@@ -70,6 +71,7 @@ data class BackupRestoreSummary(
     val appliedDecisionCount: Int,
     val skippedCount: Int,
     val errorCount: Int,
+    val appliedMoveHistoryCount: Int = 0,
 )
 
 data class BackupUiState(
@@ -142,6 +144,8 @@ class BackupSnapshotAssembler(
     private val mediaIdentityResolver: BackupMediaIdentityResolver,
     private val installationIdProvider: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
+    private val moveHistoryProvider: (Long, String) ->
+        List<io.github.kurdojotaro.picadoosh.core.contracts.MetadataBackupRecord>? = { _, _ -> emptyList() },
 ) {
     fun assemble(): BackupSnapshotAssemblyResult {
         val current = when (val read = store.readAll()) {
@@ -156,11 +160,13 @@ class BackupSnapshotAssembler(
                 return BackupSnapshotAssemblyResult.MediaScopeChanged
             BackupMediaProofResult.Failure -> return BackupSnapshotAssemblyResult.Failure
         }
+        val timestamp = now()
+        val installationId = installationIdProvider()
         val snapshot = when (
             val result = UserCategorySnapshotService(store).createSnapshot(
                 snapshot = current,
-                createdAtEpochMillis = now(),
-                sourceInstallationId = installationIdProvider(),
+                createdAtEpochMillis = timestamp,
+                sourceInstallationId = installationId,
                 contentHashesByStableKey = proofs,
             )
         ) {
@@ -169,8 +175,15 @@ class BackupSnapshotAssembler(
             UserCategorySnapshotResult.StorageFailure,
             -> return BackupSnapshotAssemblyResult.Failure
         }
+        val moveHistory = moveHistoryProvider(timestamp, installationId)
+            ?: return BackupSnapshotAssemblyResult.Failure
+        val combined = try {
+            snapshot.copy(records = snapshot.records + moveHistory)
+        } catch (_: IllegalArgumentException) {
+            return BackupSnapshotAssemblyResult.Failure
+        }
         return BackupSnapshotAssemblyResult.Success(
-            snapshot = snapshot,
+            snapshot = combined,
             summary = BackupExportSummary(
                 categoryCount = current.categories.size,
                 decisionCount = current.decisions.size,
@@ -196,11 +209,14 @@ class BackupController(
     private val codec: EncryptedMetadataSnapshotCodec = EncryptedMetadataSnapshotCodec(),
     private val now: () -> Long = System::currentTimeMillis,
     private val executor: Executor = Executors.newSingleThreadExecutor(),
+    private val moveHistoryProvider: (Long, String) ->
+        List<io.github.kurdojotaro.picadoosh.core.contracts.MetadataBackupRecord>? = { _, _ -> emptyList() },
     private val snapshotAssembler: BackupSnapshotAssembler = BackupSnapshotAssembler(
         store,
         mediaIdentityResolver,
         installationIdProvider,
         now,
+        moveHistoryProvider,
     ),
 ) : AutoCloseable {
     private val closed = AtomicBoolean(false)
@@ -397,6 +413,7 @@ class BackupController(
                             restoreSummary = BackupRestoreSummary(
                                 appliedCategoryCount = result.categoryCount,
                                 appliedDecisionCount = result.decisionCount,
+                                appliedMoveHistoryCount = result.moveHistoryCount,
                                 skippedCount = plan.skippedCount,
                                 errorCount = 0,
                             ),
@@ -505,6 +522,7 @@ private fun UserCategoryRestorePlan.toUiPreview() = BackupRestorePreviewUi(
     unchangedCount = unchangedCount,
     conflictCount = conflictEntityIds.size,
     reviewNeededCount = reviewEntityIds.size,
+    moveHistoryToAdd = moveHistoryToAdd.size,
 )
 
 internal fun CategoryDecision.backupEntityId(): String = listOf(

@@ -681,6 +681,7 @@ internal data class AutomaticBackupRuntime(
                 store,
                 resolver,
                 InstallationIdentityStore(appContext)::getOrCreate,
+                moveHistoryProvider = moveHistoryForBackup(appContext, store),
             )
             return AutomaticBackupRuntime(
                 AutomaticBackupEngine(

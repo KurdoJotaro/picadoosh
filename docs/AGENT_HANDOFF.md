@@ -1,5 +1,71 @@
 # AGENT HANDOFF — Tek güncel devir teslim kaydı
 
+## PRODUCTION-MOVE-UNDO-01 — PR #24 son inceleme
+
+- JPEG/MP4 fiziksel Move/Undo, `115d460` disposable API 35 kabulünde **PASS**, exact kimlik, owner, hash, dört terminal journal kaydı ve iki ayrı Undo bağlantısı salt okunur doğrulandı. Önceki yazma testi tekrar edilmedi.
+- Aynı süreçte ekran kapanışı önceki denemenin kapsamına bağlı mutasyonsuz sonlandırma kullanır. Aktif dispatch üzerinde yazma veya tekrar yetkisi oluşturmaz. T-02 tetikleyicisi UI yaşam döngüsünden ayrıldı. ST-01=A ve kapalı gerçek medya aktivasyonu korunur.
+- Galeri yenilemesi artık Activity sonucu ile `onResume` arasındaki iptal yarışına takılmaz. Disposable API 35 son koşu **5/5 PASS**. Kontrollü başarı sonucu ile Galeri/Viewer dönüşü, gerçek JPEG decode ve MP4 hazırlığı doğrulandı. Fixture hash, konum ve revizyonu değişmedi.
+- **341/341 JVM**, debug/release/ST-01 APK, ST-01 Android-test APK, release AAB ve lint PASS. Bu tur yeni fiziksel yazma, gerçek otomatik yedek dosyası üretimi ve power-loss NOT RUN. PR #24 inceleme için güncellenir. Merge ve release aktivasyonu kapalıdır.
+
+## PRODUCTION-MOVE-UNDO-01 — restart ve yedek entegrasyonu
+
+- Önceki checkpoint'teki dispatch öncesi kilit ve journal yedeği için uygulama eklendi. Replay ve sürüm kontrolü dispatch yapılmayan önceki oturumu terminale alır. İşaretlenmiş dispatch salt okunur uzlaştırmada kalır. Yedekten gelen journal yalnız geçmiş olarak kategori veritabanına atomik eklenir. Etkin journal, izin ve Undo yetkisi restore edilmez.
+- Eski Xiaomi ST-01 kabulü tekrar edilmedi. Gerçek medya aktivasyonu ve merge kapalı.
+- 339/339 JVM, build/lint, API 35 SQLite/restore 21/21 ve ürün önizlemesi/reddi 3/3 PASS. Kontrollü ölüm ve yeni süreçte SQLite doğrulaması PASS. Kullanıcı kabulü yalnız disposable AVD'de Galeri/Viewer → ürün taşıma ekranı → uygulama ve Android onayı → doğrulanmış taşıma → ayrı onaylı Undo için bekliyor. Eski debug deney ekranı bu kabulün parçası değildir.
+
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 güncel güvenli durum
+
+- Görev dalı `task/PRODUCTION-MOVE-UNDO-01`, çalışma tabanı `72c0b12aefc20dc4d79d07545e527e3276b1399a`. Önceki ST-01 Galeri→`SyntheticMoveExperimentController` yönlendirmesi geri alındı. Yeni `.st01` Viewer girişi exact JPEG/MP4 fixture'ı `ProductionMoveController`/ortak oturum+koordinatör+SQLite journal üzerinden hazırlıyor; release/normal debug'da Move girişi yok. Test-only policy/preparation/update bağlayıcısı üretim `ProductionMovePolicy` yerine geçmez; üretim policy ve adapter'ları katı kalır.
+- Exact disposable API35 üzerinde yeni ürün bağlantısının salt-okunur ekran, JPEG+MP4 fixture ve sistem reddi/journal no-dispatch testleri final yeniden koşuda `3/3 PASS`; Gradle final matrisi `338/338 JVM`, debug/release/st01 APK, release AAB, Android-test APK ve lint `PASS` (app lint `0 hata/24 uyarı/3 hint`). Gerçek provider update, yeni ürün Move/Undo kullanıcı onayları, process death, power-loss **NOT RUN**. Eski Xiaomi ST-01 kabulü yeni ürün entegrasyonunun PASS kanıtı değildir.
+- **Gerçek engeller:** Şifreli mevcut backup yalnız kategori/karar verisini içerir ve `MOVE_JOURNAL` restore'u reddeder; başka kurulumdan Undo yetkisi uydurulamaz. Process death sonrası dispatch öncesi journal `PENDING` kaydı güvenli otomatik tekrar olmadan kalır ve şu an sonlandırılamaz. Release gerçek-medya aktivasyonu kapalı; T-14/SEC/FOL/NEG kapıları tamamlanmadı. Push/PR/merge yok; korunan AVD/Xiaomi/kişisel medya kullanılmadı.
+
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 disposable Android hedefli doğrulama
+
+- Tek hedef `emulator-5554` exact AVD `Picadoosh-DEV04-Disposable-API35-20261121` / API 35 olarak doğrulandı; aynı anda bağlı Xiaomi 14T'ye hiçbir komut yöneltilmedi. `core:storage` sahte-provider ve intercepted production adapter instrumentation testleri **10/10 PASS**; gerçek provider mutasyonu bu testlerde yoktur.
+- Ayrı `.st01` test APK'sı (84.775.035 B, SHA-256 `180B4F8119CFB5FCB8A4064F954EF2E514A4DC5A3CD222413DC591D6CCE41054`) yalnız disposable AVD'ye `install -r` ile kuruldu. UID: fixture-owner `10210`, ana Picadoosh `10220`, ST-01 `10223`. Exact JPEG `1000000019` ve MP4 `1000000023` kaynak klasörlerinde; owner/230 B/948 B ve cihaz içi SHA-256 sırasıyla `0893A95C6D8FF3ABCAB02C54E6334D556112C79EECCA27A38086E32CA8D3F837`, `7A6F4A6BE9151EB772ACFD21852FF39E582A2362FAB60D3A85D75FC30F532DF9` doğrulandı.
+- Galeri Viewer üzerinden uygulama ve Android onaylı gerçek sentetik A→Undo akışı için kullanıcı ekran kabulü bekleniyor; sonuç henüz `NOT RUN`. Release mutasyonu, production UI/backup/T-14 kapıları kapalı. Push/PR/merge yok.
+
+## 2026-12-15 — ST-01 ürün-girişli sentetik kabul bağlantısı (Android yürütümü açık)
+
+- Yalnız `io.github.kurdojotaro.picadoosh.st01` **debuggable** varyantında Gallery Viewer seçili öğeden ayrı sentetik deney ekranına geçiş eklendi. Giriş exact seçili URI ve türü taşır; keşif bilinen fixture sahibini/kimliğini/SHA'yı doğrular, URI eşleşmezse kapalı kalır. Bu girişte tarihsel B hedefi gösterilmez; yalnız onaylı A yolu seçilebilir. Recovery listesi seçili URI ile sınırlandırılır. Release ve normal debug sürümünde Viewer taşıma düğmesi yoktur.
+- Güncel birleşik matris `335/335 JVM PASS`; debug/release/st01 APK, release AAB, Android-test APK ve debug/release lint `PASS` (her lint raporunda 0 hata/24 uyarı). Release manifestinde yalnız mevcut üç medya okuma izni, `allowBackup=false`, DeveloperToolsActivity yok; st01 manifestinde ayrı test etkinliği ve `debuggable=true` var. ADB bağlı cihaz yok; gerçek Android Move/Undo, sistem onayı, Viewer/Back ve FOL/SEC/NEG kabulü `NOT RUN`. Üretim controller'ı hâlâ release UI'ye bağlı değildir; T-14 ve ADR-0012 release kapıları açık. Push/PR/merge yok.
+- Son artefakt SHA-256: debug `2E9551F69CDF190792EF1FDDE65BC6EB707A299689C4B9F30988C539FEBFA958` (85.053.970 B); release unsigned `2CDBFF9FF0BC12064F95C477E8341143068384A23A34CE225B769955D90A0F77` (76.038.500 B); st01 `180B4F8119CFB5FCB8A4064F954EF2E514A4DC5A3CD222413DC591D6CCE41054` (84.775.035 B); AAB `6F036FB669DF2F663E738879F6C33460293457EDAE1F4F02D24A544DD1D315BA` (30.184.316 B). Bunlar Android kullanıcı kabulü değildir.
+- `MoveJournalMetadataBackup` üretim kayıtlarında sentetik SHA kanıtı olmadığından medya kimliğini `INCOMPLETE_IDENTITY` olarak işaretler. Journal'ın mevcut kategori/karar şifreli yedeğine güvenle eklenmesi ve başka kurulumda Undo yetkisi sayılmaması henüz tasarlanıp doğrulanmadı. T-02 tetikleyicisi ürün controller callback'i bağlanana kadar aktif değildir; bu iki kapı açık kalır.
+
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 aynı medya için belirsiz işlem kapısı
+
+- R1–R4 düzeltme commit'i `c0f30de4c5b7c195e3ade34a150ed98476c9ad87` üzerinde korundu. Üretim forward hazırlığı artık journal'ı doğrular; aynı volume+MediaStore ID için `PENDING` veya `UNKNOWN` kayıt varken yeni işlem hazırlamaz. Hedefli `ProductionMovePreparationTest` ve `:app:compileDebugKotlin` `PASS`.
+- Üretim controller taslağı yalnız derlendi; hiçbir `MainActivity`/release UI çağrısı yok ve gerçek medya mutasyonu kapalı. Android sonuç callback'i exact `MoveScope` gerektirir; mevcut state'den yeni işlemin scope'unu türeterek eski onayı kullanamaz. Controller ürün akışı, Android gerçek sağlayıcı Move/Undo ve backup bağlantısı `NOT RUN`/açık. Bu kontrol tek başına çift dispatch için tam Android kanıtı değildir.
+- Bu oturumda ADB ilk denemede başlatılamadı; güvenli terminal erişimiyle tekrar denendiğinde bağlı cihaz listesi boştu. Exact disposable AVD testleri `NOT RUN`. Korunan AVD/Xiaomi veya kişisel medya kullanılmadı. PR/merge yok; full final matris henüz çalıştırılmadı.
+
+## 2026-12-15 — PRODUCTION-MOVE-UNDO-01 R1–R4 güvenlik düzeltmesi, ürün akışı açık
+
+- `task/PRODUCTION-MOVE-UNDO-01` üzerinde önceki `db84912070476ddf328515590419665f2a6818e0` checkpoint'i korundu. Target sorgusunda okunamayan satır artık boş/COMPLETE sayılmıyor. Ayrı üretim metadata bağlayıcısı Images, Video ve Files için aynı fiziksel ad/path sorgusunu ve iki tam medya iznini gerektiriyor; Files/collection uyuşmazlığı kapalı. Undo, doğrulanmış önceki postflight volume version/generation ile eşleşiyor. Yalnız kesin mutasyonsuz kullanıcı/sistem reddinden sonra yeni işlem ID ve onaylarla Undo hazırlanabiliyor.
+- Hedefli contracts JVM ve storage Android-test derlemesi `PASS`; yeni Android testlerinin cihazda yürütümü `NOT RUN` (bu oturumda ADB cihazı yok). Önceki `334/334 JVM` ve `2/2` intercepted Android kanıtı tarihsel, yeni kodun final matrisi değildir.
+- Ürün UI/controller, gerçek provider sentetik Move/Undo, backup/metadata bağlantısı ve FOL/SEC/NEG/T-14 kapanışı açık. Release mutation kapalı; kişisel medya, korunan AVD/Xiaomi, model, indeks ve kararlar değiştirilmedi. Push/PR/merge yok. Sonraki adım exact disposable AVD üzerinde hedefli testler, ardından ürün akışı ve final güvenlik matrisi.
+
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 Android bağlayıcı checkpoint'i
+
+- Üretim Android `createWriteRequest` ve tek `RELATIVE_PATH` adaptörü sentetik adaptörden ayrı eklendi. Her ikisi üretim politikasını yeniden doğrular; bilinen fixture sahibi ve sentetik SHA kanıtı reddedilir. Uygulama `src/main`/release içinde bu adaptörün çağrısı veya gerçek medya Move/Undo UI'si **yoktur**; aktivasyon kapalıdır.
+- Exact disposable `Picadoosh-DEV04-Disposable-API35-20261121`, API 35, tek `emulator-5554` doğrulandı. Android bağlayıcı testi sahte isteği/güncellemeyi yakalayarak `2/2 PASS` verdi; gerçek MediaStore provider mutasyonu ve GUI kabulü `NOT RUN`. Korunan AVD/Xiaomi/gerçek medya kullanılmadı.
+- Son kodla `334/334 JVM PASS`; debug/release/st01 APK, release AAB, Android-test APK ve debug/release lint `PASS` (`0 error / 29 warning / 3 hint`). Release manifestinde yeni izin, INTERNET, geniş depolama veya geliştirici ekranı yok; release APK unsigned. Bu testler henüz ürün Move/Undo akışını kanıtlamaz.
+- **Açık engel:** mevcut ayrı UID'li fixture üretim politikası tarafından bilinçli reddedilir. Sentetik kanıtı üretim yetkisi sayan gevşetme uygulanmadı. Ürün UI/controller, gerçek sağlayıcı üzerinde yalnız güvenli sentetik kabul yöntemi, otomatik metadata/backup bağlantısı, FOL/SEC/NEG kapanışı, T-14 ve kullanıcı kabulü eksik. PR/merge/release aktivasyonu yapılmaz.
+
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 ikinci güvenli checkpoint
+
+- Saf Kotlin üretim hazırlığı exact seçili öğeyi ve volume/revision/owner bilgisini salt okunur yeniden sorgular; tam medya görünürlüğü ve boş hedef çakışma sorgusu ister. Undo yalnız güçlü preflight/postflight kanıtlı başarılı **üretim** geçmişine bağlanır; eski sentetik kayıt üretim Undo yetkisi değildir.
+- Foreground oturum sözleşmesi onay/ret ve exact scope sistem sonucunu ayırır. Sistem callback'i yazma çağırmaz; dispatch ayrı arka plan adımıdır. Eski süreç onayı, ikinci callback ve yanlış scope kapalıdır.
+- Hedefli güncel sözleşme regresyonu `24/24 PASS` (üretim 13, mevcut coordinator 11); yeni Android testi/GUI/gerçek provider mutasyonu `NOT RUN`. `adb devices -l` üzerinde bağlı cihaz yoktu. Release mutasyonu hâlâ kapalı, ürün UI/Android adaptörü bağlı değil, PR/merge hazır değil. Korunan cihaz, medya ve diğer worktree'lere dokunulmadı.
+- Sonraki iş: üretim Android bağlantısını sentetik allowlist'ten ayrı kurmak, ürün önizleme/geçmiş/Undo arayüzünü bağlamak, disposable AVD'de gerçek sentetik kabulü ve final matrisi tamamlamak. Android test için exact disposable AVD kullanıcı tarafından açılmalıdır; release aktivasyonu ayrı kabul gerektirir.
+
+## 2026-12-13 — PRODUCTION-MOVE-UNDO-01 başlangıç / güvenli checkpoint
+
+- `origin/main=721bc5178512e6ab49a9a69caeb9a769a29813bd` PR #23 squash içeriğiyle doğrulandı; ayrı `task/PRODUCTION-MOVE-UNDO-01` worktree oluşturuldu. Diğer worktree'ler korunuyor.
+- Kullanıcı **ST-01=A** nihai hedefini seçti: fotoğraf/video için `DCIM/Silinecekler/`. B tarihsel karşılaştırmadır; release gerçek-medya mutasyonu kapalıdır. ADR-0011, plan ve DAG güncel karar katmanını içerir.
+- Tek öğe koordinatöründe politika enjeksiyonu ve eski süreç onayı/dispatch reddi eklendi; varsayılan sentetik allowlist korunuyor. Ayrı üretim seçim/onay sözleşmesi A hedefi, exact URI/ID/volume, owner ve revision gerektiriyor. Android write adapter **yalnız sentetik allowlist** ile kaldı. **Bu çekirdek hazırlık henüz ürün UI'sine veya üretim Android mutasyon adaptörüne bağlanmadı; gerçek Move/Undo akışı tamamlanmış değildir.**
+- Hedefli JVM `17/17 PASS` (policy 4, selection 2, coordinator 11); debug/release Kotlin derlemesi `PASS`. Yeni Android instrumentation, APK/AAB, lint ve kullanıcı GUI kabulü `NOT RUN`. Sonraki adım ürün seçimi→iki onay→journal→tek update→postflight/Undo bağlantısını release kapalı tutarak tamamlamak; ancak sonrasında exact disposable sentetik Android testlerini yürütmek. PR/merge için henüz hazır değil.
+- T-14 gerçek medya, release aktivasyonu, kontrollü process-death/reboot/power-loss ve açık FOL/SEC/NEG kapıları `NOT RUN/OPEN`; kullanıcı kabulünden önce merge yapılmaz. Taslak üretim fingerprint kararı ADR-0012'dedir; sentetik SHA kanıtı üretim byte bütünlüğü yerine geçmez.
+
 ## 2026-12-04 — ST-01 / M0-FOLDER-01 checkpoint
 
 - Xiaomi 14T / Android 15 synthetic acceptance: JPEG/MP4 A and B Move/Undo, app cancel, system denial and physical visibility are `USER-VERIFIED PASS`.

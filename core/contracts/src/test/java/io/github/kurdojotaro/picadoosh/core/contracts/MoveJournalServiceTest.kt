@@ -209,15 +209,38 @@ class MoveJournalServiceTest {
     }
 
     @Test
+    fun `restart closes only replay verified undispatched rows and rejects stale dispatch`() {
+        var row = service.create(request, 1, "session-1").appliedRecord()
+        row = service.apply(row, MoveEvent.UserApprovalRecorded(row.scope, true), 2)
+        row = service.apply(row, MoveEvent.WriteAuthorizationRecorded(row.scope, true), 3)
+        val liveScan = service.finalizeInterruptedBeforeDispatch("session-1", 4)
+            as MoveRecoveryScanResult.Available
+        assertEquals(MoveItemOutcome.PENDING, liveScan.assessments.single().safeOutcome)
+        val restarted = MoveJournalService(store)
+        val scan = restarted.finalizeInterruptedBeforeDispatch("next-session", 4)
+            as MoveRecoveryScanResult.Available
+        assertEquals(MoveRecoveryDisposition.TERMINAL, scan.assessments.single().disposition)
+        val recovered = (restarted.read(row.scope) as MoveJournalLookupResult.Found).record
+        assertEquals(MoveFailureReason.INTERRUPTED_BEFORE_DISPATCH, recovered.failureReason)
+        assertEquals(null, recovered.updateDispatchedAtEpochMillis)
+        assertEquals(MoveJournalMutationResult.Conflict,
+            service.transition(row.scope, row.recordVersion, MoveEvent.UpdateDispatched(row.scope),
+                5, "session-1"))
+        assertEquals(scan, restarted.finalizeInterruptedBeforeDispatch("next-session", 6))
+    }
+
+    @Test
     fun `dispatch marker after restart is classified unknown and requires reconciliation`() {
         val dispatched = service.advanceToDispatched()
-        val scan = MoveJournalService(store).classifyRecovery("new-session")
+        val scan = MoveJournalService(store).finalizeInterruptedBeforeDispatch("new-session", 10)
             as MoveRecoveryScanResult.Available
         val assessment = scan.assessments.single()
 
         assertEquals(MoveItemPhase.UPDATE_DISPATCHED, dispatched.phase)
         assertEquals(MoveRecoveryDisposition.RECONCILIATION_REQUIRED, assessment.disposition)
         assertEquals(MoveItemOutcome.UNKNOWN, assessment.safeOutcome)
+        assertEquals(dispatched,
+            (service.read(dispatched.scope) as MoveJournalLookupResult.Found).record)
     }
 
     @Test

@@ -40,6 +40,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -216,11 +217,81 @@ class SQLiteMoveJournalStoreInstrumentedTest {
     }
 
     @Test
+    fun terminateTestProcessAfterPersistingBothDispatchBoundaries() {
+        val (before, after) = processDeathDatabases() ?: return
+        require(listOf(before, after).none { context.getDatabasePath(it).exists() })
+        val beforeStore = SQLiteMoveJournalStore.createForTest(context, before)
+        val beforeService = MoveJournalService(beforeStore)
+        val record = beforeService.create(request, 1, "session-1", approval).appliedRecord()
+        beforeService.apply(record, MoveEvent.UserApprovalRecorded(record.scope, true), 2)
+        val afterStore = SQLiteMoveJournalStore.createForTest(context, after)
+        MoveJournalService(afterStore).advanceToDispatched()
+        // The host starts a new runner after observing this intentional process kill.
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    @Test
+    fun verifyBothDispatchBoundariesAfterTestProcessDeath() {
+        val (before, after) = processDeathDatabases() ?: return
+        try {
+            require(listOf(before, after).all { context.getDatabasePath(it).exists() })
+            SQLiteMoveJournalStore.createForTest(context, before).use { store ->
+                val scan = MoveJournalService(store).finalizeInterruptedBeforeDispatch("new-session", 10)
+                    as MoveRecoveryScanResult.Available
+                assertEquals(MoveRecoveryDisposition.TERMINAL, scan.assessments.single().disposition)
+                assertEquals(MoveItemOutcome.FAILED, scan.assessments.single().safeOutcome)
+            }
+            SQLiteMoveJournalStore.createForTest(context, after).use { store ->
+                val scan = MoveJournalService(store).finalizeInterruptedBeforeDispatch("new-session", 10)
+                    as MoveRecoveryScanResult.Available
+                assertEquals(MoveRecoveryDisposition.RECONCILIATION_REQUIRED, scan.assessments.single().disposition)
+                assertEquals(MoveItemOutcome.UNKNOWN, scan.assessments.single().safeOutcome)
+            }
+        } finally {
+            context.deleteDatabase(before)
+            context.deleteDatabase(after)
+        }
+    }
+
+    private fun processDeathDatabases(): Pair<String, String>? {
+        val token = InstrumentationRegistry.getArguments().getString("moveRecoveryToken")
+        assumeTrue("Run as a host-driven two-process test", token != null)
+        if (token == null) return null
+        require(token.matches(Regex("[a-f0-9]{32}")))
+        val prefix = SQLiteMoveJournalStore.TEST_DATABASE_PREFIX + token
+        return "${prefix}_before.db" to "${prefix}_after.db"
+    }
+
+    @Test
+    fun restartRetiresUndispatchedConsentAndReleasesTheExactItem() {
+        var service = MoveJournalService(newStore())
+        var row = service.create(request, 1, "old-session", approval).appliedRecord()
+        row = service.apply(row, MoveEvent.UserApprovalRecorded(row.scope, true), 2)
+        val next = request.copy(operation = MoveOperationLink(MoveOperationId("fresh-after-restart")))
+        assertEquals(MoveJournalMutationResult.Conflict,
+            service.create(next, 3, "old-session", approval.copy(request = next)))
+        closeStore()
+
+        service = MoveJournalService(newStore())
+        val scan = service.finalizeInterruptedBeforeDispatch("new-session", 4)
+            as MoveRecoveryScanResult.Available
+        assertEquals(MoveRecoveryDisposition.TERMINAL, scan.assessments.single().disposition)
+        val retired = (service.read(row.scope) as MoveJournalLookupResult.Found).record
+        assertEquals(MoveItemOutcome.FAILED, retired.itemOutcome)
+        assertEquals(null, retired.updateDispatchedAtEpochMillis)
+        assertEquals(MoveJournalMutationResult.Conflict,
+            service.transition(row.scope, row.recordVersion,
+                MoveEvent.WriteAuthorizationRecorded(row.scope, true), 5, "old-session"))
+        assertTrue(service.create(next, 6, "new-session", approval.copy(request = next))
+            is MoveJournalMutationResult.Applied)
+    }
+
+    @Test
     fun dispatchedRecordReopensAsUnknownReconciliationRequired() {
         val dispatched = MoveJournalService(newStore()).advanceToDispatched()
         closeStore()
 
-        val scan = MoveJournalService(newStore()).classifyRecovery("new-session")
+        val scan = MoveJournalService(newStore()).finalizeInterruptedBeforeDispatch("new-session", 10)
             as MoveRecoveryScanResult.Available
         val assessment = scan.assessments.single()
         assertEquals(MoveItemPhase.UPDATE_DISPATCHED, dispatched.phase)

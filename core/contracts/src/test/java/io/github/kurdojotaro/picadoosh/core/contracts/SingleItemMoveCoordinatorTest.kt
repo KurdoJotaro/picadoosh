@@ -7,6 +7,40 @@ import org.junit.Test
 
 class SingleItemMoveCoordinatorTest {
     @Test
+    fun closureAtDispatchBoundaryRetiresOnlyUndispatchedOperation() {
+        val harness = Harness()
+        harness.authorize()
+        val scope = harness.approval.request.scope
+        assertTrue(harness.coordinator.executeAuthorized(scope, fullPermission) { false }
+            is MoveCoordinatorResult.Blocked)
+        val retired = (harness.journal.read(scope) as MoveJournalLookupResult.Found).record
+        assertEquals(MoveFailureReason.INTERRUPTED_BEFORE_DISPATCH, retired.failureReason)
+        assertEquals(null, retired.updateDispatchedAtEpochMillis)
+        assertTrue(harness.coordinator.recordSystemAuthorization(scope, true) is MoveCoordinatorResult.Blocked)
+        assertTrue(harness.execute() is MoveCoordinatorResult.Blocked)
+        assertEquals(0, harness.updater.calls)
+        assertEquals(0, harness.backupRequests)
+    }
+
+    @Test
+    fun verifiedDispatchRequestsBackupEvenWhenScreenClosesDuringUpdate() {
+        val harness = Harness()
+        harness.authorize()
+        val scope = harness.approval.request.scope
+        var screenOpen = true
+        harness.updater.behavior = UpdateBehavior.MOVE
+        harness.updater.afterDispatch = { screenOpen = false }
+        assertTrue(harness.coordinator.executeAuthorized(scope, fullPermission) { screenOpen }
+            is MoveCoordinatorResult.Succeeded)
+        assertEquals(false, screenOpen)
+        assertEquals(1, harness.backupRequests)
+        harness.coordinator.retireOwnedUndispatched(scope)
+        assertTrue(harness.execute() is MoveCoordinatorResult.Blocked)
+        assertEquals(1, harness.backupRequests)
+        assertEquals(1, harness.updater.calls)
+    }
+
+    @Test
     fun userAndSystemDenialsNeverDispatch() {
         val harness = Harness()
         assertTrue(harness.coordinator.recordUserDecision(harness.approval, false) is MoveCoordinatorResult.UserDeclined)
@@ -110,6 +144,27 @@ class SingleItemMoveCoordinatorTest {
     }
 
     @Test
+    fun authorizationAndDispatchFromOldProcessCannotBeReused() {
+        val awaiting = Harness("awaiting-restart")
+        awaiting.coordinator.recordUserDecision(awaiting.approval, true)
+        val newProcessBeforeGrant = awaiting.coordinatorFor("new-process")
+        assertTrue(
+            newProcessBeforeGrant.recordSystemAuthorization(awaiting.approval.request.scope, true) is
+                MoveCoordinatorResult.Blocked,
+        )
+        assertEquals(0, awaiting.updater.calls)
+
+        val authorized = Harness("authorized-restart")
+        authorized.authorize()
+        val newProcessBeforeDispatch = authorized.coordinatorFor("new-process")
+        assertTrue(
+            newProcessBeforeDispatch.executeAuthorized(authorized.approval.request.scope, fullPermission) is
+                MoveCoordinatorResult.Blocked,
+        )
+        assertEquals(0, authorized.updater.calls)
+    }
+
+    @Test
     fun restartAfterDispatchRequiresReadOnlyReconciliationNotAnotherUpdate() {
         val harness = Harness()
         harness.authorize()
@@ -208,6 +263,7 @@ class SingleItemMoveCoordinatorTest {
         val metadata = CoordinatorMetadata()
         val updater = CoordinatorUpdater(metadata)
         var writeAccess = true
+        var backupRequests = 0
         private var tick = 100L
         val candidate = SyntheticFixtureCandidate(
             fixture = M0SyntheticMovePolicy.image,
@@ -240,6 +296,7 @@ class SingleItemMoveCoordinatorTest {
             updater,
             nowEpochMillis = { tick++ },
             processSessionId = session,
+            onVerifiedMutation = { backupRequests++ },
         )
 
         fun authorize() {
@@ -275,9 +332,11 @@ private class CoordinatorUpdater(
     var calls = 0
     var behavior = UpdateBehavior.ZERO
     var approvalOverride: MoveApprovalEvidence? = null
+    var afterDispatch: () -> Unit = {}
 
     override fun update(approval: MoveApprovalEvidence): ExactUpdateResult {
         calls++
+        afterDispatch()
         val effectiveApproval = approvalOverride ?: approval
         return when (behavior) {
             UpdateBehavior.ZERO -> ExactUpdateResult.Returned(0)
