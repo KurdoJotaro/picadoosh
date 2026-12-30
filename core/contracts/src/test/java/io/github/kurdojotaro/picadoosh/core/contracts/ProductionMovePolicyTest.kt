@@ -1,5 +1,6 @@
 package io.github.kurdojotaro.picadoosh.core.contracts
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -89,7 +90,20 @@ class ProductionMovePolicyTest {
             ),
             approvedTargetOptionId = MoveTargetOptionId(ProductionMovePolicy.UNDO_OPTION),
         )
-        assertNotNull(linkedPolicy.policyFor(undo))
+        assertEquals("a".repeat(64), linkedPolicy.policyFor(undo)?.expectedUndoSha256)
+        val before = requireNotNull(succeeded.preflightEvidence)
+        val after = requireNotNull(succeeded.postflightEvidence)
+        assertNull(ProductionMovePolicy {
+            succeeded.copy(postflightEvidence = after.copy(syntheticContentSha256 = "b".repeat(64)))
+        }.policyFor(undo))
+        assertNull(ProductionMovePolicy {
+            succeeded.copy(
+                preflightEvidence = before.copy(fingerprintVerification = MoveFingerprintVerification.NOT_REQUESTED,
+                    syntheticContentSha256 = null),
+                postflightEvidence = after.copy(fingerprintVerification = MoveFingerprintVerification.NOT_REQUESTED,
+                    syntheticContentSha256 = null),
+            )
+        }.policyFor(undo))
         assertNull(linkedPolicy.policyFor(undo.copy(request = undo.request.copy(
             target = undo.request.target.copy(relativePath = "Pictures/Other/"),
         ))))
@@ -158,8 +172,8 @@ class ProductionMovePolicyTest {
             itemGenerationModified = approval.request.approvedRevision.generationModified,
             targetVisibility = MoveQueryVisibility.COMPLETE,
             targetCandidateCount = 0,
-            fingerprintVerification = MoveFingerprintVerification.NOT_REQUESTED,
-            syntheticContentSha256 = null,
+            fingerprintVerification = MoveFingerprintVerification.SELECTED_CONTENT_MATCHED,
+            syntheticContentSha256 = "a".repeat(64),
             observedRelativePath = approval.request.approvedRevision.relativePath,
             observedDisplayName = approval.request.approvedRevision.displayName,
             checkedAtEpochMillis = 4,

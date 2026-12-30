@@ -29,6 +29,7 @@ class ProductionMovePolicy(
             )
         ) return null
 
+        var originalDigest: String? = null
         val targetPath = if (request.operation.undoOf == null) {
             if (revision.relativePath == TARGET_PATH) return null
             TARGET_PATH
@@ -41,6 +42,7 @@ class ProductionMovePolicy(
             }
             val original = prior.approvalEvidence ?: return null
             val postflightVolume = prior.postflightEvidence?.volume ?: return null
+            originalDigest = prior.preflightEvidence?.selectedContentSha256() ?: return null
             if (
                 ProductionMovePolicy { null }.policyFor(original) == null ||
                 prior.itemOutcome != MoveItemOutcome.SUCCEEDED ||
@@ -50,6 +52,7 @@ class ProductionMovePolicy(
                     original,
                     PostUpdateResolution.TARGET_STATE_VERIFIED,
                 ) != true ||
+                !originalDigest.equals(prior.postflightEvidence.selectedContentSha256(), ignoreCase = true) ||
                 prior.request.operation.undoOf != null ||
                 prior.request.source != source ||
                 original.mediaKind != approval.mediaKind ||
@@ -78,6 +81,8 @@ class ProductionMovePolicy(
         if (approval.approvedTargetOptionId != option) return null
         return ApprovedMoveTargetPolicy(
             listOf(ApprovedMoveTarget(option, approval.mediaKind, request.target)),
+            requiresSelectedContentProof = true,
+            expectedUndoSha256 = originalDigest,
         )
     }
 

@@ -179,8 +179,8 @@ class ProductionMovePreparationTest {
         val scope = forward.request.scope
         val preflight = MoveCheckEvidence(
             scope, MoveEvidenceOutcome.MATCHED_PRE_UPDATE, volume, 5,
-            MoveQueryVisibility.COMPLETE, 0, MoveFingerprintVerification.NOT_REQUESTED,
-            null, selected.relativePath, selected.displayName, 4,
+            MoveQueryVisibility.COMPLETE, 0, MoveFingerprintVerification.SELECTED_CONTENT_MATCHED,
+            "a".repeat(64), selected.relativePath, selected.displayName, 4,
             observedOwnerPackageName = observed.ownerPackageName,
         )
         val postflight = preflight.copy(

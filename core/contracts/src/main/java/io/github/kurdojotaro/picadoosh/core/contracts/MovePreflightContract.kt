@@ -54,6 +54,7 @@ enum class MoveEvidenceOutcome {
 
 enum class MoveFingerprintVerification {
     NOT_REQUESTED,
+    SELECTED_CONTENT_MATCHED,
     MISSING,
     MATCHED,
     MISMATCHED,
@@ -129,7 +130,8 @@ data class MoveCheckEvidence(
 
     private fun fingerprintMatches(approval: MoveApprovalEvidence): Boolean =
         if (approval.syntheticContentSha256 == null) {
-            fingerprintVerification == MoveFingerprintVerification.NOT_REQUESTED
+            fingerprintVerification == MoveFingerprintVerification.NOT_REQUESTED ||
+                fingerprintVerification == MoveFingerprintVerification.SELECTED_CONTENT_MATCHED
         } else {
             fingerprintVerification == MoveFingerprintVerification.MATCHED &&
                 approval.syntheticContentSha256.equals(syntheticContentSha256, true)
@@ -156,6 +158,8 @@ data class ApprovedMoveTarget(
 
 data class ApprovedMoveTargetPolicy(
     val options: List<ApprovedMoveTarget>,
+    val requiresSelectedContentProof: Boolean = false,
+    val expectedUndoSha256: String? = null,
 ) {
     init {
         require(options.isNotEmpty()) { "At least one approved target option is required" }
@@ -254,6 +258,20 @@ interface ReadOnlyMoveMetadataSource {
 
     fun readTarget(query: MoveTargetQuery): MoveTargetReadResult
 }
+
+/** Reads only the already validated, exact selected URI and refuses a different byte count. */
+fun interface SelectedMoveContentReader {
+    fun sha256(source: MoveSourceIdentity, expectedBytes: Long): String?
+}
+
+internal fun MoveCheckEvidence.selectedContentSha256(): String? =
+    syntheticContentSha256.takeIf {
+        fingerprintVerification == MoveFingerprintVerification.SELECTED_CONTENT_MATCHED
+    }
+
+internal fun MoveCheckEvidence.withSelectedContentProof(sha256: String): MoveCheckEvidence =
+    copy(fingerprintVerification = MoveFingerprintVerification.SELECTED_CONTENT_MATCHED,
+        syntheticContentSha256 = sha256)
 
 data class MovePreflightContext(
     val journalRecord: MoveJournalRecord,

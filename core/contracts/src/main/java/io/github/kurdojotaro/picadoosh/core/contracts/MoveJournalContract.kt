@@ -568,9 +568,16 @@ private fun MoveJournalRecord.acceptsStrongEvidenceEvent(event: MoveEvent): Bool
         PostUpdateResolution.TARGET_STATE_VERIFIED,
         PostUpdateResolution.NO_MUTATION_PROVEN,
         -> approvalEvidence != null &&
-            event.evidence?.isStrongTerminalFor(approvalEvidence, event.resolution) == true
+            event.evidence?.isStrongTerminalFor(approvalEvidence, event.resolution) == true &&
+            agreesWithSelectedContent(event.evidence)
     }
     else -> true
+}
+
+private fun MoveJournalRecord.agreesWithSelectedContent(post: MoveCheckEvidence?): Boolean {
+    val before = preflightEvidence?.selectedContentSha256()
+    val after = post?.selectedContentSha256()
+    return before.equals(after, ignoreCase = true)
 }
 
 private fun MoveJournalRecord.hasRequiredTerminalEvidence(): Boolean = when {
@@ -578,12 +585,12 @@ private fun MoveJournalRecord.hasRequiredTerminalEvidence(): Boolean = when {
         postflightEvidence?.isStrongTerminalFor(
             approvalEvidence,
             PostUpdateResolution.TARGET_STATE_VERIFIED,
-        ) == true
+        ) == true && agreesWithSelectedContent(postflightEvidence)
     failureReason == MoveFailureReason.NO_MUTATION_PROVEN_AFTER_DISPATCH ->
         approvalEvidence != null && postflightEvidence?.isStrongTerminalFor(
             approvalEvidence,
             PostUpdateResolution.NO_MUTATION_PROVEN,
-        ) == true
+        ) == true && agreesWithSelectedContent(postflightEvidence)
     else -> true
 }
 

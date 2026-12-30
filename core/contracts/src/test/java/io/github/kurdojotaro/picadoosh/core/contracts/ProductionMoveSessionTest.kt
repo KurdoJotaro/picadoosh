@@ -41,6 +41,49 @@ class ProductionMoveSessionTest {
     }
 
     @Test
+    fun exactContentProofIsRequiredBeforeAndAfterDispatch() {
+        for ((before, after) in listOf(null to null, "a" to null, "a" to "b", "a" to "a")) {
+            val harness = Harness()
+            harness.digests = listOf(before, after).iterator()
+            val approval = harness.prepare("digest")
+            val scope = approval.request.scope
+            assertTrue(harness.session.confirm() is MoveCoordinatorResult.AwaitingSystemAuthorization)
+            assertTrue(harness.session.systemAuthorizationResult(scope, true) is MoveCoordinatorResult.ReadyToExecute)
+            val result = harness.session.executeAuthorized(scope, permission)
+            when {
+                before == null -> assertTrue(result is MoveCoordinatorResult.Blocked)
+                before != after -> assertTrue(result is MoveCoordinatorResult.Unknown)
+                else -> {
+                    val record = (result as MoveCoordinatorResult.Succeeded).record
+                    assertEquals("a".repeat(64), record.preflightEvidence?.selectedContentSha256())
+                    assertEquals("a".repeat(64), record.postflightEvidence?.selectedContentSha256())
+                }
+            }
+            assertEquals(if (before == null) 0 else 1, harness.updates)
+            assertEquals(if (before == null) 1 else 2, harness.reads)
+            assertTrue(harness.session.executeAuthorized(scope, permission) is MoveCoordinatorResult.Blocked)
+            assertEquals(if (before == null) 0 else 1, harness.updates)
+        }
+    }
+
+    @Test
+    fun providerRenameOrMetadataChangingDuringHashCannotReportSuccess() {
+        for (rename in listOf(false, true)) {
+            val harness = Harness()
+            harness.digests = listOf("a", "a").iterator()
+            harness.rename = rename
+            harness.changeDuringHash = !rename
+            val approval = harness.prepare("changed")
+            val scope = approval.request.scope
+            harness.session.confirm()
+            harness.session.systemAuthorizationResult(scope, true)
+            val result = harness.session.executeAuthorized(scope, permission)
+            assertTrue(if (rename) result is MoveCoordinatorResult.Unknown else result is MoveCoordinatorResult.Blocked)
+            assertEquals(if (rename) 1 else 0, harness.updates)
+        }
+    }
+
+    @Test
     fun recreatedSessionCannotReuseEarlierAuthorization() {
         val harness = Harness()
         val approval = harness.prepare("recreated")
@@ -54,21 +97,27 @@ class ProductionMoveSessionTest {
     private inner class Harness {
         private val store = Store()
         private val journal = MoveJournalService(store)
+        var digests = emptyList<String?>().iterator()
+        var reads = 0
+        var rename = false
+        var changeDuringHash = false
+        private var generation = 5L
+        private var moved = false
+        private fun observation() = ObservedMoveMedia(
+            item.contentUri, item.mediaStoreId, item.volumeName, item.kind,
+            "image/jpeg", if (moved && rename) "photo (1).jpg" else "photo.jpg",
+            if (moved) ProductionMovePolicy.TARGET_PATH else requireNotNull(item.relativePath), 120, 12, generation,
+            ownerPackageName = "owner.app",
+        )
         private val metadata = object : ReadOnlyMoveMetadataSource {
             override fun readVolume(volumeName: String) = MoveVolumeReadResult.Available(
                 MediaStoreVolumeSnapshot(volumeName, "v1", 10),
             )
 
-            override fun readItem(contentUri: String) = MoveMediaReadResult.Found(
-                ObservedMoveMedia(
-                    item.contentUri, item.mediaStoreId, item.volumeName, item.kind,
-                    "image/jpeg", "photo.jpg", "Pictures/Source/", 120, 12, 5,
-                    ownerPackageName = "owner.app",
-                ),
-            )
+            override fun readItem(contentUri: String) = MoveMediaReadResult.Found(observation())
 
             override fun readTarget(query: MoveTargetQuery) = MoveTargetReadResult.Available(
-                emptyList(), MoveQueryVisibility.COMPLETE,
+                if (moved && !rename) listOf(observation()) else emptyList(), MoveQueryVisibility.COMPLETE,
             )
         }
         var updates = 0
@@ -85,12 +134,21 @@ class ProductionMoveSessionTest {
                 journal, metadata, MoveWriteAccessChecker { true },
                 ExactRelativePathUpdater {
                     updates++
-                    ExactUpdateResult.Returned(0)
+                    moved = true
+                    generation++
+                    ExactUpdateResult.Returned(1)
                 },
                 nowEpochMillis = { 100 }, processSessionId = process,
                 targetPolicyFor = ProductionMovePolicy { id ->
                     store.records.values.singleOrNull { it.request.operation.operationId == id }
                 }::policyFor,
+                selectedContentReader = SelectedMoveContentReader { source, size ->
+                    assertEquals(item.contentUri, source.contentUri)
+                    assertEquals(item.sizeBytes, size)
+                    reads++
+                    if (changeDuringHash) generation++
+                    if (digests.hasNext()) digests.next()?.repeat(64) else null
+                },
             )
             return ProductionMoveSession(ProductionMovePreparation(metadata, journal, store), coordinator)
         }

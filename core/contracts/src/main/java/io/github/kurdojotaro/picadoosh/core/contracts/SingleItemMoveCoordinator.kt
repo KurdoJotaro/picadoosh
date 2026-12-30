@@ -53,6 +53,7 @@ class SingleItemMoveCoordinator(
     private val targetPolicyFor: (MoveApprovalEvidence) -> ApprovedMoveTargetPolicy? =
         M0SyntheticMovePolicy::policyFor,
     private val onVerifiedMutation: () -> Unit = {},
+    private val selectedContentReader: SelectedMoveContentReader? = null,
 ) {
     init {
         require(processSessionId.isNotBlank())
@@ -118,9 +119,9 @@ class SingleItemMoveCoordinator(
         val policy = targetPolicyFor(approval)
             ?: return MoveCoordinatorResult.Blocked("Move approval is outside the active policy", record)
 
-        val preflight = MovePreflightEvaluator(metadataSource).evaluate(
-            MovePreflightContext(record, approval, permission, policy),
-        )
+        val context = MovePreflightContext(record, approval, permission, policy)
+        val evaluator = MovePreflightEvaluator(metadataSource)
+        val preflight = evaluator.evaluate(context)
         if (preflight !is MovePreflightResult.Ready) {
             val stopped = transition(
                 record,
@@ -132,7 +133,20 @@ class SingleItemMoveCoordinator(
             )
         }
 
-        val evidence = preflight.toDurableEvidence(approval, now())
+        val evidence = preflight.toDurableEvidence(approval, now()).let { metadataEvidence ->
+            if (!policy.requiresSelectedContentProof) metadataEvidence else {
+                val digest = readSelectedContent(approval)
+                if (digest == null ||
+                    (policy.expectedUndoSha256 != null &&
+                        !policy.expectedUndoSha256.equals(digest, ignoreCase = true)) ||
+                    evaluator.evaluate(context) != preflight
+                ) {
+                    val stopped = transition(record, MoveEvent.PreconditionsChecked(scope, FAILED_PRECONDITIONS))
+                    return MoveCoordinatorResult.Blocked("Selected content could not be verified", stopped ?: record)
+                }
+                metadataEvidence.withSelectedContentProof(digest)
+            }
+        }
         val exactWriteAccess = writeAccessChecker.hasExactWriteAccess(
             approval.request.source.contentUri,
         )
@@ -211,23 +225,31 @@ class SingleItemMoveCoordinator(
         policy: ApprovedMoveTargetPolicy,
     ): MoveCoordinatorResult {
         val approval = record.approvalEvidence ?: return MoveCoordinatorResult.Unknown(record)
-        val result = UnknownMoveReconciler(metadataSource).reconcile(
-            MoveReconciliationContext(
+        val reconciler = UnknownMoveReconciler(metadataSource)
+        val context = MoveReconciliationContext(
                 journalRecord = record,
                 approval = approval,
                 permission = permission,
                 targetPolicy = policy,
                 checkedAtEpochMillis = now(),
-            ),
         )
+        val result = reconciler.reconcile(context)
         val resolution = result.recommendedJournalResolutionFor(record.scope)
             ?: return MoveCoordinatorResult.Unknown(record)
-        val evidence = when (result) {
+        var evidence = when (result) {
             is MoveReconciliationResult.Succeeded -> result.evidence
             is MoveReconciliationResult.FailedNoEffect -> result.evidence
             is MoveReconciliationResult.Unknown,
             is MoveReconciliationResult.Rejected,
             -> null
+        }
+        if (policy.requiresSelectedContentProof && resolution != PostUpdateResolution.AMBIGUOUS) {
+            val before = record.preflightEvidence?.selectedContentSha256()
+            val after = if (before != null) readSelectedContent(approval) else null
+            if (after == null || !before.equals(after, ignoreCase = true) ||
+                reconciler.reconcile(context) != result || evidence == null
+            ) return finishAmbiguous(record)
+            evidence = evidence.withSelectedContentProof(after)
         }
         val final = transition(
             record,
@@ -246,6 +268,13 @@ class SingleItemMoveCoordinator(
             MoveItemOutcome.UNKNOWN -> MoveCoordinatorResult.Unknown(final)
             MoveItemOutcome.PENDING -> MoveCoordinatorResult.Unknown(final)
         }
+    }
+
+    private fun readSelectedContent(approval: MoveApprovalEvidence): String? = try {
+        selectedContentReader?.sha256(approval.request.source, approval.request.approvedRevision.sizeBytes)
+            ?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c.lowercaseChar() in 'a'..'f' } }
+    } catch (_: RuntimeException) {
+        null
     }
 
     private fun finishAmbiguous(record: MoveJournalRecord): MoveCoordinatorResult {

@@ -27,8 +27,8 @@ class AndroidProductionMoveMetadataSource internal constructor(
             resolver.query(
                 MediaStore.Files.getContentUri(query.target.volumeName),
                 arrayOf(MediaStore.Files.FileColumns._ID),
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? COLLATE NOCASE AND " +
+                    "${MediaStore.MediaColumns.DISPLAY_NAME} = ? COLLATE NOCASE",
                 arrayOf(query.target.relativePath, query.target.displayName),
                 null,
             )

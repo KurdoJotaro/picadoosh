@@ -1,5 +1,13 @@
 # AGENT WORKLOG — Eklemeli değişiklik ve karar günlüğü
 
+## PRODUCTION-MOVE-SAFETY-02 — seçili dosya kanıtı ve izole backup
+
+- Worker `codex-root-production-move-safety`, Windows terminal. Başlangıç `048123843a9b6c1f9c95ed5e460f0d8b7e03f49b`; PR #24 MERGED ve uzak main aynı SHA. T-01/T-02/T-09/T-13/T-14 ve ST-01=A kapsamı. Gerçek medya aktivasyonu kapalı.
+- Üretim dispatch öncesi ve doğrulanmış sonuçtan önce yalnız seçili URI için tam bayt sayısı ve SHA-256 kontrolü ister. Her hash okumasından önceki MediaStore gözlemi, okuma sonrasında tekrar doğrulanır. Son kanıt eksikse UNKNOWN. Undo önceki doğrulanmış bayt kanıtına bağlıdır. Journal mevcut kanıt sütunlarına ayrı durum yazdığı için SQLite migrasyonu yok. Files çakışma sorgusunda ASCII büyük/küçük harf farkı taşıyan adlar da görünürlük çapraz denetimine girer.
+- **PASS:** JVM 344/344, debug/release/ST-01 APK, release AAB, Android-test APK ve debug/release lint (app 0 hata, 24 uyarı, 3 hint). Disposable API 35 **9/9**: exact JPEG/MP4 hash ve gerçek salt okunur hedef sorgusu, zamanlanmış izole şifreli dosya yazımı, restore edilen geçmişin etkin Undo yetkisinden ayrı kalması, intercepted görünürlük/çakışma ve gerçek test süreci sonlandırıldıktan sonra journal sınırlarının doğrulanması. Fiziksel fixture konumları, ID, revizyon ve hash değişmedi.
+- **Ölçüm:** API 35 x86_64 disposable, 9 çift hash/fixture; JPEG 230 B medyan 64,7 ms, maksimum 303,2 ms; MP4 948 B medyan 47,4 ms, maksimum 58,3 ms. Aynı tamponlu Kotlin hash yordamı Windows JVM belleğinde 64 MiB × 2 için medyan 152,2 ms, maksimum 171,1 ms (7 ölçüm). Bu iki ölçüm gerçek büyük Android video I/O garantisi değildir.
+- **NOT RUN:** Yeni fiziksel Move/Undo, üretim SAF hedefi ile tam otomatik JobService akışı, gerçek power-loss, OEM/gerçek cihaz kabulü ve CI. Ayrı ST-01 Android JobService gerçek JobScheduler kullanarak gerçek şifreli dosya yazdı; hedef testin app-private klasörüydü. Önceki JPEG/MP4 fiziksel kabulü korunur. İlk JVM doğrulamasında yeni test fixture'ındaki nullable path derleme hatası düzeltildi.
+
 ## PRODUCTION-MOVE-UNDO-01 — Activity kapanışı ve kabul kanıtı
 
 - **Worker / kapsam:** `codex-root-production-move` / Kotlin-Android lifecycle doğrulaması / Windows terminal. Başlangıç `115d460b1e557a1abd091ed3197cd426fa0d6fca`, mevcut PR #24.
