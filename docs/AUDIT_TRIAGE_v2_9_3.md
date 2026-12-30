@@ -35,4 +35,4 @@
 
 **Kanıt sınırlaması:** Bu denetim belgeleri ve resmî çevrimiçi belgeleri karşılaştırır; testin kod üzerinde başarıldığını doğrulamaz.
 
-**Manifest provenance:** v2.9.1/v2.9.2 listeleri eski ZIP anlık görüntülerine aittir. v2.9.3 teslimi yalnız `PACKAGE_MANIFEST_v2_9_3.md` ile doğrulanır.
+**Manifest provenance:** v2.9.1/v2.9.2 listeleri eski ZIP anlık görüntülerine aittir. v2.9.3 ilk teslimi kendi [arşiv manifesti](archive/setup/PACKAGE_MANIFEST_v2_9_3.md) ile doğrulanır.
